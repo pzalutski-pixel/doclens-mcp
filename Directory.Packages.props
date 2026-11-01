@@ -11,7 +11,7 @@
   </PropertyGroup>
 
   <ItemGroup Label="Runtime">
-    <PackageVersion Include="Microsoft.Data.Sqlite" Version="10.0.12" />
+    <PackageVersion Include="Microsoft.Data.Sqlite" Version="10.0.14" />
     <!-- Parsers for the document formats: Markdown (CommonMark), YAML and TOML
          front matter, and HTML (the WHATWG parsing algorithm). Used only under
          src/Ingestion/Formats. -->
