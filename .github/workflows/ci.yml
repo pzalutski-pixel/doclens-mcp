@@ -108,7 +108,7 @@ jobs:
       # file is the cache key; `doclens models` re-checks a cached file's
       # SHA-256 before it uses it.
       - name: Cache the default embedding model
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/doclens-data/models
           key: doclens-models-${{ hashFiles('src/Configuration/ModelProfile.cs') }}
@@ -166,7 +166,7 @@ jobs:
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
 
       - name: Cache the default embedding model
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/doclens-data/models
           key: doclens-models-${{ hashFiles('src/Configuration/ModelProfile.cs') }}
@@ -276,7 +276,7 @@ jobs:
           echo "$out" | grep -q '"load_corpus"' || { echo "::error::no tools/list reply"; exit 1; }
 
       - name: Cache the default embedding model
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/doclens-data/models
           key: doclens-models-${{ hashFiles('src/Configuration/ModelProfile.cs') }}
@@ -321,7 +321,7 @@ jobs:
           done
 
       - name: Cache the default embedding model
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/doclens-data/models
           key: doclens-models-${{ hashFiles('src/Configuration/ModelProfile.cs') }}
