@@ -16,7 +16,7 @@
          front matter, and HTML (the WHATWG parsing algorithm). Used only under
          src/Ingestion/Formats. -->
     <PackageVersion Include="AngleSharp" Version="1.8.3" />
-    <PackageVersion Include="Markdig" Version="1.4.0" />
+    <PackageVersion Include="Markdig" Version="1.5.1" />
     <PackageVersion Include="YamlDotNet" Version="18.1.0" />
     <PackageVersion Include="Tomlyn" Version="2.10.1" />
     <!-- llama.cpp through LLamaSharp: the local embedding and reranking models, on the CPU
