@@ -35,7 +35,7 @@ jobs:
       # and this run would otherwise publish a server.json nobody released.
       # workflow_run carries the head SHA of the run that produced the release.
       - name: Checkout the released commit
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.event.workflow_run.head_sha }}
           persist-credentials: false
