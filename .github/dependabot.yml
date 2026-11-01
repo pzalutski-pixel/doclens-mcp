@@ -1,0 +1,24 @@
+version: 2
+
+# Every dependency doclens has, on a weekly cadence. The actions are pinned to
+# commit SHAs, which is exactly what Dependabot knows how to move forward: it
+# rewrites the SHA and the "# vX.Y.Z" comment together, so pinning does not mean
+# going stale.
+updates:
+  - package-ecosystem: nuget
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+
+  - package-ecosystem: npm
+    directory: /npm
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5

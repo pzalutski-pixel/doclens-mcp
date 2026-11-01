@@ -1,0 +1,50 @@
+namespace DocLensMcp.Domain;
+
+// Typed views of the store's rows. Domain depends on nothing, so these records know neither the
+// driver nor the columns; Storage's RowReaders maps them. The enum columns carry a CHECK constraint,
+// so a stored value always parses back.
+
+internal sealed record SourceRow(string Id, string Connector, string? Uri, string Title,
+    // Version is the connector's version signal (a file's modification time and size), which the sync
+    // compares before reading anything. ContentHash hashes the bytes read. Status and Metadata, a JSON
+    // object, are the fields the document states about itself in its front matter. Failure is why the
+    // last read failed, or null. A source listed but never read has an empty version and content hash.
+    string Version, string ContentHash, string? Status, string? Warnings, string LastVerifiedAt, bool Removed,
+    string ContentType, string Metadata, string? Failure,
+    // When the source says the version read was made (a file's modification time), or empty when it says nothing.
+    string SignalTime)
+{
+    /// <summary>Listed, never read: there is nothing stored for it to keep.</summary>
+    public bool NeverRead => ContentHash.Length == 0;
+}
+
+/// <summary>
+/// Where one piece sits in its document: its index among the document's pieces (<paramref name="Ordinal"/>),
+/// the index of the section it was cut from (<paramref name="SectionOrdinal"/>), its position under its
+/// heading path, counted from 1, which its key carries; the whitespace between it and the piece before it in
+/// its section (<paramref name="Joint"/>, empty for a section's first), its offsets in the normalized text,
+/// the lines of the file its own text and its whole section, heading included, occupy, or null when
+/// they cannot be traced, and the label of the numbered list item it is a piece of (its number and first
+/// words), or null when it is none.
+/// </summary>
+internal sealed record UnitPlace(int Ordinal, int SectionOrdinal, int Position, string Joint, int CharStart, int CharEnd,
+    LineRange? Lines, LineRange? SectionLines, string? Label);
+
+/// <summary>
+/// One stored piece. <paramref name="EmbedKey"/> is the hash of the text it is embedded from, its document's title and
+/// heading path with its text, which its vector is kept under; empty for a piece with no text, which has none.
+/// </summary>
+internal sealed record UnitRow(string Id, string SourceId, string HeadingPath, int Ordinal, string BodyHash,
+    string PathHash, string Text, UnitState State, int CharStart, int CharEnd, int SectionOrdinal, int Position,
+    string Joint, LineRange? Lines, LineRange? SectionLines, string EmbedKey, string? Label)
+{
+    /// <summary>Where the piece sits, as one value a fresh cut compares against.</summary>
+    public UnitPlace Place => new(Ordinal, SectionOrdinal, Position, Joint, CharStart, CharEnd, Lines, SectionLines, Label);
+}
+
+/// <summary>
+/// One piece a keyword search found: its id, document, heading path and position, the lines it occupies,
+/// its document's <see cref="SourceRow.SignalTime"/>, its BM25 score and its list item's label, or null.
+/// </summary>
+internal sealed record UnitHit(string Id, string SourceId, string HeadingPath, int Position, LineRange? Lines,
+    string SignalTime, double Score, string? Label);

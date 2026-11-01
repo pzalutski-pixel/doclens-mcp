@@ -1,0 +1,150 @@
+{
+  "questions": [
+    {
+      "id": "job-order",
+      "question": "In what order does the scheduler pick the next job to run?",
+      "variants": [
+        { "kind": "reworded", "text": "How are queued jobs ranked against each other?" },
+        { "kind": "misspelled", "text": "In what order does the sheduler pick the next jbo to run?" }
+      ],
+      "answers": [
+        { "document": "docs/scheduler.md", "quote": "Jobs are scheduled strictly by priority; ties break by submission time." }
+      ]
+    },
+    {
+      "id": "tie-break",
+      "question": "Two jobs have the same priority. Which one goes first?",
+      "variants": [
+        { "kind": "reworded", "text": "How is a draw between equally ranked jobs settled?" },
+        { "kind": "misspelled", "text": "Two jobs have the same priorty. Which one goes frist?" }
+      ],
+      "answers": [
+        { "document": "docs/scheduler.md", "quote": "ties break by submission time" }
+      ]
+    },
+    {
+      "id": "order-before-priority",
+      "question": "How were jobs ordered before priorities existed?",
+      "variants": [
+        { "kind": "reworded", "text": "What was the original rule for sequencing work in the queue?" },
+        { "kind": "misspelled", "text": "How were jobs orderd before priorites existed?" }
+      ],
+      "answers": [
+        { "document": "docs/history.md", "quote": "Jobs were scheduled by submission time only." }
+      ]
+    },
+    {
+      "id": "order-history",
+      "question": "Has the way jobs are ordered changed over time?",
+      "variants": [
+        { "kind": "reworded", "text": "What did job sequencing look like at first, and what replaced it?" },
+        { "kind": "misspelled", "text": "Has the way jobs are ordred changed over tiem?" }
+      ],
+      "answers": [
+        { "document": "docs/history.md", "quote": "Jobs were scheduled by submission time only." },
+        { "document": "docs/scheduler.md", "quote": "Jobs are scheduled strictly by priority; ties break by submission time." }
+      ]
+    },
+    {
+      "id": "retries",
+      "question": "How many times is a failing step attempted again?",
+      "variants": [
+        { "kind": "reworded", "text": "What is the retry limit when part of a job errors out?" },
+        { "kind": "misspelled", "text": "How many times is a faling step atempted again?" }
+      ],
+      "answers": [
+        { "document": "docs/scheduler.md", "quote": "A failed step is retried at most three times." }
+      ]
+    },
+    {
+      "id": "reorder-cancel",
+      "question": "If I change a job's position in the queue, does its running step get killed?",
+      "variants": [
+        { "kind": "reworded", "text": "Does reprioritising a job abort the work already in progress?" },
+        { "kind": "misspelled", "text": "If I change a job's positon in the queue, does its runing step get killed?" }
+      ],
+      "answers": [
+        { "document": "docs/scheduler.md", "quote": "Reordering never cancels a running step." },
+        { "document": "docs/scheduler.md", "quote": "A re-ordered job finishes its current step before rerouting." }
+      ]
+    },
+    {
+      "id": "reroute",
+      "question": "What happens to the step in progress when a job is moved to a different worker?",
+      "variants": [
+        { "kind": "reworded", "text": "When a job gets sent elsewhere, is the piece it is on completed first?" },
+        { "kind": "misspelled", "text": "What happens to the step in progess when a job is moved to a diferent worker?" }
+      ],
+      "answers": [
+        { "document": "docs/scheduler.md", "quote": "A re-ordered job finishes its current step before rerouting." }
+      ]
+    },
+    {
+      "id": "worker-capacity",
+      "question": "Can one worker handle several jobs concurrently?",
+      "variants": [
+        { "kind": "reworded", "text": "How many tasks may a single machine process in parallel?" },
+        { "kind": "misspelled", "text": "Can one wroker handle several jobs concurently?" }
+      ],
+      "answers": [
+        { "document": "docs/workers.md", "quote": "Each worker runs one job at a time." }
+      ]
+    },
+    {
+      "id": "worker-offline",
+      "question": "When is a worker treated as dead?",
+      "variants": [
+        { "kind": "reworded", "text": "What makes a node count as unavailable?" },
+        { "kind": "misspelled", "text": "When is a workr treated as daed?" }
+      ],
+      "answers": [
+        { "document": "docs/workers.md", "quote": "A worker that misses three heartbeats is marked offline." }
+      ]
+    },
+    {
+      "id": "dispatcher",
+      "question": "Old notes mention a dispatcher. What is that?",
+      "variants": [
+        { "kind": "reworded", "text": "What did the component that assigns work used to be called?" },
+        { "kind": "misspelled", "text": "Old notes mention a dispacher. What is that?" }
+      ],
+      "answers": [
+        { "document": "notes/glossary.md", "quote": "The dispatcher is the older name for the scheduler." }
+      ]
+    },
+    {
+      "id": "agents",
+      "question": "Some older documents talk about agents. What do they mean?",
+      "variants": [
+        { "kind": "reworded", "text": "Is there a legacy term for the machines that run jobs?" },
+        { "kind": "misspelled", "text": "Some older documents talk about agnets. What do they mean?" }
+      ],
+      "answers": [
+        { "document": "notes/glossary.md", "quote": "Workers are sometimes called agents in old documents." }
+      ]
+    },
+    {
+      "id": "old-names",
+      "question": "What other names have the scheduler and the workers gone by?",
+      "variants": [
+        { "kind": "reworded", "text": "Which outdated terms might I meet for these components?" },
+        { "kind": "misspelled", "text": "What other names have the scheduler and the wokers gone by?" }
+      ],
+      "answers": [
+        { "document": "notes/glossary.md", "quote": "The dispatcher is the older name for the scheduler." },
+        { "document": "notes/glossary.md", "quote": "Workers are sometimes called agents in old documents." }
+      ]
+    },
+    {
+      "id": "scheduler-role",
+      "question": "What is the scheduler responsible for?",
+      "variants": [
+        { "kind": "reworded", "text": "Which component hands out work to the machines?" },
+        { "kind": "misspelled", "text": "What is the scheduler responsibel for?" }
+      ],
+      "answers": [
+        { "document": "docs/scheduler.md", "quote": "The scheduler assigns jobs to workers." }
+      ]
+    }
+  ]
+}

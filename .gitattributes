@@ -1,0 +1,27 @@
+# One line ending in the repository and in every checkout: LF. doclens hashes
+# normalized text, so a CRLF checkout and an LF checkout index identically — but
+# the golden tools/list snapshot, the eval baselines and `dotnet format` are
+# compared as bytes, and those do not forgive a stray CR.
+* text=auto eol=lf
+
+# Files that are bytes, not lines. Marking them keeps normalization away from
+# them whatever core.autocrlf says on the machine that checks them out.
+*.png binary
+*.jpg binary
+*.gif binary
+*.ico binary
+*.pdf binary
+*.db binary
+*.db-shm binary
+*.db-wal binary
+*.sqlite binary
+*.zip binary
+*.gz binary
+*.tgz binary
+*.tar binary
+*.nupkg binary
+*.snupkg binary
+*.exe binary
+*.dll binary
+*.so binary
+*.dylib binary

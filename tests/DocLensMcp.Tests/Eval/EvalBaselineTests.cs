@@ -1,0 +1,120 @@
+using System.Text.Json.Nodes;
+using FluentAssertions;
+
+namespace DocLensMcp.Tests;
+
+// A baseline holds each configuration's quality metrics per kind of search. A run holds up when no metric
+// falls below its baseline by more than 0.005; latency and memory are reported and never compared.
+public sealed class EvalBaselineTests
+{
+    private static KindScore Score(double recall, double recall20 = 1, double mrr = 1, double ndcg = 1, double p50 = 1, double p95 = 2) =>
+        new(4, recall, recall20, mrr, ndcg, p50, p95);
+
+    private static EvalReport Report(KindScore overall, int pageSize = 20, KindScore? misspelled = null, double firstIndexMs = 100)
+    {
+        var kinds = new Dictionary<string, KindScore>(StringComparer.Ordinal) { [QueryKinds.Overall] = overall };
+        if (misspelled != null)
+            kinds[QueryKinds.Misspelled] = misspelled;
+        return new EvalReport("tiny", "corpus", 4,
+            new[] { new ConfigurationScore("keyword", pageSize, firstIndexMs, firstIndexMs, 1 << 20, kinds, Array.Empty<string>()) },
+            Array.Empty<SkippedConfiguration>());
+    }
+
+    private static readonly EvalBaseline _baseline =
+        EvalBaseline.Of(Report(Score(0.5, recall20: 0.25, mrr: 0.75, ndcg: 0.6), misspelled: Score(0.4)));
+
+    [Fact]
+    public void TheSameScores_HoldUp_WhateverTheLatencyAndMemory()
+    {
+        var slower = Report(Score(0.5, recall20: 0.25, mrr: 0.75, ndcg: 0.6, p50: 900, p95: 4000), misspelled: Score(0.4),
+            firstIndexMs: 99_000);
+
+        _baseline.RegressionsIn(slower).Should().BeEmpty();
+    }
+
+    [Fact]
+    public void AMetricThatFalls_IsARegression_NamingConfigurationKindAndMetric()
+    {
+        var worse = Report(Score(0.5, recall20: 0.25, mrr: 0.70, ndcg: 0.6), misspelled: Score(0.3));
+
+        _baseline.RegressionsIn(worse).Should().Equal(
+            "keyword misspelled recall@8: 0.3000, baseline 0.4000",
+            "keyword overall mrr: 0.7000, baseline 0.7500");
+    }
+
+    [Fact]
+    public void AFallOfExactlyTheTolerance_HoldsUp_AndAnyMore_DoesNot()
+    {
+        var atTheEdge = Report(Score(0.495, recall20: 0.245, mrr: 0.745, ndcg: 0.595), misspelled: Score(0.395));
+        var pastTheEdge = Report(Score(0.4949, recall20: 0.25, mrr: 0.75, ndcg: 0.6), misspelled: Score(0.4));
+
+        _baseline.RegressionsIn(atTheEdge).Should().BeEmpty("0.005 below is within the tolerance");
+        _baseline.RegressionsIn(pastTheEdge).Should().Equal("keyword overall recall@8: 0.4949, baseline 0.5000");
+    }
+
+    [Fact]
+    public void ABetterScore_HoldsUp()
+    {
+        _baseline.RegressionsIn(Report(Score(0.9, recall20: 0.9, mrr: 0.9, ndcg: 0.9), misspelled: Score(0.9))).Should().BeEmpty();
+    }
+
+    [Fact]
+    public void AKindTheBaselineHoldsAndTheRunDoesNot_IsARegression()
+    {
+        _baseline.RegressionsIn(Report(Score(0.5, recall20: 0.25, mrr: 0.75, ndcg: 0.6)))
+            .Should().Equal("keyword misspelled: in the baseline, no such searches now");
+    }
+
+    /// <summary>A configuration skipped for want of a model, or not asked for, is not in the run, and is not compared.</summary>
+    [Fact]
+    public void OnlyTheConfigurationsBothHold_AreCompared()
+    {
+        var skipped = new EvalReport("tiny", "corpus", 4, Array.Empty<ConfigurationScore>(),
+            new[] { new SkippedConfiguration("keyword", "its vector list needs the embedding model: it is not downloaded") });
+
+        _baseline.RegressionsIn(skipped).Should().BeEmpty();
+        _baseline.ComparedIn(skipped).Should().BeEmpty();
+        _baseline.ComparedIn(Report(Score(0.5), misspelled: Score(0.4))).Should().Equal("keyword");
+        var other = Report(Score(0.1)) with
+        {
+            Configurations = new[] { Report(Score(0.1)).Configurations[0] with { Name = "hybrid" } }
+        };
+        _baseline.RegressionsIn(other).Should().BeEmpty("a configuration the baseline does not hold is measured, not compared");
+    }
+
+    [Fact]
+    public void ARunAtAnotherPageSize_CannotBeCompared()
+    {
+        var compare = () => _baseline.RegressionsIn(Report(Score(0.5), pageSize: 8, misspelled: Score(0.4)));
+
+        compare.Should().Throw<EvalStoppedException>().Which.Message.Should().Be(
+            "keyword was measured at page size 20 for the baseline and at 8 now (DOCLENS_MAX_RESULTS); "
+            + "write the baseline again to compare at this page size");
+    }
+
+    [Fact]
+    public void ABaseline_ReadsBackAsWritten_RoundedToFourPlaces()
+    {
+        var written = EvalBaseline.Of(Report(Score(2.0 / 3), misspelled: Score(0.4))).ToJson();
+
+        var read = EvalBaseline.Parse(JsonNode.Parse(written), "tiny.json");
+
+        read.Fixture.Should().Be("tiny");
+        read.Configurations.Keys.Should().Equal("keyword");
+        read.Configurations["keyword"].PageSize.Should().Be(20);
+        read.Configurations["keyword"].Kinds.Keys.Should().BeEquivalentTo("misspelled", "overall");
+        read.Configurations["keyword"].Kinds["overall"]["recall@8"].Should().Be(0.6667);
+        read.Configurations["keyword"].Kinds["overall"]["ndcg@10"].Should().Be(1);
+        written.Should().Contain("\"recall@20\": 1,").And.NotContain("latency").And.NotContain("Bytes");
+    }
+
+    [Fact]
+    public void ABaselineMissingAMetric_IsRefused()
+    {
+        var parse = () => EvalBaseline.Parse(JsonNode.Parse("""
+            { "configurations": { "keyword": { "pageSize": 20, "kinds": { "overall": { "recall@8": 1, "recall@20": 1, "mrr": 1 } } } } }
+            """), "tiny.json");
+
+        parse.Should().Throw<EvalStoppedException>().Which.Message.Should().Be("tiny.json: configuration 'keyword', kind 'overall': no \"ndcg@10\" number");
+    }
+}

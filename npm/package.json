@@ -1,0 +1,53 @@
+{
+  "name": "doclens-mcp",
+  "version": "1.0.0",
+  "description": "MCP server that lets AI agents find what a project's documents say on a question, however it is worded, and returns the passages as written, cited by file, heading and lines: keyword, fuzzy and local vector search over Markdown, plain text and HTML.",
+  "bin": {
+    "doclens-mcp": "./bin/doclens-mcp.js"
+  },
+  "scripts": {
+    "test": "node --test test/launcher.test.js test/stdio.test.js"
+  },
+  "files": [
+    "bin",
+    "README.md",
+    "LICENSE",
+    "NOTICE",
+    "THIRD-PARTY-NOTICES.txt"
+  ],
+  "keywords": [
+    "mcp",
+    "mcp-server",
+    "documentation",
+    "search",
+    "semantic-search",
+    "hybrid-search",
+    "embeddings",
+    "markdown",
+    "ai-agents",
+    "developer-tools"
+  ],
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/pzalutski-pixel/doclens-mcp"
+  },
+  "homepage": "https://github.com/pzalutski-pixel/doclens-mcp",
+  "bugs": {
+    "url": "https://github.com/pzalutski-pixel/doclens-mcp/issues"
+  },
+  "author": "Peter Zalutski",
+  "mcpName": "io.github.pzalutski-pixel/doclens",
+  "engines": {
+    "node": ">=18"
+  },
+  "os": [
+    "win32",
+    "linux",
+    "darwin"
+  ],
+  "cpu": [
+    "x64",
+    "arm64"
+  ]
+}

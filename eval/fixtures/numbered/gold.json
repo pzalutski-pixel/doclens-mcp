@@ -1,0 +1,81 @@
+{
+  "questions": [
+    {
+      "id": "behavior-named-like-stdlib",
+      "question": "A behavior named like a standard library one: does the search order or the pin decide?",
+      "variants": [
+        { "kind": "reworded", "text": "My module defines a behavior with the same name as a built-in one. Which of the two does a use reach?" },
+        { "kind": "misspelled", "text": "A behavor named like a standard libary one: does the serch order or the pin decide?" }
+      ],
+      "answers": [
+        { "document": "docs/spec.md", "quote": "the pin in the module's manifest settles which one a use of that name reaches" }
+      ]
+    },
+    {
+      "id": "byte-order-mark",
+      "question": "Is a source file that starts with a byte order mark accepted?",
+      "variants": [
+        { "kind": "reworded", "text": "What does the compiler do with a BOM at the top of a file?" },
+        { "kind": "misspelled", "text": "Is a source file that starts with a byte order mrak acepted?" }
+      ],
+      "answers": [
+        { "document": "docs/spec.md", "quote": "a file that opens with a byte order mark is read as if it had none" }
+      ]
+    },
+    {
+      "id": "integer-overflow",
+      "question": "What happens when integer addition overflows?",
+      "variants": [
+        { "kind": "reworded", "text": "Do sums too big for their type wrap around?" },
+        { "kind": "misspelled", "text": "What hapens when integer adition overflows?" }
+      ],
+      "answers": [
+        { "document": "docs/spec.md", "quote": "an addition, subtraction or multiplication that overflows stops the program" }
+      ]
+    },
+    {
+      "id": "copy-overlapping-ranges",
+      "question": "Can mem.copy be given overlapping ranges?",
+      "variants": [
+        { "kind": "reworded", "text": "Which memory function should I use when the source and the target overlap?" },
+        { "kind": "misspelled", "text": "Can mem.copy be given overlaping ragnes?" }
+      ],
+      "answers": [
+        { "document": "docs/spec.md", "quote": "the ranges may not overlap; use mem.move when they might" }
+      ]
+    },
+    {
+      "id": "tab-indentation",
+      "question": "Are tabs allowed in indentation?",
+      "variants": [
+        { "kind": "reworded", "text": "Can I indent a block with the tab key?" },
+        { "kind": "misspelled", "text": "Are tabbs allowed in indentaion?" }
+      ],
+      "answers": [
+        { "document": "docs/spec.md", "quote": "a tab anywhere in the indentation of a line is refused" }
+      ]
+    },
+    {
+      "id": "argument-order",
+      "question": "In what order are the arguments of a call evaluated?",
+      "variants": [
+        { "kind": "reworded", "text": "Which argument of a function call runs first?" },
+        { "kind": "misspelled", "text": "In what ordr are the argumnets of a call evaluated?" }
+      ],
+      "answers": [
+        { "document": "docs/spec.md", "quote": "the arguments of a call are evaluated from left to right" }
+      ]
+    },
+    {
+      "id": "two-modules-one-name",
+      "question": "What if two modules in the manifest export the same name?",
+      "variants": [
+        { "kind": "reworded", "text": "How is a clash between names from two imported modules settled?" },
+        { "kind": "misspelled", "text": "What if two moduels in the manifest export the same nmae?" }
+      ],
+      "answers": [
+        { "document": "docs/spec.md", "quote": "using that name without a module prefix is refused" }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,35 @@
+<Project>
+
+  <!--
+    Engineering guardrails shared by src/ and tests/. Anything here is deliberately
+    absent from the individual .csproj files so there is exactly one place to change it.
+  -->
+  <PropertyGroup>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+
+    <!-- A warning is a defect that has not been triaged yet; the build refuses it. -->
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <AnalysisLevel>latest-recommended</AnalysisLevel>
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+
+    <!-- Reproducible output: the same sources produce the same bytes wherever
+         they are checked out. The compiler writes source paths into the module,
+         so without the map one commit built in two directories would be two
+         builds, each with its own index. Release and Debug builds still differ. -->
+    <Deterministic>true</Deterministic>
+    <PathMap>$(MSBuildThisFileDirectory)=/_/</PathMap>
+
+    <!-- packages.lock.json per project: the versions a build resolved are written
+         down and committed, and CI restores in locked mode so a transitive
+         dependency cannot change under a build nobody edited. -->
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+
+    <!-- IDE0005 ("unnecessary using") is only reported by the command-line build when a
+         documentation file is produced, so dead usings cannot rot in after a file move.
+         CS1591 (missing XML comment) is turned off in .editorconfig; see the note there. -->
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+  </PropertyGroup>
+
+</Project>

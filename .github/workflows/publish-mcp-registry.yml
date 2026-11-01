@@ -1,0 +1,75 @@
+name: Publish to MCP Registry
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag to publish (for example v1.0.0)'
+        required: true
+        type: string
+  workflow_run:
+    workflows: ["Release to GitHub, NuGet and npm"]
+    types: [completed]
+
+permissions:
+  contents: read
+
+env:
+  # The publisher is a downloaded binary that is handed an OIDC token, so it is
+  # pinned to a release and verified against the SHA-256 that release published
+  # in registry_<version>_checksums.txt. "latest" would mean running whatever
+  # that repository ships on the day of a release.
+  MCP_PUBLISHER_VERSION: '1.8.1'
+  MCP_PUBLISHER_SHA256: 'a06c9096dcb9727c13555b6be26c7effa707b01f06a4c561ba7a3635443cf2cc'
+
+jobs:
+  publish-mcp-registry:
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write # mcp-publisher authenticates to the registry with GitHub OIDC
+    steps:
+      # The released tag, not the branch head: a push to main between the release
+      # and this run would otherwise publish a server.json nobody released.
+      # workflow_run carries the head SHA of the run that produced the release.
+      - name: Checkout the released commit
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.event.workflow_run.head_sha }}
+          persist-credentials: false
+
+      - name: Set version from csproj
+        env:
+          # Empty on the workflow_run path, where the tag is not ours to choose.
+          DISPATCHED_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || '' }}
+        run: |
+          set -euo pipefail
+          VERSION=$(grep -oP '(?<=<Version>)[^<]+' src/DocLensMcp.csproj)
+          # A hand-run publish names the tag it wants; the checkout above took that
+          # tag's commit, so a tag that does not match the version in it would
+          # publish one version's code under another version's number.
+          if [ -n "$DISPATCHED_TAG" ] && [ "${DISPATCHED_TAG#v}" != "$VERSION" ]; then
+            echo "::error::tag $DISPATCHED_TAG does not match <Version>$VERSION</Version> in src/DocLensMcp.csproj"
+            exit 1
+          fi
+          jq --arg v "$VERSION" '.version = $v | .packages[].version = $v' server.json > server.tmp && mv server.tmp server.json
+          echo "server.json set to $VERSION"
+
+      - name: Install mcp-publisher
+        run: |
+          set -euo pipefail
+          ASSET="mcp-publisher_linux_amd64.tar.gz"
+          BASE="https://github.com/modelcontextprotocol/registry/releases/download/v${MCP_PUBLISHER_VERSION}"
+          curl -fsSL --retry 3 -o "$ASSET" "$BASE/$ASSET"
+          echo "${MCP_PUBLISHER_SHA256}  $ASSET" | sha256sum --check --strict -
+          tar xzf "$ASSET" mcp-publisher
+          chmod +x mcp-publisher
+          ./mcp-publisher --version
+
+      - name: Authenticate to MCP Registry
+        run: ./mcp-publisher login github-oidc
+
+      - name: Publish to MCP Registry
+        run: ./mcp-publisher publish

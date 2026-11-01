@@ -1,0 +1,385 @@
+# DocLens: what your project's documents say, found and cited
+
+[![GitHub Release](https://img.shields.io/github/v/release/pzalutski-pixel/doclens-mcp)](https://github.com/pzalutski-pixel/doclens-mcp/releases)
+[![NuGet](https://img.shields.io/nuget/v/DocLensMcp.svg)](https://www.nuget.org/packages/DocLensMcp)
+[![npm](https://img.shields.io/npm/v/doclens-mcp.svg)](https://www.npmjs.com/package/doclens-mcp)
+[![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
+
+An MCP server that lets an AI agent find what a project's growing body of writing — design notes,
+decision records, specifications, runbooks, meeting notes — says about the task at hand, however the
+question is worded, and hands back the passages themselves, each cited to its file, heading and lines.
+
+## Why
+
+An agent reading documents with `grep` finds only the words it guessed, spelled the way it spelled
+them. A rule written as "contractors may not use the staging environment" is invisible to a search
+for "work in staging", and a misspelled word finds nothing at all. Reading every file instead fills
+the context with text that does not answer the question.
+
+DocLens searches the documents three ways at once — by their words, by the words nearest misspelled
+ones, and by meaning — and answers with the passages as they are written. Measured with the default
+settings on the bundled [`examples/handbook`](examples/handbook), four files (`README.md`,
+`policies/access.md`, `memos/2026-03-contractor-staging.md` and `runbooks/staging.md`) in which a 2024
+policy keeps contractors out of staging and a 2026 memo replaces that rule:
+
+| Approach | Result |
+|----------|--------|
+| `grep -ri "work in staging"` | Nothing: no document says it in those words |
+| `grep -ri contracter` | Nothing: the word is misspelled |
+| `search("may a contractor work in staging")` | First the 2024 rule (`policies/access.md`, line 11), then the 2026 memo that replaces it (`memos/2026-03-contractor-staging.md`, lines 7–9), each the whole paragraph with its key, heading path, lines and the file's date |
+| `search("can contracters use the staging enviroment")` | The same two first: the misspelled words are read as the words the handbook holds |
+| `search("who signs off when an outside worker needs the test environment")` | The rule, the runbook step that attaches the sponsor's approval, then the memo, found by meaning: it holds none of the question's words but *an* and *the*, and keyword search alone does not find it |
+
+That principle — *the documents' own words, never a summary of them* — runs through every tool.
+`search` ranks and quotes, `get` reads a piece, a section, a document or a range of lines as written,
+and nothing is generated: no language model writes, shortens or judges an answer, so an answer costs
+no model tokens and never says what the documents do not.
+
+## Requirements
+
+| | Needed for |
+|---|---|
+| **Node.js 18+** for `npx`, the **.NET 10 SDK** to install the NuGet tool, or neither for a release binary | running the server |
+| A folder of Markdown, plain text or HTML files | the corpus |
+| 67 MB of disk for the default embedding model, fetched once by `doclens models` | search by meaning; without it, search runs by words alone and says so |
+
+Release binaries are self-contained, for Windows, Linux and macOS on x64 and arm64. No GPU is needed:
+the models run on the CPU, inside the server's own process.
+
+## Install
+
+**npx** (recommended). The launcher downloads the self-contained binary for your platform from the
+GitHub release, checks it against the release's `checksums.txt`, and caches it.
+
+```json
+{
+  "mcpServers": {
+    "doclens": {
+      "command": "npx",
+      "args": ["-y", "doclens-mcp"],
+      "env": { "DOCLENS_CORPUS_PATH": "/path/to/your/docs" }
+    }
+  }
+}
+```
+
+**NuGet** (a .NET tool). `dotnet tool install` takes the package for your platform,
+`DocLensMcp.<runtime identifier>`, which holds the same self-contained binary as the release archive,
+so no .NET runtime is needed to run it.
+
+```bash
+dotnet tool install -g DocLensMcp
+```
+
+```json
+{
+  "mcpServers": {
+    "doclens": { "command": "doclens", "env": { "DOCLENS_CORPUS_PATH": "/path/to/your/docs" } }
+  }
+}
+```
+
+On Windows the installed command is a `doclens.cmd` shim, which a client that starts its command
+without a shell cannot run: use `"command": "cmd", "args": ["/c", "doclens"]` there.
+
+**Release binary.** Download the archive for your platform from
+[Releases](https://github.com/pzalutski-pixel/doclens-mcp/releases), check it against `checksums.txt`,
+unpack it, and use the `doclens` executable as the command, with the `runtimes` folder beside it, where
+it loads llama.cpp from. Set `DOCLENS_BINARY` to it and the npm launcher runs it instead of downloading
+one.
+
+In Claude Code this goes in a project's `.mcp.json`; restart the session so the tools load.
+`DOCLENS_CORPUS_PATH` loads the corpus as the server starts; the server answers the client at once, and
+a tool call waits for the load within `DOCLENS_TIMEOUT_SECONDS`. Without it, call `load_corpus` first.
+
+Then fetch the embedding model once, with the same `DOCLENS_*` settings the client passes:
+
+```bash
+npx -y doclens-mcp models       # or: doclens models
+```
+
+## How it works
+
+1. **Orient.** `map` lists every document with its title, status and headings, each heading with its
+   line range and piece count, and exact totals, a page of about 4,000 tokens at a time.
+2. **Find.** `search` takes the question as an agent would ask it and returns up to 8 passages, each a
+   whole piece as written, then one-line pointers to the next pieces.
+3. **Read.** `get` reads a key from `map` or `search` — a piece, its section, the whole document — or
+   `source:first-last`, those lines of the file exactly as written.
+4. **Edit the documents.** There is nothing to reload. In the default `strict` sync mode every call
+   but `health_check` first lists the folder, compares each file's size and modification time with
+   the index, and reads again only the files that changed: over a 4-file corpus a second `map`
+   answers in about a millisecond with nothing changed, and in a few milliseconds after one edit.
+
+**Pieces.** Each document is cut at its headings into sections, and each section into pieces of at
+most 400 tokens, counted by the embedding model's own tokenizer (four characters to a token while no
+local model is loaded). Whole paragraphs and list items are joined while they fit, and a list item
+of at least a quarter of a piece (100 tokens) is a piece of its own; a paragraph too large is cut at
+its sentences, a list item at its own paragraphs and nested items, and a code block at its lines. A
+piece never crosses a heading. Its key is `path#Heading / Sub@n`: the file's path in the folder, its
+heading path, and its place under that heading. Every piece keeps the lines of the file it came from
+and the file's date, and a piece of a numbered list item its label, the item's number and first
+words, which search answers and `map` show.
+
+**Three lists, one ranking.** A search runs three ranked lists and merges them by weighted reciprocal
+rank fusion (k = 60), each weighted by `DOCLENS_SEARCH_WEIGHTS`:
+
+```mermaid
+flowchart LR
+    Q["question"]
+    K["<b>keyword</b><br/>SQLite FTS5 · BM25<br/>Porter stems"]
+    F["<b>fuzzy</b><br/>misspelled words<br/>replaced by the nearest"]
+    V["<b>vector</b><br/>local embedding model<br/>exact cosine"]
+    M["<b>merge</b><br/>weighted reciprocal<br/>rank fusion"]
+    R["<b>rerank</b><br/>optional, first 30"]
+    P["<b>page</b><br/>8 passages, then pointers<br/>about 4,000 tokens"]
+
+    Q --> K & F & V
+    K & F & V --> M --> R --> P
+
+    classDef step fill:#f5f7fa,stroke:#4a6785,stroke-width:1px,color:#1b2733;
+    class Q,K,F,V,M,R,P step;
+```
+
+- **keyword** is BM25 over each piece's text, its document's title and its heading path; a word in the
+  title counts as much as one in the text, and a word in the heading path, which every piece of its
+  section shares, half as much.
+  Every word is folded to lower case without its diacritics and reduced to its Porter stem.
+- **fuzzy** is the same search with each word the corpus does not hold replaced by up to three corpus
+  words within one edit of it (two for a word of more than five letters). It is empty when no word
+  needed replacing.
+- **vector** embeds the question with the local model and compares it with the vector of every piece.
+  Pieces are embedded in the background after a load and after each edit, so no call waits for the
+  model; a piece without a vector yet is still found by the other two lists.
+- With `DOCLENS_RERANK=local`, a cross-encoder reads the question with each of the first 30 merged
+  pieces and reorders them, within 1.5 seconds; when that runs out, the merged order stands and the
+  answer says why.
+
+**The page.** The first pieces of a page, at most 8, are passages, whole and verbatim; the rest are
+pointers (key, heading, lines, first sentence) that `get` reads. An answer stays within about 4,000
+tokens: passages that would pass it are given as pointers instead, and if even the pointers do not
+fit, the page ends early and `nextCursor` goes on from there. A note says each, says so when nothing
+matched, and says when the ranking moved since the page before (as pieces gain vectors) and the page
+went on from the ranking as it is now, leaving out the pieces already shown.
+
+Two conventions apply throughout:
+
+- **`completeness: complete`** means the answer is exact and every source was verified during the
+  call. Anything less is `best_effort`, and `reasons` says why: a file that could not be read, a model
+  file not downloaded yet, pieces still waiting for vectors. `search` is always `best_effort`, because
+  ranking is not enumeration.
+- **Every answer states its size** in `meta.size`, approximately: one token for every four characters.
+
+Several servers can open one corpus at once, one per client session. Servers that cut pieces the same
+way (the same build of DocLens and the same embedding model, or none) share its index, and servers with
+the same model share its vectors; a server that cuts another way keeps an index of its own.
+
+## Tools
+
+Five tools; four of them only read.
+
+| Tool | Description |
+|------|-------------|
+| `map` | Every document with its title, status and headings, each heading with its line range, piece count and the labels of its pieces that are numbered list items, and exact totals. Call it first. Each page stays within about 4,000 tokens and says where it stopped; `cursor` turns it, `limit` sets the documents on a page, and `detail: "concise"` fits more on one. |
+| `search` | Up to 8 passages for a question, each a whole piece with its key, document, heading path, label, lines, the file's date and score, then one-line pointers to the next pieces, all within about 4,000 tokens. `limit` sets the pieces on a page (20 by default) and `cursor` turns it. Notes say when passages became pointers, when the page ended early, when the ranking moved since the page before, or when nothing matched. Always `best_effort`. |
+| `get` | The text of a key: `docs/a.md` for the whole document, `docs/a.md#Heading / Sub` for a section, `docs/a.md#Heading / Sub@2` for its second piece, `docs/a.md:120-140` for those lines of the file as written. Cut at `maxChars` (20,000 by default), saying so. |
+| `load_corpus` | Opens a folder as the corpus and synchronizes its index; `force: true` reads every file again. Not needed when `DOCLENS_CORPUS_PATH` is set. |
+| `health_check` | Server and corpus status: counts, sync mode and last verification, the formats this build reads, each model with the state of its file, and how many pieces wait for a vector. Does not synchronize. |
+
+`DOCLENS_CORPUS_PATH` is a folder (`/srv/handbook`, `C:\docs`); a URL or a file is refused with
+"A corpus is a directory." `DOCLENS_INCLUDE` decides which files in it are documents, by default
+`**/*.md`, `**/*.markdown`, `**/*.txt`, `**/*.html`, `**/*.htm`, and DocLens reads
+`text/markdown`, `text/plain`, `text/html`. A document's key starts with its path in the folder, with
+forward slashes. A file the globs take in that is in no format DocLens reads is listed with a warning,
+never skipped in silence.
+
+## Models
+
+The local models run inside the server through [LLamaSharp](https://github.com/SciSharp/LLamaSharp),
+the .NET binding of llama.cpp, on the CPU. Each file is pinned to a commit of the Hugging Face repository
+that publishes it and checked against its SHA-256 before first use.
+
+| Model | Chosen by | Size | Dimensions | Token window | Licence |
+|-------|-----------|------|------------|--------------|---------|
+| `bge-small-en-v1.5` (default) | `DOCLENS_EMBED_MODEL` | 67 MB | 384 | 512 | MIT |
+| `nomic-embed-text-v1.5` | `DOCLENS_EMBED_MODEL` | 146 MB | 768 | 2,048 | Apache-2.0 |
+| `bge-m3`, multilingual: a question in one language finds passages in another | `DOCLENS_EMBED_MODEL` | 635 MB | 1,024 | 8,192 | MIT |
+| `jina-reranker-v1-tiny-en` (default) | `DOCLENS_RERANK_MODEL` | 68 MB | a score | 1,024 | Apache-2.0 |
+| `bge-reranker-v2-m3` | `DOCLENS_RERANK_MODEL` | 636 MB | a score | 1,024 | Apache-2.0 |
+
+`doclens models` downloads the configured models — the embedding model while `DOCLENS_EMBEDDINGS` is
+`local`, the reranker while `DOCLENS_RERANK` is `local` — into the data directory's `models` folder,
+resuming a download that stopped, checks each file's SHA-256 and prints where it is.
+`doclens models --check` then loads each model and runs it once on a fixed question and passage,
+printing its dimensions and timings. With `DOCLENS_MODEL_DIR` set, the files are read from that folder
+and never downloaded. The server itself never downloads: until a file is there, search runs by words
+alone, and each search answer's `reasons` names the file and the command that fetches it; the first
+call after the file arrives opens the corpus again with the model.
+
+`DOCLENS_EMBEDDINGS=endpoint` takes vectors from an OpenAI-compatible `/v1/embeddings` server instead,
+named by `DOCLENS_EMBED_ENDPOINT`, with `DOCLENS_EMBED_MODEL` as that server's model; plain `http` is
+allowed only to this machine, since `DOCLENS_EMBED_API_KEY` goes on every request. `off` runs search by
+words alone.
+
+## Configuration
+
+| Variable | Description | Default |
+|----------|-------------|---------|
+| `DOCLENS_CORPUS_PATH` | A directory of documents, loaded at start | None |
+| `DOCLENS_INCLUDE` | Comma-separated globs saying which files under a corpus directory are documents | `**/*.md,**/*.markdown,**/*.txt,**/*.html,**/*.htm` |
+| `DOCLENS_EXCLUDE` | Comma-separated globs taken back out of the include list; `none` excludes nothing | `**/.*/**,**/node_modules/**,**/bin/**,**/obj/**,**/target/**,**/dist/**,**/build/**,**/out/**` |
+| `DOCLENS_MAX_FILE_BYTES` | Files larger than this, in bytes, are left out of the listing and reported | `16777216` |
+| `DOCLENS_DATA_DIR` | Where each corpus's index and vectors are kept, in a folder of its own, and the model files; never inside the corpus | per-OS application data directory |
+| `DOCLENS_SYNC` | `strict` verifies every answer against the sources; `manual` answers from the last `load_corpus` | `strict` |
+| `DOCLENS_TIMEOUT_SECONDS` | Time limit for one tool call; at most 86400 | `30` |
+| `DOCLENS_LOAD_TIMEOUT_SECONDS` | Time limit for `load_corpus`, the startup load, and a call that must re-read more than half the corpus or more than 500 documents; at most 86400 | `600` |
+| `DOCLENS_LOG_LEVEL` | Logging verbosity on stderr: `Trace`, `Debug`, `Information`, `Warning`, `Error` | `Information` |
+| `DOCLENS_ABSOLUTE_PATHS` | `true` returns absolute source paths instead of paths relative to the corpus root | `false` |
+| `DOCLENS_MAX_RESULTS` | The most results one answer lists: the pieces of a search page and the headings a `get` error names | `50` |
+| `DOCLENS_EMBEDDINGS` | Where vectors come from: `local`, a model doclens runs itself; `endpoint`, an OpenAI-compatible `/v1/embeddings`; or `off` | `local` |
+| `DOCLENS_EMBED_MODEL` | The local model: `bge-small-en-v1.5`, `nomic-embed-text-v1.5`, or `bge-m3` (multilingual); with `endpoint`, the endpoint's model | `bge-small-en-v1.5` |
+| `DOCLENS_EMBED_ENDPOINT` | The OpenAI-compatible server for `DOCLENS_EMBEDDINGS=endpoint`; https unless it is on this machine | None |
+| `DOCLENS_EMBED_API_KEY` | Bearer token sent to `DOCLENS_EMBED_ENDPOINT` | None |
+| `DOCLENS_RERANK` | `local` runs a local reranker, a cross-encoder that scores a question and a passage together; `off` runs none | `off` |
+| `DOCLENS_RERANK_MODEL` | The local reranker: `jina-reranker-v1-tiny-en` or `bge-reranker-v2-m3` | `jina-reranker-v1-tiny-en` |
+| `DOCLENS_SEARCH_WEIGHTS` | How much each list search merges counts: `keyword`, `fuzzy` (words near misspelled ones) and `vector` (by meaning), as comma-separated `list:weight`, each from 0 to 1000; 0 leaves a list out | `keyword:1,fuzzy:1,vector:1` |
+| `DOCLENS_KEYWORD_WEIGHTS` | How much a keyword match counts in each part of a piece: its `text`, its document's `title` and its `heading` path, as comma-separated `column:weight`, each from 0 to 1000 | `text:1,title:1,heading:0.5` |
+| `DOCLENS_MODEL_DIR` | A folder already holding the model files; doclens then reads them there and never downloads | None |
+| `DOCLENS_EMBED_THREADS` | CPU threads each local model works with; at most the processors this machine has | half the processors, at most 8 |
+| `DOCLENS_ONE_SERVER_PER_CLIENT` | `on`: when one process starts a second server on a corpus, the newer asks the older to stop, and ends it if it still runs 30 seconds later; `off` keeps every server running, for a host that runs several sessions from one process | `on` |
+
+A value that cannot be used is replaced, by its default or the nearest value allowed, with a warning on
+stderr at startup that `health_check` repeats.
+
+## Where data lives
+
+Nothing is written into the corpus. Everything DocLens keeps is in the data directory:
+`DOCLENS_DATA_DIR`, or `%LOCALAPPDATA%\doclens` on Windows, `~/Library/Application Support/doclens` on
+macOS, and `$XDG_DATA_HOME/doclens` or `~/.local/share/doclens` on Linux. A data directory inside the
+corpus is refused.
+
+```
+<data directory>/
+├── corpora/
+│   └── <corpus id>/                        one folder per corpus, such as handbook-0e21921c
+│       ├── index.build-<tag>.cut-<tag>.db  its SQLite index, one per build and way of cutting pieces
+│       ├── vectors-<tag>-v<n>.db           its vectors, one per embedding model
+│       └── server-<pid>.json               a record of each server running on it
+└── models/                                 the model files, shared by every corpus
+```
+
+A corpus id is the folder's name and a short hash of its full path, so two folders of one name never
+share an index; `load_corpus` takes a `corpusId` of your own instead. The index and the vectors are
+caches, rebuilt from the documents when they are missing. A server tidies only the folder of the
+corpus it opens: an index of another build or cut another way, or vectors of another model, goes once
+nothing has written to it for 14 days.
+
+A server stops when its input ends, when the process that started it ends, or when it gets SIGINT,
+SIGTERM or SIGHUP, and answers the call in progress first. When one process starts a second server on
+a corpus, as a client restarting its MCP connection can without stopping the first, the newer server
+asks the older one to stop, and ends it 30 seconds later if it is still running. Servers started by
+other processes, such as another client session, are left alone. Under the npm launcher, or `cmd /c`,
+each server is started by a process of its own, so this applies only when the client starts `doclens`
+itself.
+
+## Measuring search
+
+`doclens eval <fixture>` asks `search` every gold question of a fixture three ways — as written,
+reworded and misspelled — and scores the page an agent reads, its passages and then its pointers:
+recall@8 over the passages, recall@20 over the whole page, MRR and nDCG@10, per configuration and way
+of asking, with the median and 95th percentile of each search's time, the time to index and the peak
+memory. It scores five configurations: `keyword`; `fuzzy`, keyword merged with the fuzzy list;
+`vector`, the embedding model's list alone; `hybrid`, all three at `DOCLENS_SEARCH_WEIGHTS`, as the
+server runs; and `hybrid+rerank`, the same with the reranker. A configuration whose model is not on
+disk is skipped, saying why.
+
+```bash
+doclens eval eval/fixtures/scheduler --baseline eval/baselines/scheduler.json
+doclens eval eval/fixtures/handbook --corpus examples/handbook --only keyword,fuzzy
+```
+
+`--baseline <file>` fails the run when a quality metric falls more than 0.005 below the baseline, and
+`--write-baseline <file>` writes one. `--configurations <file>` adds named configurations, each a set of
+`DOCLENS_*` settings, so models and weights are compared without changing code:
+`{ "configurations": [ { "name": "nomic", "settings": { "DOCLENS_EMBED_MODEL": "nomic-embed-text-v1.5" } } ] }`.
+`--only <name,...>` runs only those, and `--json` prints one JSON object.
+
+CI has no model files, so it holds the public fixtures to their committed baselines for `keyword` and
+`fuzzy`, over all three ways of asking:
+
+| Fixture | Questions | Keyword recall@8 | Keyword MRR | Keyword nDCG@10 | Fuzzy recall@8 | Fuzzy MRR | Fuzzy nDCG@10 |
+|---------|-----------|------------------|-------------|-----------------|----------------|-----------|---------------|
+| `scheduler` | 13 | 0.82 | 0.60 | 0.65 | 0.87 | 0.61 | 0.67 |
+| `planted` | 5 | 0.60 | 0.53 | 0.55 | 0.67 | 0.60 | 0.62 |
+| `adr` | 26 | 0.70 | 0.50 | 0.53 | 0.73 | 0.50 | 0.54 |
+| `handbook` | 14 | 0.86 | 0.58 | 0.64 | 0.90 | 0.59 | 0.65 |
+| `numbered` | 7 | 0.95 | 0.85 | 0.88 | 1.00 | 0.90 | 0.93 |
+
+## What DocLens does not do
+
+Worth knowing before you trust a result:
+
+- **It does not decide what is in force.** It finds and quotes; it does not judge which of two
+  passages governs. Asked about contractors and staging, it returns the 2024 rule and the 2026 memo
+  that replaces it, and the memo's own words say which one stands.
+- **It reads Markdown, plain text and HTML only.** PDF, Word and slide files are not read.
+- **No session transcripts.** It reads the files in the folder and nothing else; an agent's
+  conversations are not a source.
+- **It does not run page scripts.** HTML is read as the file holds it, so text a page's JavaScript
+  would build is not there.
+- **`search` ranks; it never enumerates.** A passage that answers may sit below the first page; `map`
+  and `get` are the exact tools.
+- **An edit that keeps a file's size and modification time is invisible** until its next change;
+  `load_corpus` with `force: true` reads every file again.
+- **A file that two calls in a row run out of time reading is set aside**, named in each answer's
+  `reasons`, until it changes or `load_corpus` with `force: true` reads it under the load's longer
+  limit.
+- **One corpus per server at a time.** `load_corpus` switches the server to another folder.
+
+## Architecture
+
+```mermaid
+flowchart TD
+    Client["<b>MCP Client</b> (AI Agent)"]
+    Server["<b>DocLens</b><br/>JSON-RPC 2.0 over stdio · 5 tools<br/>sources verified on every call"]
+    Index["<b>Index</b><br/>SQLite, one folder per corpus<br/>pieces · FTS5 · vector cache"]
+    Models["<b>Models</b><br/>llama.cpp through LLamaSharp<br/>in process, on the CPU"]
+    Sources["<b>Sources</b><br/>a folder of documents"]
+
+    Client <-->|"stdin/stdout"| Server
+    Server <--> Index
+    Server --> Models
+    Sources -->|"read, never written"| Server
+
+    classDef svc fill:#eef4fb,stroke:#4a6785,stroke-width:1px,color:#1b2733;
+    classDef ext fill:#f5f7fa,stroke:#8a94a6,stroke-width:1px,color:#1b2733;
+    class Server,Index,Models svc;
+    class Client,Sources ext;
+```
+
+The MCP protocol is implemented directly over stdio, and the server is one .NET process with its
+libraries inside it: Microsoft.Data.Sqlite, Markdig, AngleSharp, YamlDotNet, Tomlyn and LLamaSharp.
+Layers under `src/` — Domain, Configuration, Storage, Ingestion, Providers, Application (Queries),
+Contracts, Tools, Protocol, Eval — with the direction of every dependency between them enforced by
+tests.
+
+## Contributing
+
+```bash
+git clone https://github.com/pzalutski-pixel/doclens-mcp.git
+cd doclens-mcp
+dotnet build DocLensMcp.slnx
+dotnet test tests/DocLensMcp.Tests
+dotnet format DocLensMcp.slnx --verify-no-changes
+```
+
+The tests use stand-in models and need no model files. CI runs the suite on Linux (x64 and arm64),
+Windows and macOS, scores every public fixture against its baseline, publishes the self-contained
+binary and drives it over stdio, and installs the npm package and runs it.
+
+## License
+
+Apache License 2.0 — see [LICENSE](LICENSE), [NOTICE](NOTICE) and
+[THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt).
+
+<!-- mcp-name: io.github.pzalutski-pixel/doclens -->
