@@ -1,0 +1,55 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <RootNamespace>DocLensMcp.Tests</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio">
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
+    <PackageReference Include="FluentAssertions" />
+    <PackageReference Include="Newtonsoft.Json" />
+    <!-- The structural tests parse src/**/*.cs with the real C# parser rather than
+         with regexes, which ordinary code layout can evade. Test project only:
+         src/DocLensMcp.csproj must never reference a compiler.
+         Versions live in Directory.Packages.props. -->
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+    <!-- The tests exercise every layer of the server; import them all. -->
+    <Using Include="DocLensMcp.Application" />
+    <Using Include="DocLensMcp.Application.Queries" />
+    <Using Include="DocLensMcp.Configuration" />
+    <Using Include="DocLensMcp.Contracts" />
+    <Using Include="DocLensMcp.Domain" />
+    <Using Include="DocLensMcp.Eval" />
+    <Using Include="DocLensMcp.Ingestion" />
+    <Using Include="DocLensMcp.Protocol" />
+    <Using Include="DocLensMcp.Providers" />
+    <Using Include="DocLensMcp.Storage" />
+    <Using Include="DocLensMcp.Tools" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Golden snapshot of the tools/list wire response; compared exactly. -->
+    <None Include="Mcp\ToolsListGolden.json" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Serializes test collections so on-disk fixture mutations never overlap. -->
+    <None Include="xunit.runner.json" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Fixture corpora live in eval/fixtures at the repo root; TestCorpus copies one to a temp
+         dir per test. -->
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\DocLensMcp.csproj" />
+  </ItemGroup>
+
+</Project>

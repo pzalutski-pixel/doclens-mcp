@@ -1,0 +1,102 @@
+name: Feature
+description: A capability or change to build. Fill this so it can be picked up and worked without further context.
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Describe the change so someone (or an agent) can implement it cold.
+        Be concrete about where it lives and how to confirm it's done.
+        Do not include scheduling, priority, or effort — those are decided when work is picked up, not here.
+
+  - type: input
+    id: summary
+    attributes:
+      label: Summary
+      description: One sentence — what the change is.
+      placeholder: "Read reStructuredText (.rst) files as documents."
+    validations:
+      required: true
+
+  - type: textarea
+    id: motivation
+    attributes:
+      label: Problem / motivation
+      description: The need this addresses, stated independently of the solution. Why it matters; what's limited today.
+      placeholder: |
+        Our project's reference documentation is written in .rst. DocLens lists those files
+        with a warning and reads none of them, so half of what the project says cannot be found.
+    validations:
+      required: true
+
+  - type: textarea
+    id: approach
+    attributes:
+      label: Proposed approach
+      description: The technical direction. Enough that an implementer doesn't have to invent the design.
+      placeholder: |
+        Add an IDocumentFormat for text/x-rst that reads section titles by their underlines into
+        the same sections and line ranges the Markdown format produces, and register it with its
+        extensions; cutting, search and get then work unchanged.
+    validations:
+      required: true
+
+  - type: textarea
+    id: context
+    attributes:
+      label: Where this lives (code pointers)
+      description: Concrete files / types involved, and existing components to reuse or preserve. This is what makes the issue pickable.
+      placeholder: |
+        Formats: src/Ingestion/Formats/ (MarkdownFormat, HtmlFormat, PlainTextFormat), registered in src/Composition.cs.
+        Extensions and content types: src/Configuration/DocumentExtensions.cs.
+        Cutting into pieces: src/Ingestion/Pieces/.
+        Search and paging: src/Application/Queries/.
+        Tools and their schemas: src/Tools/.
+        Reuse: StructuredDocument, Section, SourceLines.
+    validations:
+      required: true
+
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      description: A checklist that defines "done". Each item objectively checkable.
+      placeholder: |
+        - [ ] A .rst file is listed without a warning and its sections appear in map.
+        - [ ] search finds its text, and each passage cites the lines of the file as written.
+        - [ ] get reads a section, a piece and a range of lines of it.
+        - [ ] Markdown, plain text and HTML are read as before; every eval fixture holds its baseline.
+    validations:
+      required: true
+
+  - type: textarea
+    id: verification
+    attributes:
+      label: How to verify
+      description: Where the tests are and the exact command to run them.
+      placeholder: |
+        Tests: tests/DocLensMcp.Tests (xUnit; stand-in models, no network).
+        Run: dotnet test tests/DocLensMcp.Tests
+        Format: dotnet format DocLensMcp.slnx --verify-no-changes
+        Search quality: doclens eval eval/fixtures/<name> --baseline eval/baselines/<name>.json
+    validations:
+      required: true
+
+  - type: textarea
+    id: scope
+    attributes:
+      label: Scope boundaries / dependencies
+      description: What is explicitly out of scope, and anything this is gated on.
+      placeholder: |
+        Out: answers written or summarized by a language model (DocLens returns the documents' own words).
+        Gated: nothing.
+    validations:
+      required: false
+
+  - type: textarea
+    id: notes
+    attributes:
+      label: Additional context
+      description: Anything else — related issues/discussions, prior art, constraints to respect (answers stay verbatim and bounded; nothing is written into the corpus).
+    validations:
+      required: false

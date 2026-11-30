@@ -1,0 +1,60 @@
+{
+  "questions": [
+    {
+      "id": "eviction-order",
+      "question": "Which entries does the cache throw out first when it needs room?",
+      "variants": [
+        { "kind": "reworded", "text": "What replacement policy decides what gets dropped?" },
+        { "kind": "misspelled", "text": "Which entires does the cache throw out first when it needs rom?" }
+      ],
+      "answers": [
+        { "document": "docs/cache.md", "quote": "Entries are evicted least-recently-used." }
+      ]
+    },
+    {
+      "id": "pinned",
+      "question": "Can a pinned entry ever be evicted?",
+      "variants": [
+        { "kind": "reworded", "text": "Is anything protected from removal?" },
+        { "kind": "misspelled", "text": "Can a pined entry ever be evcted?" }
+      ],
+      "answers": [
+        { "document": "docs/cache.md", "quote": "Entries are never evicted while pinned." }
+      ]
+    },
+    {
+      "id": "capacity",
+      "question": "How big can the cache get?",
+      "variants": [
+        { "kind": "reworded", "text": "What is the upper limit on stored items?" },
+        { "kind": "misspelled", "text": "How big can the cahce get?" }
+      ],
+      "answers": [
+        { "document": "docs/cache.md", "quote": "The cache holds at most ten thousand entries." }
+      ]
+    },
+    {
+      "id": "eviction-rules",
+      "question": "What are all the rules for evicting entries?",
+      "variants": [
+        { "kind": "reworded", "text": "When does an item get removed, and when is it kept?" },
+        { "kind": "misspelled", "text": "What are all the rules for evictng entries?" }
+      ],
+      "answers": [
+        { "document": "docs/cache.md", "quote": "Entries are evicted least-recently-used." },
+        { "document": "docs/cache.md", "quote": "Entries are never evicted while pinned." }
+      ]
+    },
+    {
+      "id": "keep-entry",
+      "question": "How do I stop an entry from being removed?",
+      "variants": [
+        { "kind": "reworded", "text": "Is there a way to keep a hot item in memory for good?" },
+        { "kind": "misspelled", "text": "How do I stopp an entry from being remvoed?" }
+      ],
+      "answers": [
+        { "document": "docs/cache.md", "quote": "Entries are never evicted while pinned." }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,297 @@
+{
+  "questions": [
+    {
+      "id": "why-records",
+      "question": "Why do we write architecture decisions down at all?",
+      "variants": [
+        { "kind": "reworded", "text": "What problem is the decision log meant to solve?" },
+        { "kind": "misspelled", "text": "Why do we write architecure decisions down at all?" }
+      ],
+      "answers": [
+        { "document": "doc/adr/0001-record-architecture-decisions.md", "quote": "a newcomer cannot find out later why the code is the way it is" }
+      ]
+    },
+    {
+      "id": "change-a-decision",
+      "question": "How should a decision that is already recorded be revised?",
+      "variants": [
+        { "kind": "reworded", "text": "What is the process for overturning an earlier ruling?" },
+        { "kind": "misspelled", "text": "How should a decison that is already recorded be revsied?" }
+      ],
+      "answers": [
+        { "document": "doc/adr/0001-record-architecture-decisions.md", "quote": "we change a decision by writing a new record" }
+      ]
+    },
+    {
+      "id": "still-in-force",
+      "question": "How can I tell whether a decision still applies?",
+      "variants": [
+        { "kind": "reworded", "text": "Where do I see if a ruling has been overturned?" },
+        { "kind": "misspelled", "text": "How can I tell whether a decision stil appiles?" }
+      ],
+      "answers": [
+        { "document": "doc/adr/0001-record-architecture-decisions.md", "quote": "Every record states its status, so a reader can tell which decisions still hold." }
+      ]
+    },
+    {
+      "id": "sessions-now",
+      "question": "Where are login sessions stored now?",
+      "variants": [
+        { "kind": "reworded", "text": "What currently keeps track of signed-in users?" },
+        { "kind": "misspelled", "text": "Where are login sesions stored now?" }
+      ],
+      "answers": [
+        { "document": "doc/adr/0008-store-sessions-in-the-database.md", "quote": "login sessions then live in the PostgreSQL database with everything else and expire after twelve hours" }
+      ]
+    },
+    {
+      "id": "sessions-history",
+      "question": "How has session storage changed over time?",
+      "variants": [
+        { "kind": "reworded", "text": "List every place user logins have been kept, oldest first." },
+        { "kind": "misspelled", "text": "How has sesion storage chnaged over time?" }
+      ],
+      "answers": [
+        { "document": "doc/adr/0002-store-sessions-in-memory.md", "quote": "Login sessions are kept in the memory of the web process and are lost when it restarts." },
+        { "document": "doc/adr/0003-store-sessions-in-redis.md", "quote": "Login sessions are kept in a shared Redis instance with a time to live of twelve hours." },
+        { "document": "doc/adr/0008-store-sessions-in-the-database.md", "quote": "login sessions then live in the PostgreSQL database with everything else and expire after twelve hours" }
+      ]
+    },
+    {
+      "id": "leave-redis",
+      "question": "Why did we stop keeping sessions in Redis?",
+      "variants": [
+        { "kind": "reworded", "text": "What was the reason for dropping the separate key-value store for logins?" },
+        { "kind": "misspelled", "text": "Why did we stop keeping sessions in Rediss?" }
+      ],
+      "answers": [
+        { "document": "doc/adr/0008-store-sessions-in-the-database.md", "quote": "Running Redis only for sessions costs an on-call rotation of its own, and the sessions table would be small." }
+      ]
+    },
+    {
+      "id": "deploy-logout",
+      "question": "Why did every deploy sign all users out?",
+      "variants": [
+        { "kind": "reworded", "text": "Why were people kicked out of their accounts after each release?" },
+        { "kind": "misspelled", "text": "Why did every deploy sign all usres out?" }
+      ],
+      "answers": [
+        { "document": "doc/adr/0002-store-sessions-in-memory.md", "quote": "Login sessions are kept in the memory of the web process and are lost when it restarts." },
+        { "document": "doc/adr/0002-store-sessions-in-memory.md", "quote": "A deploy logs every user out." }
+      ]
+    },
+    {
+      "id": "main-database",
+      "question": "Which database do accounts and orders live in, and why?",
+      "variants": [
+        { "kind": "reworded", "text": "What was picked as the primary relational store, and on what grounds?" },
+        { "kind": "misspelled", "text": "Which databse do accounts and orders live in, and why?" }
+      ],
+      "answers": [
+        { "document": "doc/adr/0004-use-postgresql.md", "quote": "it gives us transactions across tables and the team already runs it in production" }
+      ]
+    },
+    {
+      "id": "cache-now",
+      "question": "How are pages and API responses cached today?",
+      "variants": [
+        { "kind": "reworded", "text": "What is the current caching setup for the catalogue and the partner endpoints?" },
+        { "kind": "misspelled", "text": "How are pages and API responses cahced today?" }
+      ],
+      "answers": [
+        { "document": "doc/adr/0009-cache-with-one-shared-layer.md", "quote": "Rendered pages and API responses are cached in one shared cache in front of the service, and every entry is dropped when a price changes." }
+      ]
+    },
+    {
+      "id": "cache-history",
+      "question": "Which caching approaches did we use before the shared cache?",
+      "variants": [
+        { "kind": "reworded", "text": "What did the earlier, since replaced decisions on storing responses say?" },
+        { "kind": "misspelled", "text": "Which caching aproaches did we use before the shared cahce?" }
+      ],
+      "answers": [
+        { "document": "doc/adr/0005-cache-pages-at-the-edge.md", "quote": "the content delivery network can keep a rendered catalogue page for five minutes" },
+        { "document": "doc/adr/0006-cache-api-responses-in-process.md", "quote": "Each web process keeps the price lists it served in a local cache for sixty seconds." }
+      ]
+    },
+    {
+      "id": "why-one-cache",
+      "question": "Why were the two caches merged into one?",
+      "variants": [
+        { "kind": "reworded", "text": "What went wrong with having separate caching layers?" },
+        { "kind": "misspelled", "text": "Why were the two caches merged into oen?" }
+      ],
+      "answers": [
+        { "document": "doc/adr/0009-cache-with-one-shared-layer.md", "quote": "Two caches with different lifetimes made price changes show up at different times on the pages and in the partner API." }
+      ]
+    },
+    {
+      "id": "price-consistency",
+      "question": "When a price changes, does it show up everywhere at once?",
+      "variants": [
+        { "kind": "reworded", "text": "Can customers see an outdated cost on one page and the new one elsewhere?" },
+        { "kind": "misspelled", "text": "When a price changes, does it show up everywhere at ocne?" }
+      ],
+      "answers": [
+        { "document": "doc/adr/0009-cache-with-one-shared-layer.md", "quote": "A price change is visible everywhere at the same moment." }
+      ]
+    },
+    {
+      "id": "log-format",
+      "question": "Should logs be written as JSON lines or plain text?",
+      "variants": [
+        { "kind": "reworded", "text": "Which output style was considered for the application's diagnostic records?" },
+        { "kind": "misspelled", "text": "Should logs be writen as JSON lines or plain txet?" }
+      ],
+      "answers": [
+        { "document": "doc/adr/0007-log-in-plain-text.md", "quote": "The log aggregator can read plain text and JSON lines." },
+        { "document": "doc/adr/0007-log-in-plain-text.md", "quote": "people read the logs on the servers more often than the aggregator does" }
+      ]
+    },
+    {
+      "id": "rate-limit",
+      "question": "How many requests may each partner send per minute?",
+      "variants": [
+        { "kind": "reworded", "text": "What throughput cap applies to an individual API client?" },
+        { "kind": "misspelled", "text": "How many requests may each parnter send per minuet?" }
+      ],
+      "answers": [
+        { "document": "doc/adr/0010-rate-limit-per-client.md", "quote": "each partner then gets one hundred requests a minute whatever the others send" }
+      ]
+    },
+    {
+      "id": "why-rate-limit",
+      "question": "Why was throttling added to the partner API?",
+      "variants": [
+        { "kind": "reworded", "text": "What incident led to capping traffic per client?" },
+        { "kind": "misspelled", "text": "Why was throtling added to the partner API?" }
+      ],
+      "answers": [
+        { "document": "doc/adr/0010-rate-limit-per-client.md", "quote": "One partner's batch jobs slowed the API down for every other partner." }
+      ]
+    },
+    {
+      "id": "nightly-burst",
+      "question": "Can the overnight imports go over the usual request limit?",
+      "variants": [
+        { "kind": "reworded", "text": "Is there an exception to the throttle for batch loads in the early hours?" },
+        { "kind": "misspelled", "text": "Can the overnight imprts go over the usual request limt?" }
+      ],
+      "answers": [
+        { "document": "doc/adr/0011-raise-the-burst-limit.md", "quote": "Between one and five in the morning a client may send a burst of five hundred requests before its bucket is empty." }
+      ]
+    },
+    {
+      "id": "rate-limit-rules",
+      "question": "What are all the rules that limit how fast a partner can call us, including later changes?",
+      "variants": [
+        { "kind": "reworded", "text": "Summarise the throttling policy for partners and anything that amended it." },
+        { "kind": "misspelled", "text": "What are all the rules that limit how fast a partner can call us, includng later chagnes?" }
+      ],
+      "answers": [
+        { "document": "doc/adr/0010-rate-limit-per-client.md", "quote": "each partner then gets one hundred requests a minute whatever the others send" },
+        { "document": "doc/adr/0011-raise-the-burst-limit.md", "quote": "Between one and five in the morning a client may send a burst of five hundred requests before its bucket is empty." }
+      ]
+    },
+    {
+      "id": "soap",
+      "question": "Why does the partner API have a SOAP interface?",
+      "variants": [
+        { "kind": "reworded", "text": "What was the reason for exposing an XML web-services endpoint to partners?" },
+        { "kind": "misspelled", "text": "Why does the partner API have a SAOP interface?" }
+      ],
+      "answers": [
+        { "document": "doc/adr/0012-use-soap-for-partner-api.md", "quote": "Two early partners could only call SOAP services." }
+      ]
+    },
+    {
+      "id": "graphql",
+      "question": "What problem would a GraphQL endpoint solve for partners?",
+      "variants": [
+        { "kind": "reworded", "text": "Why might partners get a query language for fetching orders?" },
+        { "kind": "misspelled", "text": "What problem would a GrapQL endpoint solve for partners?" }
+      ],
+      "answers": [
+        { "document": "doc/adr/0013-adopt-graphql.md", "quote": "Partners fetch an order and then each of its lines, one request per line." },
+        { "document": "doc/adr/0013-adopt-graphql.md", "quote": "a partner could then fetch an order with all its lines in one request" }
+      ]
+    },
+    {
+      "id": "unfinished-work",
+      "question": "How do we ship work that is not finished yet?",
+      "variants": [
+        { "kind": "reworded", "text": "Can incomplete changes go out in a release without being active?" },
+        { "kind": "misspelled", "text": "How do we ship work that is not finshed yet?" }
+      ],
+      "answers": [
+        { "document": "doc/adr/0015-use-feature-flags.md", "quote": "unfinished work can then ship turned off" }
+      ]
+    },
+    {
+      "id": "why-flags",
+      "question": "Why did we start releasing behind toggles?",
+      "variants": [
+        { "kind": "reworded", "text": "What delay in shipping led to switches for new behaviour?" },
+        { "kind": "misspelled", "text": "Why did we start releasing behind toggels?" }
+      ],
+      "answers": [
+        { "document": "doc/adr/0015-use-feature-flags.md", "quote": "A change that has to wait for a partner holds up every other change in the same release." }
+      ]
+    },
+    {
+      "id": "webhook-verify",
+      "question": "How can a partner tell that a webhook really came from us?",
+      "variants": [
+        { "kind": "reworded", "text": "What lets receivers confirm our callbacks are genuine?" },
+        { "kind": "misspelled", "text": "How can a partner tell that a webhok really came from us?" }
+      ],
+      "answers": [
+        { "document": "doc/adr/0016-sign-partner-webhooks.md", "quote": "a partner checks each webhook with a shared secret and no certificate has to be issued" }
+      ]
+    },
+    {
+      "id": "invoices",
+      "question": "Where does the billing service keep invoices?",
+      "variants": [
+        { "kind": "reworded", "text": "Which store holds issued bills, and how are they backed up?" },
+        { "kind": "misspelled", "text": "Where does the biling service keep invocies?" }
+      ],
+      "answers": [
+        { "document": "services/billing/docs/decisions/choose-a-datastore.md", "quote": "invoices are kept in an append-only table with the rest of the billing data and backed up with it" }
+      ]
+    },
+    {
+      "id": "invoice-edit",
+      "question": "Can an invoice be edited after it has been sent?",
+      "variants": [
+        { "kind": "reworded", "text": "Are bills allowed to change once issued?" },
+        { "kind": "misspelled", "text": "Can an invoice be editted after it has been sent?" }
+      ],
+      "answers": [
+        { "document": "services/billing/docs/decisions/choose-a-datastore.md", "quote": "The billing service issues invoices that must never change once they are sent" }
+      ]
+    },
+    {
+      "id": "search-store",
+      "question": "What runs the search index?",
+      "variants": [
+        { "kind": "reworded", "text": "Which engine backs catalogue lookups, and how many nodes does it have?" },
+        { "kind": "misspelled", "text": "What runs the serach index?" }
+      ],
+      "answers": [
+        { "document": "services/search/docs/decisions/choose-a-datastore.md", "quote": "The search index lives in an OpenSearch cluster of three nodes, and nothing but the nightly rebuild writes to it." }
+      ]
+    },
+    {
+      "id": "search-recovery",
+      "question": "What happens if the search index is lost?",
+      "variants": [
+        { "kind": "reworded", "text": "How do we recover a destroyed catalogue lookup store?" },
+        { "kind": "misspelled", "text": "What happens if the search index is lsot?" }
+      ],
+      "answers": [
+        { "document": "services/search/docs/decisions/choose-a-datastore.md", "quote": "A lost index is rebuilt rather than restored." }
+      ]
+    }
+  ]
+}

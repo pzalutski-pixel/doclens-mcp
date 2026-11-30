@@ -1,0 +1,18 @@
+using System.Text.Json;
+
+namespace DocLensMcp.Ingestion;
+
+/// <summary>
+/// The fields a source row keeps about a document beyond its sections, as the document states them about
+/// itself in a Markdown front matter: its status, and its other scalar fields.
+/// </summary>
+internal static class SourceFields
+{
+    private static readonly IReadOnlyDictionary<string, string> _none = new Dictionary<string, string>(StringComparer.Ordinal);
+
+    /// <summary>The status the document states about itself; null when it states none or could not be read.</summary>
+    public static string? Status(StructuredDocument? document) => document?.Status;
+
+    /// <summary>The document's other fields as the JSON object the source row stores; <c>{}</c> when it states none.</summary>
+    public static string Metadata(StructuredDocument? document) => JsonSerializer.Serialize(document?.Metadata ?? _none);
+}

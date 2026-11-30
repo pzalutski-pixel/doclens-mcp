@@ -1,0 +1,125 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <RollForward>LatestMajor</RollForward>
+    <AssemblyName>doclens</AssemblyName>
+    <RootNamespace>DocLensMcp</RootNamespace>
+    <PackageId>DocLensMcp</PackageId>
+
+    <!-- Package metadata -->
+    <Version>1.0.0</Version>
+    <Authors>Peter Zalutski</Authors>
+    <Copyright>Copyright (c) 2026 Peter Zalutski</Copyright>
+    <Description>MCP server that lets AI agents find what a project's documents say on a question, however it is worded, and returns the passages as written, cited by file, heading and lines: keyword, fuzzy and local vector search over Markdown, plain text and HTML.</Description>
+    <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
+    <PackageProjectUrl>https://github.com/pzalutski-pixel/doclens-mcp</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/pzalutski-pixel/doclens-mcp</RepositoryUrl>
+    <PackageTags>mcp;mcp-server;documentation;search;semantic-search;hybrid-search;embeddings;sqlite;fts5;markdown;ai;agents</PackageTags>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+
+    <!-- .NET tool packaging. With RuntimeIdentifiers set, `dotnet pack` makes
+         one package per runtime identifier, DocLensMcp.<rid>, holding that RID's
+         publish (the binary and runtimes folder a release archive holds), and
+         the DocLensMcp package that names them, from which `dotnet tool install`
+         takes the one for its machine. -->
+    <PackAsTool>true</PackAsTool>
+    <ToolCommandName>doclens</ToolCommandName>
+
+    <!-- The six runtime identifiers doclens ships, named here and not only in a
+         workflow, because packages.lock.json has one target per RID and
+         a locked-mode restore refuses a lock file whose RID list is not
+         the project's (NU1004). Naming them makes the same lock file valid for
+         the RID-less restore CI runs and for each RID-specific publish.
+         BuildAndPackagingTests locks this list against the workflows'. -->
+    <RuntimeIdentifiers>win-x64;win-arm64;linux-x64;linux-arm64;osx-x64;osx-arm64</RuntimeIdentifiers>
+
+    <!-- Source Link and deterministic builds for supply chain trust
+         (Deterministic itself lives in Directory.Build.props). -->
+    <PublishRepositoryUrl>true</PublishRepositoryUrl>
+    <EmbedUntrackedSources>true</EmbedUntrackedSources>
+    <ContinuousIntegrationBuild Condition="'$(GITHUB_ACTIONS)' == 'true'">true</ContinuousIntegrationBuild>
+    <!-- Source Link ships in the SDK; git queries only make sense in CI where a remote exists. -->
+    <EnableSourceControlManagerQueries Condition="'$(GITHUB_ACTIONS)' != 'true'">false</EnableSourceControlManagerQueries>
+  </PropertyGroup>
+
+  <!--
+    How doclens ships as a binary. Every one of these is a property of the
+    product, not of a workflow, so `dotnet publish -r <rid>` needs no -p: flags
+    and two workflows can never disagree about what they built. The condition is
+    the runtime identifier: `dotnet build` has none, so the test build is
+    untouched by anything here, and `dotnet pack` builds each RID's tool package
+    through these same settings, so a tool package holds a release binary.
+    BuildAndPackagingTests locks this list.
+  -->
+  <PropertyGroup Condition="'$(RuntimeIdentifier)' != ''">
+    <!-- One executable to run, with no runtime to install: the release archives,
+         the npm launcher and the tool packages all ship it, with llama.cpp in a
+         runtimes folder beside it (see the Content item below). -->
+    <PublishSingleFile>true</PublishSingleFile>
+    <SelfContained>true</SelfContained>
+    <!-- SQLite's native library goes inside the executable, which extracts it
+         on first start; without this it would land beside the executable. -->
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <!-- Off: the payload is decompressed on every start, and doclens is started
+         once per MCP session by a client that is waiting for initialize. The
+         release assets are already zip/tar.gz, so the download is compressed
+         either way and only the startup cost would be real. -->
+    <EnableCompressionInSingleFile>false</EnableCompressionInSingleFile>
+    <!-- The test suite runs with ICU (the test project never asked for the
+         invariant mode), so shipping the invariant mode would run the binary in
+         a globalization mode nothing in the suite exercises. One mode
+         everywhere is worth the ICU payload. -->
+    <InvariantGlobalization>false</InvariantGlobalization>
+    <!-- Microsoft.Data.Sqlite and System.Text.Json reach for types the trimmer
+         cannot see; a trimmed build fails at the first query, not at build time. -->
+    <PublishTrimmed>false</PublishTrimmed>
+    <!-- Embedded, not portable: the PDB travels inside the executable, so a
+         stack trace from a user's machine carries line numbers with no symbol
+         file to fetch. The tool packages hold these executables and the
+         DocLensMcp package holds no code, so no package has a .snupkg. -->
+    <DebugType>embedded</DebugType>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="DocLensMcp.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Cross-cutting layers every other layer talks in terms of. -->
+    <Using Include="DocLensMcp.Domain" />
+    <Using Include="DocLensMcp.Configuration" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Data.Sqlite" />
+    <PackageReference Include="AngleSharp" />
+    <PackageReference Include="Markdig" />
+    <PackageReference Include="YamlDotNet" />
+    <PackageReference Include="Tomlyn" ExcludeAssets="analyzers" />
+    <PackageReference Include="LLamaSharp" />
+    <PackageReference Include="LLamaSharp.Backend.Cpu" GeneratePathProperty="true" />
+    <PackageReference Include="System.Numerics.Tensors" />
+  </ItemGroup>
+
+  <!--
+    LLamaSharp.Backend.Cpu adds llama.cpp as Content linked to
+    runtimes/<rid>/native/ (in avx, avx2, avx512 and noavx builds on Windows
+    and Linux x64): the files of the RID being built, or of every RID when
+    there is none. LLamaSharp loads them from the application's own directory, not from the
+    folder a single-file executable extracts its natives to, so they stay out
+    of the bundle and ship beside the executable. They never go into a package
+    as content files: a tool package carries its RID's in its publish layout.
+    $(PkgLLamaSharp_Backend_Cpu) is the package's folder, defined by
+    GeneratePathProperty on its reference.
+  -->
+  <ItemGroup>
+    <Content Update="$(PkgLLamaSharp_Backend_Cpu)/LLamaSharpRuntimes/**" ExcludeFromSingleFile="true" Pack="false" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="../README.md" Pack="true" PackagePath="/" Condition="Exists('../README.md')" />
+    <None Include="../NOTICE" Pack="true" PackagePath="/" />
+    <None Include="../THIRD-PARTY-NOTICES.txt" Pack="true" PackagePath="/" />
+  </ItemGroup>
+</Project>

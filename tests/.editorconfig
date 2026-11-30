@@ -1,0 +1,19 @@
+; Test-only relaxations. The production rules in the root .editorconfig still
+; apply; only conventions that are wrong for xUnit are turned off here.
+
+[*.cs]
+
+# CA1707: xUnit test names are sentences - ARankedOperation_IsNeverComplete reads as
+# documentation; underscores are the convention, not an identifier defect.
+dotnet_diagnostic.CA1707.severity = none
+
+# CA1711: 'McpServerCollection' is the name xUnit's [CollectionDefinition] pairs
+# with [Collection("...")]; it is not a collection type.
+dotnet_diagnostic.CA1711.severity = none
+
+# CA1861: assertions read better with inline expected arrays than with a static
+# readonly field per expectation.
+dotnet_diagnostic.CA1861.severity = none
+
+# CA2007: test code has no synchronization context to return to.
+dotnet_diagnostic.CA2007.severity = none

@@ -1,0 +1,63 @@
+{
+  "fixture": "scheduler",
+  "configurations": {
+    "keyword": {
+      "pageSize": 20,
+      "kinds": {
+        "question": {
+          "recall@8": 1,
+          "recall@20": 1,
+          "mrr": 0.8231,
+          "ndcg@10": 0.8562
+        },
+        "reworded": {
+          "recall@8": 0.6154,
+          "recall@20": 0.6154,
+          "mrr": 0.2821,
+          "ndcg@10": 0.3633
+        },
+        "misspelled": {
+          "recall@8": 0.8462,
+          "recall@20": 0.8462,
+          "mrr": 0.7051,
+          "ndcg@10": 0.7389
+        },
+        "overall": {
+          "recall@8": 0.8205,
+          "recall@20": 0.8205,
+          "mrr": 0.6034,
+          "ndcg@10": 0.6528
+        }
+      }
+    },
+    "fuzzy": {
+      "pageSize": 20,
+      "kinds": {
+        "question": {
+          "recall@8": 1,
+          "recall@20": 1,
+          "mrr": 0.8231,
+          "ndcg@10": 0.8562
+        },
+        "reworded": {
+          "recall@8": 0.6154,
+          "recall@20": 0.6154,
+          "mrr": 0.2628,
+          "ndcg@10": 0.3479
+        },
+        "misspelled": {
+          "recall@8": 1,
+          "recall@20": 1,
+          "mrr": 0.7462,
+          "ndcg@10": 0.8145
+        },
+        "overall": {
+          "recall@8": 0.8718,
+          "recall@20": 0.8718,
+          "mrr": 0.6107,
+          "ndcg@10": 0.6729
+        }
+      }
+    }
+  }
+}
