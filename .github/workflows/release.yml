@@ -1,0 +1,409 @@
+name: Release to GitHub, NuGet and npm
+
+# Pushing a v* tag on main releases that version: the tagged commit is built,
+# tested and checked, its GitHub release is made with the archives, and the
+# packages go to NuGet and npm.
+on:
+  push:
+    tags: ['v*']
+
+# Least privilege at the top: read, and each job states what it needs on top
+# of that. Only the job that builds the assets may read the CI run history or
+# sign an attestation, only the job that makes the release may write one, and
+# only the jobs that publish to NuGet and npm get an OIDC token of their own,
+# which trusted publishing trades for a short-lived credential, so no
+# publishing key or token is stored as a secret.
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read # checkout
+      actions: read # gh run list, to find this commit's CI run
+      id-token: write # attest-build-provenance signs with the workflow's OIDC token
+      attestations: write # and records the attestation against this repository
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+
+      # A tag can be pushed on any commit. A release is made only from one that
+      # main holds.
+      - name: Require the tagged commit to be on main
+        run: |
+          set -euo pipefail
+          git fetch --quiet origin main
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" FETCH_HEAD; then
+            echo "::error::$GITHUB_REF_NAME is on $GITHUB_SHA, which is not on main; refusing to release."
+            exit 1
+          fi
+          echo "$GITHUB_REF_NAME is on main."
+
+      # A pushed tag is gated by nothing else: its commit may be one whose tests
+      # never ran or never passed. The gate is here. CI runs on every push to
+      # main, so a tagged commit that went through main has a run to find; one
+      # that did not has none, and no release is made from it.
+      - name: Require a successful CI run for this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          RUNS=$(gh run list --repo "$GITHUB_REPOSITORY" --commit "$GITHUB_SHA" --workflow ci.yml --status success --limit 1 --json databaseId --jq 'length')
+          if [ "$RUNS" -eq 0 ]; then
+            echo "::error::No successful ci.yml run for $GITHUB_SHA; refusing to release."
+            exit 1
+          fi
+          echo "ci.yml passed for $GITHUB_SHA."
+
+      # NuGet publishes the csproj <Version>; npm and the release assets carry the
+      # release tag. Fail the release if they disagree so no two packages can ship
+      # different versions.
+      - name: Verify package versions match the release tag
+        run: |
+          TAG_VERSION="${GITHUB_REF_NAME#v}"
+          CSPROJ_VERSION=$(grep -oPm1 '(?<=<Version>)[^<]+' src/DocLensMcp.csproj)
+          NPM_VERSION=$(jq -r .version npm/package.json)
+          SERVER_VERSION=$(jq -r .version server.json)
+          for v in "$CSPROJ_VERSION" "$NPM_VERSION" "$SERVER_VERSION"; do
+            if [ "$TAG_VERSION" != "$v" ]; then
+              echo "::error::Release tag '$GITHUB_REF_NAME' (version '$TAG_VERSION') does not match csproj '$CSPROJ_VERSION', npm '$NPM_VERSION', server.json '$SERVER_VERSION'."
+              exit 1
+            fi
+          done
+          echo "Version '$TAG_VERSION' matches every manifest."
+
+      # Every release needs a dated changelog entry. "Unreleased" means the date
+      # is not set yet, so the release fails here instead of shipping a draft.
+      - name: Verify the changelog has a dated entry for this version
+        run: |
+          TAG_VERSION="${GITHUB_REF_NAME#v}"
+          if ! grep -qE "^## \[${TAG_VERSION}\] - [0-9]{4}-[0-9]{2}-[0-9]{2}$" CHANGELOG.md; then
+            echo "::error::CHANGELOG.md has no '## [${TAG_VERSION}] - YYYY-MM-DD' heading. Found:"
+            grep -nE "^## \[" CHANGELOG.md || true
+            exit 1
+          fi
+          echo "CHANGELOG.md carries a dated entry for ${TAG_VERSION}."
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
+        with:
+          global-json-file: global.json
+
+      - name: Restore
+        run: dotnet restore DocLensMcp.slnx --locked-mode
+
+      - name: Build
+        run: dotnet build DocLensMcp.slnx --configuration Release --no-restore
+
+      - name: Test
+        run: dotnet test tests/DocLensMcp.Tests --configuration Release --no-build --verbosity normal
+
+      # A fixture with no corpus folder of its own is scored against the example
+      # of the same name.
+      - name: Evaluate against baselines
+        shell: bash
+        run: |
+          set -euo pipefail
+          for fixture in eval/fixtures/*/; do
+            name="$(basename "$fixture")"
+            corpus="${fixture}corpus"
+            [ -d "$corpus" ] || corpus="examples/$name"
+            dotnet src/bin/Release/net10.0/doclens.dll eval "$fixture" --corpus "$corpus" --baseline "eval/baselines/$name.json"
+          done
+
+      # One package per runtime identifier, each built and published for its
+      # RID by this pack (so it cannot take --no-build: the build above has no
+      # RID), and the DocLensMcp package that names them.
+      - name: Pack the NuGet tool
+        run: dotnet pack src/DocLensMcp.csproj --configuration Release --no-restore --output ./artifacts
+
+      # Self-contained binaries for every runtime identifier, each archive the
+      # executable with llama.cpp in the runtimes folder beside it, plus a
+      # checksum file the npm launcher verifies against. Every publish setting
+      # lives in src/DocLensMcp.csproj, so this line is the same one CI runs.
+      - name: Publish self-contained binaries
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION="${GITHUB_REF_NAME#v}"
+          mkdir -p ./assets
+          for RID in win-x64 win-arm64 linux-x64 linux-arm64 osx-x64 osx-arm64; do
+            dotnet restore src/DocLensMcp.csproj --locked-mode
+            dotnet publish src/DocLensMcp.csproj -c Release -r "$RID" -o "publish/$RID" --no-restore
+            rm -f "publish/$RID"/*.pdb
+            cp LICENSE NOTICE THIRD-PARTY-NOTICES.txt "publish/$RID/"
+            case "$RID" in
+              win-*) (cd "publish/$RID" && zip -q -r "../../assets/doclens-$VERSION-$RID.zip" .) ;;
+              *)     tar -czf "assets/doclens-$VERSION-$RID.tar.gz" -C "publish/$RID" . ;;
+            esac
+          done
+          (cd assets && sha256sum * > checksums.txt && cat checksums.txt)
+
+      # Everything above proves the sources are good; this proves the artifact
+      # is. The binary a user downloads is started here, once, over the same
+      # stdio pipe a client uses, and has to publish the tool surface before
+      # anything is uploaded. A publish that produced a binary which cannot
+      # start is otherwise only discovered by whoever installs it.
+      - name: Run the published linux-x64 binary once
+        shell: bash
+        run: |
+          set -euo pipefail
+          ANSWER=$(printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' | ./publish/linux-x64/doclens)
+          TOOLS=$(printf '%s\n' "$ANSWER" | jq -r 'select(.id == 1) | .result.tools | length')
+          if [ "$TOOLS" != "5" ]; then
+            echo "::error::the published linux-x64 binary listed '$TOOLS' tools over stdio, expected 5"
+            exit 1
+          fi
+          echo "the published linux-x64 binary serves tools/list with 5 tools."
+
+      # llama.cpp is native code the binary loads from the runtimes folder
+      # beside it. The binary that ships fetches the default model itself and
+      # runs it once, and so does the linux-x64 tool installed from the
+      # packages above alone (--source replaces every feed).
+      - name: Load the default embedding model in the linux-x64 binary and tool
+        shell: bash
+        env:
+          DOCLENS_DATA_DIR: ${{ runner.temp }}/doclens-data
+        run: |
+          set -euo pipefail
+          VERSION="${GITHUB_REF_NAME#v}"
+          dotnet tool install DocLensMcp --version "$VERSION" --source ./artifacts --tool-path "$RUNNER_TEMP/tool"
+          for BIN in ./publish/linux-x64/doclens "$RUNNER_TEMP/tool/doclens"; do
+            "$BIN" models
+            out="$("$BIN" models --check 2>&1)" || { echo "$out"; echo "::error::$BIN models --check failed"; exit 1; }
+            echo "$out"
+            if echo "$out" | grep -q 'did not load'; then echo "::error::$BIN did not load llama.cpp"; exit 1; fi
+            echo "$out" | grep -q '^bge-small-en-v1.5: 384 dimensions' || { echo "::error::$BIN embedded nothing"; exit 1; }
+          done
+
+      # Provenance for every asset a user can download, including the checksum
+      # file the npm launcher verifies against: a signed statement of which
+      # workflow, which commit and which run produced these exact bytes, which
+      # `gh attestation verify` checks without trusting the release page.
+      - name: Attest the release archives and their checksums
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: |
+            ./assets/doclens-*.zip
+            ./assets/doclens-*.tar.gz
+            ./assets/checksums.txt
+
+      # The archives and the checksum file travel to the macOS check, and from
+      # there to the release page.
+      - name: Upload the release assets as a workflow artifact
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: release-assets
+          path: ./assets/*
+          if-no-files-found: error
+
+      # Every package travels: the six RID packages and the one that names them.
+      # There is no .snupkg; each executable carries its PDB embedded.
+      - name: Upload the NuGet packages as a workflow artifact
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: nuget-package
+          path: ./artifacts/*.nupkg
+          if-no-files-found: error
+
+  # The osx-x64 and osx-arm64 archives and tool packages are published on
+  # Linux, where the SDK signs each macOS executable ad hoc with its own
+  # signer, and Apple Silicon runs no arm64 executable without a valid
+  # signature. This job takes the very files the job above made to a Mac:
+  # codesign verifies the executable in both macOS archives and both macOS
+  # tool packages, and the osx-arm64 binary and tool each load the default
+  # model. Nothing is uploaded or pushed until it passes.
+  check-macos:
+    needs: build-and-test
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
+        with:
+          global-json-file: global.json
+
+      - name: Download the release assets
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: release-assets
+          path: ./assets
+
+      - name: Download the NuGet packages
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: nuget-package
+          path: ./artifacts
+
+      - name: Verify the signature of every macOS executable that ships
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION="${GITHUB_REF_NAME#v}"
+          [ "$(uname -m)" = "arm64" ] || { echo "::error::this check runs on Apple Silicon, which refuses an unsigned arm64 executable; the runner is $(uname -m)"; exit 1; }
+          (cd assets && shasum -a 256 -c checksums.txt)
+          for OSX_RID in osx-x64 osx-arm64; do
+            mkdir -p "check/$OSX_RID/archive" "check/$OSX_RID/package"
+            tar -xzf "assets/doclens-$VERSION-$OSX_RID.tar.gz" -C "check/$OSX_RID/archive"
+            unzip -q "artifacts/DocLensMcp.$OSX_RID.$VERSION.nupkg" -d "check/$OSX_RID/package"
+            PACKAGED="$(find "check/$OSX_RID/package" -type f -name doclens)"
+            [ -f "$PACKAGED" ] || { echo "::error::DocLensMcp.$OSX_RID.$VERSION.nupkg holds no single doclens executable"; exit 1; }
+            for BIN in "check/$OSX_RID/archive/doclens" "$PACKAGED"; do
+              codesign --verify --verbose=2 "$BIN" || { echo "::error::$BIN carries no valid signature"; exit 1; }
+            done
+          done
+
+      - name: Load the default embedding model in the osx-arm64 binary and tool
+        shell: bash
+        env:
+          DOCLENS_DATA_DIR: ${{ runner.temp }}/doclens-data
+        run: |
+          set -euo pipefail
+          VERSION="${GITHUB_REF_NAME#v}"
+          dotnet tool install DocLensMcp --version "$VERSION" --source ./artifacts --tool-path "$RUNNER_TEMP/tool"
+          for BIN in ./check/osx-arm64/archive/doclens "$RUNNER_TEMP/tool/doclens"; do
+            "$BIN" models
+            out="$("$BIN" models --check 2>&1)" || { echo "$out"; echo "::error::$BIN models --check failed"; exit 1; }
+            echo "$out"
+            if echo "$out" | grep -q 'did not load'; then echo "::error::$BIN did not load llama.cpp"; exit 1; fi
+            echo "$out" | grep -q '^bge-small-en-v1.5: 384 dimensions' || { echo "::error::$BIN embedded nothing"; exit 1; }
+          done
+
+  # Makes the GitHub release for the pushed tag, with the archives and their
+  # checksums, and the version's CHANGELOG entry as its notes. A run started
+  # again after the release was made uploads the files over the ones it holds.
+  github-release:
+    needs: [build-and-test, check-macos]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write # gh release create
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Download the release assets
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: release-assets
+          path: ./assets
+
+      - name: Create the GitHub release with its assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          VERSION="${GITHUB_REF_NAME#v}"
+          awk -v heading="## [$VERSION]" 'index($0, heading) == 1 { on = 1; next } on && index($0, "## [") == 1 { exit } on' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
+          if ! grep -q '[^[:space:]]' "$RUNNER_TEMP/notes.md"; then
+            echo "::error::CHANGELOG.md has no entry for $VERSION to make the release notes from."
+            exit 1
+          fi
+          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" ./assets/* --clobber --repo "$GITHUB_REPOSITORY"
+          else
+            gh release create "$GITHUB_REF_NAME" ./assets/* --verify-tag --title "DocLens $VERSION" --notes-file "$RUNNER_TEMP/notes.md" --repo "$GITHUB_REPOSITORY"
+          fi
+
+  publish-nuget:
+    needs: [build-and-test, check-macos]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write # trusted publishing proves this job's identity to nuget.org with GitHub's OIDC token
+    steps:
+      - name: Download artifacts
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: nuget-package
+          path: ./artifacts
+
+      # nuget.org accepts these pushes through trusted publishing: a policy of the
+      # pzalutski account trusts this repository's release.yml, and NuGet/login
+      # trades the job's GitHub OIDC token for an API key that lasts one hour and
+      # is masked in the log, so no key is stored anywhere. It is asked for just
+      # before the pushes that use it.
+      - name: Get a short-lived NuGet API key
+        id: login
+        uses: NuGet/login@8d196754b4036150537f80ac539e15c2f1028841 # v1.2.0
+        with:
+          user: pzalutski
+
+      # `dotnet nuget push` reads the key only from its --api-key argument. It
+      # comes from an environment variable, and the step runs without `set -x`,
+      # so the expanded command line is never echoed. The six RID packages go
+      # first and the DocLensMcp package that names them last, so no install can
+      # resolve a name before the package it names is pushed.
+      - name: Push to NuGet
+        env:
+          NUGET_API_KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
+        run: |
+          set -euo pipefail
+          VERSION="${GITHUB_REF_NAME#v}"
+          for RID in win-x64 win-arm64 linux-x64 linux-arm64 osx-x64 osx-arm64; do
+            dotnet nuget push "./artifacts/DocLensMcp.$RID.$VERSION.nupkg" \
+              --api-key "$NUGET_API_KEY" \
+              --source https://api.nuget.org/v3/index.json \
+              --skip-duplicate
+          done
+          dotnet nuget push "./artifacts/DocLensMcp.$VERSION.nupkg" \
+            --api-key "$NUGET_API_KEY" \
+            --source https://api.nuget.org/v3/index.json \
+            --skip-duplicate
+
+  # The launcher downloads the release assets, so it is published once they
+  # are on the release page.
+  publish-npm:
+    needs: github-release
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write # trusted publishing proves this job's identity to npm with GitHub's OIDC token, which also signs the provenance
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '24'
+          registry-url: 'https://registry.npmjs.org'
+
+      # Trusted publishing needs npm 11.5.1 or later on Node 22.14 or later; the
+      # npm that Node bundles may be older.
+      - name: Use an npm that supports trusted publishing
+        run: npm install --global npm@11.17.0
+
+      - name: Test the launcher
+        working-directory: npm
+        run: npm test
+
+      # npm accepts this publish through trusted publishing: the package's
+      # settings on npmjs.com trust this repository's release.yml, and the job
+      # proves who it is with GitHub's OIDC token, so no npm token is stored.
+      # npm pack runs inside npm/, so the licence files are copied in first
+      # (Apache 2.0 sections 4(a) and 4(d)). --provenance publishes a signed
+      # attestation tying the tarball to this workflow run and this commit, and
+      # fails the publish when one cannot be made.
+      - name: Publish to npm
+        working-directory: npm
+        run: |
+          set -euo pipefail
+          cp ../LICENSE ../NOTICE ../THIRD-PARTY-NOTICES.txt .
+          npm publish --provenance --access public || {
+            echo "::error::npm refused the publish. On npmjs.com, doclens-mcp's Settings > Trusted publishing must trust $GITHUB_REPOSITORY, workflow release.yml."
+            exit 1
+          }

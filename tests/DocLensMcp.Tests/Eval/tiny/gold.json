@@ -1,0 +1,45 @@
+{
+  "questions": [
+    {
+      "id": "tomatoes",
+      "question": "How often should the tomatoes be watered?",
+      "variants": [
+        { "kind": "reworded", "text": "What is the watering schedule for tomato plants?" },
+        { "kind": "misspelled", "text": "how often to water the tomatos" }
+      ],
+      "answers": [
+        { "document": "garden.md", "quote": "Water the tomatoes every second evening in summer, and only at the roots." }
+      ]
+    },
+    {
+      "id": "pruning",
+      "question": "When do I prune the apple trees?",
+      "variants": [
+        { "kind": "reworded", "text": "What time of year is best for cutting back fruit trees?" },
+        { "kind": "misspelled", "text": "when to pruen the aple tres" }
+      ],
+      "answers": [
+        { "document": "garden.md", "quote": "in late winter, before the buds open. Cut away any branch" }
+      ]
+    },
+    {
+      "id": "key",
+      "question": "Where is the spare key?",
+      "variants": [
+        { "kind": "reworded", "text": "Who holds a copy of the house key?" },
+        { "kind": "misspelled", "text": "where is the spair kee" }
+      ],
+      "answers": [
+        { "document": "notes.txt", "quote": "The spare key is with the neighbour at number twelve." }
+      ]
+    },
+    {
+      "id": "weekdays",
+      "question": "What happens on Sundays and Tuesdays?",
+      "answers": [
+        { "document": "kitchen.md", "quote": "is fed on Sundays" },
+        { "document": "notes.txt", "quote": "Bins go out on Tuesday night" }
+      ]
+    }
+  ]
+}

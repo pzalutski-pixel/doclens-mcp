@@ -1,0 +1,289 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.pzalutski-pixel/doclens",
+  "title": "DocLens",
+  "description": "Find what a project's documents say, however the question is worded: the passages, cited",
+  "repository": {
+    "url": "https://github.com/pzalutski-pixel/doclens-mcp",
+    "source": "github"
+  },
+  "version": "1.0.0",
+  "packages": [
+    {
+      "registryType": "npm",
+      "identifier": "doclens-mcp",
+      "version": "1.0.0",
+      "runtimeHint": "npx",
+      "transport": {
+        "type": "stdio"
+      },
+      "environmentVariables": [
+        {
+          "name": "DOCLENS_CORPUS_PATH",
+          "description": "A directory of documents (see DOCLENS_INCLUDE)",
+          "format": "string"
+        },
+        {
+          "name": "DOCLENS_INCLUDE",
+          "description": "Comma-separated globs saying which files under a corpus directory are documents",
+          "format": "string",
+          "default": "**/*.md,**/*.markdown,**/*.txt,**/*.html,**/*.htm"
+        },
+        {
+          "name": "DOCLENS_EXCLUDE",
+          "description": "Comma-separated globs taken back out of the include list; set it to none to exclude nothing",
+          "format": "string",
+          "default": "**/.*/**,**/node_modules/**,**/bin/**,**/obj/**,**/target/**,**/dist/**,**/build/**,**/out/**"
+        },
+        {
+          "name": "DOCLENS_MAX_FILE_BYTES",
+          "description": "The size past which a source file is left out of the listing and reported, in bytes",
+          "format": "number",
+          "default": "16777216"
+        },
+        {
+          "name": "DOCLENS_DATA_DIR",
+          "description": "Where each corpus's index and vector caches are kept, in a folder of its own, and the model files; never inside the corpus; unset, the per-OS application data directory",
+          "format": "string"
+        },
+        {
+          "name": "DOCLENS_SYNC",
+          "description": "strict (every answer verified against the sources) or manual (answers reflect the last load_corpus)",
+          "format": "string",
+          "default": "strict"
+        },
+        {
+          "name": "DOCLENS_TIMEOUT_SECONDS",
+          "description": "Timeout in seconds for one tool call; at most 86400",
+          "format": "number",
+          "default": "30"
+        },
+        {
+          "name": "DOCLENS_LOAD_TIMEOUT_SECONDS",
+          "description": "Timeout in seconds for load_corpus, the startup load, and a call that must re-read more than half the corpus or more than 500 documents; at most 86400",
+          "format": "number",
+          "default": "600"
+        },
+        {
+          "name": "DOCLENS_LOG_LEVEL",
+          "description": "Logging verbosity on stderr: Trace, Debug, Information, Warning, Error",
+          "format": "string",
+          "default": "Information"
+        },
+        {
+          "name": "DOCLENS_ABSOLUTE_PATHS",
+          "description": "true returns absolute source paths instead of paths relative to the corpus root",
+          "format": "boolean",
+          "default": "false"
+        },
+        {
+          "name": "DOCLENS_MAX_RESULTS",
+          "description": "The most results one answer lists: the pieces of a search page and the headings a get error names",
+          "format": "number",
+          "default": "50"
+        },
+        {
+          "name": "DOCLENS_EMBEDDINGS",
+          "description": "Where vectors come from: local, a model doclens runs itself; endpoint, an OpenAI-compatible /v1/embeddings; or off",
+          "format": "string",
+          "default": "local"
+        },
+        {
+          "name": "DOCLENS_EMBED_MODEL",
+          "description": "The local model: bge-small-en-v1.5, nomic-embed-text-v1.5, or bge-m3 (multilingual); with endpoint, the endpoint's model",
+          "format": "string",
+          "default": "bge-small-en-v1.5"
+        },
+        {
+          "name": "DOCLENS_EMBED_ENDPOINT",
+          "description": "The OpenAI-compatible server for DOCLENS_EMBEDDINGS=endpoint; https unless it is on this machine",
+          "format": "string"
+        },
+        {
+          "name": "DOCLENS_EMBED_API_KEY",
+          "description": "Bearer token sent to DOCLENS_EMBED_ENDPOINT",
+          "format": "string",
+          "isSecret": true
+        },
+        {
+          "name": "DOCLENS_RERANK",
+          "description": "local runs a local reranker, a cross-encoder that scores a question and a passage together; off runs none",
+          "format": "string",
+          "default": "off"
+        },
+        {
+          "name": "DOCLENS_RERANK_MODEL",
+          "description": "The local reranker: jina-reranker-v1-tiny-en or bge-reranker-v2-m3",
+          "format": "string",
+          "default": "jina-reranker-v1-tiny-en"
+        },
+        {
+          "name": "DOCLENS_SEARCH_WEIGHTS",
+          "description": "How much each list search merges counts: keyword, fuzzy (words near misspelled ones) and vector (by meaning), as comma-separated list:weight, each from 0 to 1000; 0 leaves a list out",
+          "format": "string",
+          "default": "keyword:1,fuzzy:1,vector:1"
+        },
+        {
+          "name": "DOCLENS_KEYWORD_WEIGHTS",
+          "description": "How much a keyword match counts in each part of a piece: its text, its document's title and its heading path, as comma-separated column:weight, each from 0 to 1000",
+          "format": "string",
+          "default": "text:1,title:1,heading:0.5"
+        },
+        {
+          "name": "DOCLENS_MODEL_DIR",
+          "description": "A folder already holding the model files; doclens then reads them there and never downloads",
+          "format": "string"
+        },
+        {
+          "name": "DOCLENS_EMBED_THREADS",
+          "description": "CPU threads each local model works with; at most the processors this machine has; unset, half the processors, at most 8",
+          "format": "number"
+        },
+        {
+          "name": "DOCLENS_ONE_SERVER_PER_CLIENT",
+          "description": "on: when one process starts a second server on a corpus, the newer asks the older to stop, and ends it if it still runs 30 seconds later; off keeps every server running, for a host that runs several sessions from one process",
+          "format": "string",
+          "default": "on"
+        }
+      ]
+    },
+    {
+      "registryType": "nuget",
+      "identifier": "DocLensMcp",
+      "version": "1.0.0",
+      "runtimeHint": "dnx",
+      "transport": {
+        "type": "stdio"
+      },
+      "environmentVariables": [
+        {
+          "name": "DOCLENS_CORPUS_PATH",
+          "description": "A directory of documents (see DOCLENS_INCLUDE)",
+          "format": "string"
+        },
+        {
+          "name": "DOCLENS_INCLUDE",
+          "description": "Comma-separated globs saying which files under a corpus directory are documents",
+          "format": "string",
+          "default": "**/*.md,**/*.markdown,**/*.txt,**/*.html,**/*.htm"
+        },
+        {
+          "name": "DOCLENS_EXCLUDE",
+          "description": "Comma-separated globs taken back out of the include list; set it to none to exclude nothing",
+          "format": "string",
+          "default": "**/.*/**,**/node_modules/**,**/bin/**,**/obj/**,**/target/**,**/dist/**,**/build/**,**/out/**"
+        },
+        {
+          "name": "DOCLENS_MAX_FILE_BYTES",
+          "description": "The size past which a source file is left out of the listing and reported, in bytes",
+          "format": "number",
+          "default": "16777216"
+        },
+        {
+          "name": "DOCLENS_DATA_DIR",
+          "description": "Where each corpus's index and vector caches are kept, in a folder of its own, and the model files; never inside the corpus; unset, the per-OS application data directory",
+          "format": "string"
+        },
+        {
+          "name": "DOCLENS_SYNC",
+          "description": "strict (every answer verified against the sources) or manual (answers reflect the last load_corpus)",
+          "format": "string",
+          "default": "strict"
+        },
+        {
+          "name": "DOCLENS_TIMEOUT_SECONDS",
+          "description": "Timeout in seconds for one tool call; at most 86400",
+          "format": "number",
+          "default": "30"
+        },
+        {
+          "name": "DOCLENS_LOAD_TIMEOUT_SECONDS",
+          "description": "Timeout in seconds for load_corpus, the startup load, and a call that must re-read more than half the corpus or more than 500 documents; at most 86400",
+          "format": "number",
+          "default": "600"
+        },
+        {
+          "name": "DOCLENS_LOG_LEVEL",
+          "description": "Logging verbosity on stderr: Trace, Debug, Information, Warning, Error",
+          "format": "string",
+          "default": "Information"
+        },
+        {
+          "name": "DOCLENS_ABSOLUTE_PATHS",
+          "description": "true returns absolute source paths instead of paths relative to the corpus root",
+          "format": "boolean",
+          "default": "false"
+        },
+        {
+          "name": "DOCLENS_MAX_RESULTS",
+          "description": "The most results one answer lists: the pieces of a search page and the headings a get error names",
+          "format": "number",
+          "default": "50"
+        },
+        {
+          "name": "DOCLENS_EMBEDDINGS",
+          "description": "Where vectors come from: local, a model doclens runs itself; endpoint, an OpenAI-compatible /v1/embeddings; or off",
+          "format": "string",
+          "default": "local"
+        },
+        {
+          "name": "DOCLENS_EMBED_MODEL",
+          "description": "The local model: bge-small-en-v1.5, nomic-embed-text-v1.5, or bge-m3 (multilingual); with endpoint, the endpoint's model",
+          "format": "string",
+          "default": "bge-small-en-v1.5"
+        },
+        {
+          "name": "DOCLENS_EMBED_ENDPOINT",
+          "description": "The OpenAI-compatible server for DOCLENS_EMBEDDINGS=endpoint; https unless it is on this machine",
+          "format": "string"
+        },
+        {
+          "name": "DOCLENS_EMBED_API_KEY",
+          "description": "Bearer token sent to DOCLENS_EMBED_ENDPOINT",
+          "format": "string",
+          "isSecret": true
+        },
+        {
+          "name": "DOCLENS_RERANK",
+          "description": "local runs a local reranker, a cross-encoder that scores a question and a passage together; off runs none",
+          "format": "string",
+          "default": "off"
+        },
+        {
+          "name": "DOCLENS_RERANK_MODEL",
+          "description": "The local reranker: jina-reranker-v1-tiny-en or bge-reranker-v2-m3",
+          "format": "string",
+          "default": "jina-reranker-v1-tiny-en"
+        },
+        {
+          "name": "DOCLENS_SEARCH_WEIGHTS",
+          "description": "How much each list search merges counts: keyword, fuzzy (words near misspelled ones) and vector (by meaning), as comma-separated list:weight, each from 0 to 1000; 0 leaves a list out",
+          "format": "string",
+          "default": "keyword:1,fuzzy:1,vector:1"
+        },
+        {
+          "name": "DOCLENS_KEYWORD_WEIGHTS",
+          "description": "How much a keyword match counts in each part of a piece: its text, its document's title and its heading path, as comma-separated column:weight, each from 0 to 1000",
+          "format": "string",
+          "default": "text:1,title:1,heading:0.5"
+        },
+        {
+          "name": "DOCLENS_MODEL_DIR",
+          "description": "A folder already holding the model files; doclens then reads them there and never downloads",
+          "format": "string"
+        },
+        {
+          "name": "DOCLENS_EMBED_THREADS",
+          "description": "CPU threads each local model works with; at most the processors this machine has; unset, half the processors, at most 8",
+          "format": "number"
+        },
+        {
+          "name": "DOCLENS_ONE_SERVER_PER_CLIENT",
+          "description": "on: when one process starts a second server on a corpus, the newer asks the older to stop, and ends it if it still runs 30 seconds later; off keeps every server running, for a host that runs several sessions from one process",
+          "format": "string",
+          "default": "on"
+        }
+      ]
+    }
+  ]
+}

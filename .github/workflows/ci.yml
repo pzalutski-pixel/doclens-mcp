@@ -1,0 +1,340 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+# Least privilege at the top; no job in this workflow writes anything back to
+# the repository, so no job elevates it.
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    strategy:
+      fail-fast: false
+      matrix:
+        # Four of the six runtime identifiers run natively: linux-x64,
+        # linux-arm64, win-x64, osx-arm64. The publish job below builds all six.
+        os: [ubuntu-latest, ubuntu-24.04-arm, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      # global.json pins the SDK; setup-dotnet reads it so the runner cannot
+      # quietly build with a different one from the developer's machine.
+      - name: Setup .NET
+        uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
+        with:
+          global-json-file: global.json
+
+      # --locked-mode: packages.lock.json decides every resolved version, and a
+      # restore that would change it fails instead of drifting.
+      - name: Restore
+        run: dotnet restore DocLensMcp.slnx --locked-mode
+
+      - name: Build
+        run: dotnet build DocLensMcp.slnx --configuration Release --no-restore
+
+      - name: Test
+        run: dotnet test tests/DocLensMcp.Tests --configuration Release --no-build --verbosity normal
+
+      # The eval is a regression gate: recall, MRR or nDCG@10 falling below a
+      # fixture's committed baseline fails the build. A fixture with no corpus
+      # folder of its own is scored against the example of the same name.
+      - name: Evaluate against baselines
+        shell: bash
+        run: |
+          set -euo pipefail
+          for fixture in eval/fixtures/*/; do
+            name="$(basename "$fixture")"
+            corpus="${fixture}corpus"
+            [ -d "$corpus" ] || corpus="examples/$name"
+            dotnet src/bin/Release/net10.0/doclens.dll eval "$fixture" --corpus "$corpus" --baseline "eval/baselines/$name.json"
+          done
+
+      # Native dependencies are verified by publishing and running on each OS,
+      # not by reading a package page. The publish line is the one the
+      # release workflow uses, character for character: the settings live in
+      # src/DocLensMcp.csproj, so a workflow can never disagree with a release.
+      - name: Publish self-contained for this runner
+        shell: bash
+        run: |
+          set -euo pipefail
+          case "${{ runner.os }}-${{ runner.arch }}" in
+            Linux-X64)   RID=linux-x64 ;;
+            Linux-ARM64) RID=linux-arm64 ;;
+            Windows-X64) RID=win-x64 ;;
+            macOS-ARM64) RID=osx-arm64 ;;
+            macOS-X64)   RID=osx-x64 ;;
+            *) echo "unknown runner ${{ runner.os }}-${{ runner.arch }}"; exit 1 ;;
+          esac
+          echo "RID=$RID" >> "$GITHUB_ENV"
+          dotnet restore src/DocLensMcp.csproj --locked-mode
+          dotnet publish src/DocLensMcp.csproj -c Release -r "$RID" -o "publish/$RID" --no-restore
+
+      - name: Smoke-test the published binary over stdio
+        shell: bash
+        run: |
+          set -euo pipefail
+          BIN="publish/$RID/doclens"; [ "${{ runner.os }}" = "Windows" ] && BIN="$BIN.exe"
+          mkdir -p smoke-corpus && printf '# Smoke\n\n## Section\n\nA smoke section.\n' > smoke-corpus/smoke.md
+          out="$(printf '%s\n' \
+            '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"ci","version":"0"}}}' \
+            '{"jsonrpc":"2.0","id":2,"method":"tools/list"}' \
+            '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"health_check","arguments":{}}}' \
+            | DOCLENS_CORPUS_PATH="$PWD/smoke-corpus" DOCLENS_DATA_DIR="$PWD/smoke-data" "$BIN")"
+          echo "$out"
+          echo "$out" | grep -q '"serverInfo"' || { echo "::error::no initialize reply"; exit 1; }
+          # Every published tool carries exactly one inputSchema, so the count of
+          # that key is the count of tools: five, or the surface changed.
+          tools="$(printf '%s' "$out" | grep -o '"inputSchema"' | wc -l | tr -d ' ')"
+          [ "$tools" = "5" ] || { echo "::error::tools/list answered $tools tools, expected 5"; exit 1; }
+          for tool in map search load_corpus get health_check; do
+            echo "$out" | grep -q "\"$tool\"" || { echo "::error::tools/list is missing $tool"; exit 1; }
+          done
+          echo "$out" | grep -q '\\"loaded\\":true' || { echo "::error::the published binary did not open SQLite and load the corpus"; exit 1; }
+          echo "$out" | grep -q '\\"connector\\":\\"filesystem\\"' || { echo "::error::health_check named no connector"; exit 1; }
+          echo "$out" | grep -q '\\"excludedEntries\\":' || { echo "::error::health_check did not report excludedEntries"; exit 1; }
+          echo "$out" | grep -q '\\"sources\\":1' || { echo "::error::health_check counted no source: SQLite never answered"; exit 1; }
+          echo "$out" | grep -q '\\"units\\":2' || { echo "::error::health_check counted the wrong number of units"; exit 1; }
+
+      # The model is pinned by commit and SHA-256 in ModelProfile.cs, so that
+      # file is the cache key; `doclens models` re-checks a cached file's
+      # SHA-256 before it uses it.
+      - name: Cache the default embedding model
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ${{ runner.temp }}/doclens-data/models
+          key: doclens-models-${{ hashFiles('src/Configuration/ModelProfile.cs') }}
+
+      # llama.cpp is native code the binary loads from the runtimes folder
+      # beside it, and nothing above loads it. The published binary fetches
+      # the default model itself and runs it once.
+      - name: Load the default embedding model in the published binary
+        shell: bash
+        env:
+          DOCLENS_DATA_DIR: ${{ runner.temp }}/doclens-data
+        run: |
+          set -euo pipefail
+          BIN="publish/$RID/doclens"; [ "${{ runner.os }}" = "Windows" ] && BIN="$BIN.exe"
+          "$BIN" models
+          out="$("$BIN" models --check 2>&1)" || { echo "$out"; echo "::error::doclens models --check failed"; exit 1; }
+          echo "$out"
+          if echo "$out" | grep -q 'did not load'; then echo "::error::the published binary did not load llama.cpp"; exit 1; fi
+          echo "$out" | grep -q '^bge-small-en-v1.5: 384 dimensions' || { echo "::error::the published binary embedded nothing"; exit 1; }
+
+  nuget-tool:
+    # The .NET tool installed the way a user installs it: `dotnet pack` makes
+    # one package per RID and the package that names them, and the tool
+    # installed from those alone has to load the model. On Windows the tool's
+    # command is a .cmd shim, so it is called by that name.
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
+        with:
+          global-json-file: global.json
+      - name: Restore
+        run: dotnet restore DocLensMcp.slnx --locked-mode
+
+      # nuget.org refuses a package over 250 MB.
+      - name: Pack the tool packages
+        shell: bash
+        run: |
+          set -euo pipefail
+          dotnet pack src/DocLensMcp.csproj --configuration Release --no-restore --output ./artifacts
+          ls -la artifacts
+          VERSION="$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' src/DocLensMcp.csproj | head -n 1)"
+          [ -f "artifacts/DocLensMcp.$VERSION.nupkg" ] || { echo "::error::dotnet pack made no DocLensMcp.$VERSION.nupkg"; exit 1; }
+          for RID in win-x64 win-arm64 linux-x64 linux-arm64 osx-x64 osx-arm64; do
+            [ -f "artifacts/DocLensMcp.$RID.$VERSION.nupkg" ] || { echo "::error::dotnet pack made no DocLensMcp.$RID.$VERSION.nupkg"; exit 1; }
+          done
+          if [ -n "$(find artifacts -name '*.nupkg' -size +250M)" ]; then
+            echo "::error::a package is over nuget.org's 250 MB limit"; exit 1
+          fi
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+
+      - name: Cache the default embedding model
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ${{ runner.temp }}/doclens-data/models
+          key: doclens-models-${{ hashFiles('src/Configuration/ModelProfile.cs') }}
+
+      # --source replaces every feed, so the packages tested are the ones packed
+      # above and never a published version of the same number.
+      - name: Install the tool and load the default embedding model in it
+        shell: bash
+        env:
+          DOCLENS_DATA_DIR: ${{ runner.temp }}/doclens-data
+        run: |
+          set -euo pipefail
+          dotnet tool install DocLensMcp --version "$VERSION" --source ./artifacts --tool-path "$RUNNER_TEMP/tool"
+          BIN="$RUNNER_TEMP/tool/doclens"; [ "${{ runner.os }}" = "Windows" ] && BIN="$BIN.cmd"
+          "$BIN" models
+          out="$("$BIN" models --check 2>&1)" || { echo "$out"; echo "::error::doclens models --check failed"; exit 1; }
+          echo "$out"
+          if echo "$out" | grep -q 'did not load'; then echo "::error::the installed tool did not load llama.cpp"; exit 1; fi
+          echo "$out" | grep -q '^bge-small-en-v1.5: 384 dimensions' || { echo "::error::the installed tool embedded nothing"; exit 1; }
+
+  format:
+    # Whitespace and code style are the build's business, not a reviewer's.
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
+        with:
+          global-json-file: global.json
+      - name: Restore
+        run: dotnet restore DocLensMcp.slnx --locked-mode
+      - name: Verify formatting
+        run: dotnet format DocLensMcp.slnx --verify-no-changes --no-restore
+
+      # The publish settings live in src/DocLensMcp.csproj. A -p: override on a
+      # workflow's publish line would build what no other workflow builds.
+      - name: Refuse publish settings on a workflow command line
+        shell: bash
+        run: |
+          set -euo pipefail
+          if grep -rnE -- '-p:(PublishSingleFile|SelfContained|IncludeNativeLibrariesForSelfExtract|EnableCompressionInSingleFile|InvariantGlobalization|PublishTrimmed|DebugType|PackAsTool|RuntimeIdentifier)' .github/workflows; then
+            echo "::error::publish settings belong in src/DocLensMcp.csproj, not on a workflow command line"
+            exit 1
+          fi
+          echo "no publish setting is overridden on a command line"
+
+  npm-launcher:
+    # The npm package must run the binary it is pointed at; the download path is
+    # exercised by the first release, this job proves the launcher and the pack.
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
+        with:
+          global-json-file: global.json
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '20'
+
+      # The launcher's own unit tests: signal forwarding, the extractor's stdio
+      # and argument arrays, and the download timeout, all against fakes.
+      - name: Test the launcher
+        working-directory: npm
+        run: npm test
+
+      - name: Publish the host binary
+        shell: bash
+        run: |
+          set -euo pipefail
+          case "${{ runner.os }}-${{ runner.arch }}" in
+            Linux-X64) RID=linux-x64 ;; Linux-ARM64) RID=linux-arm64 ;; Windows-X64) RID=win-x64 ;;
+            macOS-ARM64) RID=osx-arm64 ;; macOS-X64) RID=osx-x64 ;; *) exit 1 ;;
+          esac
+          dotnet restore src/DocLensMcp.csproj --locked-mode
+          dotnet publish src/DocLensMcp.csproj -c Release -r "$RID" -o "publish/$RID" --no-restore
+          BIN="$PWD/publish/$RID/doclens"; [ "${{ runner.os }}" = "Windows" ] && BIN="$BIN.exe"
+          echo "DOCLENS_BINARY=$BIN" >> "$GITHUB_ENV"
+      - name: Pack and install the npm package into a clean directory
+        shell: bash
+        run: |
+          set -euo pipefail
+          cp LICENSE NOTICE THIRD-PARTY-NOTICES.txt npm/
+          (cd npm && npm pack)
+          tarball="$(ls npm/doclens-mcp-*.tgz)"
+          contents="$(tar -tzf "$tarball")"
+          for required in package/LICENSE package/NOTICE package/THIRD-PARTY-NOTICES.txt package/README.md package/bin/doclens-mcp.js; do
+            printf '%s\n' "$contents" | grep -Fxq -- "$required" || { echo "::error::$required missing from the npm tarball"; exit 1; }
+          done
+          mkdir -p "$RUNNER_TEMP/pkgtest" && cd "$RUNNER_TEMP/pkgtest"
+          npm init -y >/dev/null
+          npm install --no-audit --no-fund "$GITHUB_WORKSPACE/$tarball"
+      - name: Run the launcher and require a real MCP reply
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/pkgtest"
+          out="$(printf '%s\n' \
+            '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"ci","version":"0"}}}' \
+            '{"jsonrpc":"2.0","id":2,"method":"tools/list"}' \
+            | ./node_modules/.bin/doclens-mcp)"
+          echo "$out" | grep -q '"serverInfo"' || { echo "::error::no initialize reply"; exit 1; }
+          echo "$out" | grep -q '"load_corpus"' || { echo "::error::no tools/list reply"; exit 1; }
+
+      - name: Cache the default embedding model
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ${{ runner.temp }}/doclens-data/models
+          key: doclens-models-${{ hashFiles('src/Configuration/ModelProfile.cs') }}
+
+      # `doclens-mcp models` reaches the binary with its arguments, and the
+      # binary the launcher runs loads llama.cpp from the folder beside it.
+      - name: Load the default embedding model through the launcher
+        shell: bash
+        env:
+          DOCLENS_DATA_DIR: ${{ runner.temp }}/doclens-data
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/pkgtest"
+          ./node_modules/.bin/doclens-mcp models
+          out="$(./node_modules/.bin/doclens-mcp models --check 2>&1)" || { echo "$out"; echo "::error::doclens-mcp models --check failed"; exit 1; }
+          echo "$out"
+          if echo "$out" | grep -q 'did not load'; then echo "::error::the launched binary did not load llama.cpp"; exit 1; fi
+          echo "$out" | grep -q '^bge-small-en-v1.5: 384 dimensions' || { echo "::error::the launched binary embedded nothing"; exit 1; }
+
+  publish-all-rids:
+    # Proves every shipped RID builds, bundles its native SQLite and carries
+    # llama.cpp for its own RID, and no other, in the runtimes folder beside
+    # the executable.
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
+        with:
+          global-json-file: global.json
+      - name: Publish six runtime identifiers
+        shell: bash
+        run: |
+          set -euo pipefail
+          for RID in win-x64 win-arm64 linux-x64 linux-arm64 osx-x64 osx-arm64; do
+            dotnet restore src/DocLensMcp.csproj --locked-mode
+            dotnet publish src/DocLensMcp.csproj -c Release -r "$RID" -o "publish/$RID" --no-restore
+            ls -la "publish/$RID"
+            held="$(ls "publish/$RID/runtimes" | tr '\n' ' ')"
+            [ "$held" = "$RID " ] || { echo "::error::publish/$RID/runtimes holds '$held', expected only $RID"; exit 1; }
+            [ -n "$(find "publish/$RID/runtimes/$RID" -name '*llama.*')" ] || { echo "::error::publish/$RID carries no llama.cpp"; exit 1; }
+          done
+
+      - name: Cache the default embedding model
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ${{ runner.temp }}/doclens-data/models
+          key: doclens-models-${{ hashFiles('src/Configuration/ModelProfile.cs') }}
+
+      # The one of the six this runner can start.
+      - name: Load the default embedding model in the linux-x64 binary
+        shell: bash
+        env:
+          DOCLENS_DATA_DIR: ${{ runner.temp }}/doclens-data
+        run: |
+          set -euo pipefail
+          ./publish/linux-x64/doclens models
+          out="$(./publish/linux-x64/doclens models --check 2>&1)" || { echo "$out"; echo "::error::doclens models --check failed"; exit 1; }
+          echo "$out"
+          if echo "$out" | grep -q 'did not load'; then echo "::error::the linux-x64 binary did not load llama.cpp"; exit 1; fi
+          echo "$out" | grep -q '^bge-small-en-v1.5: 384 dimensions' || { echo "::error::the linux-x64 binary embedded nothing"; exit 1; }

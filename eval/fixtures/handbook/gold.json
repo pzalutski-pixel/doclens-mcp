@@ -1,0 +1,161 @@
+{
+  "questions": [
+    {
+      "id": "contractor-staging-now",
+      "question": "Is a contractor allowed to work in staging?",
+      "variants": [
+        { "kind": "reworded", "text": "May an external consultant use the pre-production environment?" },
+        { "kind": "misspelled", "text": "Is a contrator allowed to work in stagng?" }
+      ],
+      "answers": [
+        { "document": "memos/2026-03-contractor-staging.md", "quote": "A contractor on an active engagement may use staging with their sponsor's written approval, for the length of that engagement." }
+      ]
+    },
+    {
+      "id": "contractor-staging-history",
+      "question": "How has the rule on contractors and staging changed?",
+      "variants": [
+        { "kind": "reworded", "text": "What did the original rule say about outside workers in pre-production, and what replaced it?" },
+        { "kind": "misspelled", "text": "How has the rule on contractors and stagign chnaged?" }
+      ],
+      "answers": [
+        { "document": "policies/access.md", "quote": "Contractors may not use the staging environment; anything that needs staging is run by an employee on the contractor's behalf." },
+        { "document": "memos/2026-03-contractor-staging.md", "quote": "The January 2024 rule that kept contractors out of staging is replaced." },
+        { "document": "memos/2026-03-contractor-staging.md", "quote": "A contractor on an active engagement may use staging with their sponsor's written approval, for the length of that engagement." }
+      ]
+    },
+    {
+      "id": "approval-recorded",
+      "question": "Where does the sponsor's sign-off get written down?",
+      "variants": [
+        { "kind": "reworded", "text": "Where is permission for an outside worker documented?" },
+        { "kind": "misspelled", "text": "Where does the sponsor's sign-off get writen down?" }
+      ],
+      "answers": [
+        { "document": "memos/2026-03-contractor-staging.md", "quote": "The sponsor records the approval on the access ticket." }
+      ]
+    },
+    {
+      "id": "approval-length",
+      "question": "How long does a contractor's staging permission last?",
+      "variants": [
+        { "kind": "reworded", "text": "For what period is pre-production use granted to an external person?" },
+        { "kind": "misspelled", "text": "How long does a contractor's staging permision lastt?" }
+      ],
+      "answers": [
+        { "document": "memos/2026-03-contractor-staging.md", "quote": "for the length of that engagement" }
+      ]
+    },
+    {
+      "id": "badge-renewal",
+      "question": "How often does a contractor's badge have to be renewed?",
+      "variants": [
+        { "kind": "reworded", "text": "What is the validity period of an external worker's pass?" },
+        { "kind": "misspelled", "text": "How often does a contractor's bagde have to be renewed?" }
+      ],
+      "answers": [
+        { "document": "policies/access.md", "quote": "A contractor is issued a badge for the length of the engagement, renewed every 90 days." }
+      ]
+    },
+    {
+      "id": "badge-after-memo",
+      "question": "Did the March 2026 memo change anything about badges?",
+      "variants": [
+        { "kind": "reworded", "text": "Is the pass rule still the same after the spring change to outside workers' permissions?" },
+        { "kind": "misspelled", "text": "Did the March 2026 meom change anything about badges?" }
+      ],
+      "answers": [
+        { "document": "memos/2026-03-contractor-staging.md", "quote": "The badge rule does not change." }
+      ]
+    },
+    {
+      "id": "employee-access",
+      "question": "What access does a new employee get on their first day?",
+      "variants": [
+        { "kind": "reworded", "text": "Which systems can a fresh hire reach when they start?" },
+        { "kind": "misspelled", "text": "What access does a new emplyee get on their frist day?" }
+      ],
+      "answers": [
+        { "document": "policies/access.md", "quote": "An employee receives access to production and staging on their first day, scoped to their team." }
+      ]
+    },
+    {
+      "id": "request-access",
+      "question": "How do I request staging access for someone?",
+      "variants": [
+        { "kind": "reworded", "text": "What is the first step to get a colleague into pre-production?" },
+        { "kind": "misspelled", "text": "How do I reqeust staging acess for someone?" }
+      ],
+      "answers": [
+        { "document": "runbooks/staging.md", "quote": "Open an access ticket naming the person, their team and the reason." }
+      ]
+    },
+    {
+      "id": "who-grants",
+      "question": "Who actually grants the staging role?",
+      "variants": [
+        { "kind": "reworded", "text": "Which team hands out the permission and closes the request?" },
+        { "kind": "misspelled", "text": "Who actualy grants the stagin role?" }
+      ],
+      "answers": [
+        { "document": "runbooks/staging.md", "quote": "Platform on-call grants the role and closes the ticket." }
+      ]
+    },
+    {
+      "id": "contractor-ticket",
+      "question": "What extra goes on the access ticket when the person is a contractor?",
+      "variants": [
+        { "kind": "reworded", "text": "What must be attached to a request made for an outside worker?" },
+        { "kind": "misspelled", "text": "What extra goes on the acces ticket when the person is a contracotr?" }
+      ],
+      "answers": [
+        { "document": "runbooks/staging.md", "quote": "For a contractor, attach the sponsor's approval" },
+        { "document": "memos/2026-03-contractor-staging.md", "quote": "The sponsor records the approval on the access ticket." }
+      ]
+    },
+    {
+      "id": "memo-sender",
+      "question": "Who sent the March 2026 memo, and to whom?",
+      "variants": [
+        { "kind": "reworded", "text": "Who wrote the spring note about outside workers, and who received it?" },
+        { "kind": "misspelled", "text": "Who sent the March 2026 mmeo, and to whom?" }
+      ],
+      "answers": [
+        { "document": "memos/2026-03-contractor-staging.md", "quote": "From the platform lead to all team leads." }
+      ]
+    },
+    {
+      "id": "policy-scope",
+      "question": "When was the access policy adopted and who does it apply to?",
+      "variants": [
+        { "kind": "reworded", "text": "Since when has the permissions rulebook been in force, and for whom?" },
+        { "kind": "misspelled", "text": "When was the acess policy adopted and who does it aply to?" }
+      ],
+      "answers": [
+        { "document": "policies/access.md", "quote": "Adopted January 2024. Applies to employees and contractors." }
+      ]
+    },
+    {
+      "id": "doc-kinds",
+      "question": "What is the difference between a policy, a memo and a runbook here?",
+      "variants": [
+        { "kind": "reworded", "text": "How is each kind of handbook document meant to be used?" },
+        { "kind": "misspelled", "text": "What is the diference between a policy, a memo and a runbok here?" }
+      ],
+      "answers": [
+        { "document": "README.md", "quote": "Policies say what is allowed. Memos change policies; a memo that narrows or replaces a rule says which rule it touches. Runbooks say how to carry a rule out." }
+      ]
+    },
+    {
+      "id": "old-workaround",
+      "question": "Before the 2026 change, how did a contractor get staging work done?",
+      "variants": [
+        { "kind": "reworded", "text": "Under the original rule, who ran pre-production tasks for an outside worker?" },
+        { "kind": "misspelled", "text": "Before the 2026 change, how did a contractor get staging work dnoe?" }
+      ],
+      "answers": [
+        { "document": "policies/access.md", "quote": "anything that needs staging is run by an employee on the contractor's behalf" }
+      ]
+    }
+  ]
+}

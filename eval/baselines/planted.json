@@ -1,0 +1,63 @@
+{
+  "fixture": "planted",
+  "configurations": {
+    "keyword": {
+      "pageSize": 20,
+      "kinds": {
+        "question": {
+          "recall@8": 1,
+          "recall@20": 1,
+          "mrr": 0.9,
+          "ndcg@10": 0.9262
+        },
+        "reworded": {
+          "recall@8": 0,
+          "recall@20": 0,
+          "mrr": 0,
+          "ndcg@10": 0
+        },
+        "misspelled": {
+          "recall@8": 0.8,
+          "recall@20": 0.8,
+          "mrr": 0.7,
+          "ndcg@10": 0.7262
+        },
+        "overall": {
+          "recall@8": 0.6,
+          "recall@20": 0.6,
+          "mrr": 0.5333,
+          "ndcg@10": 0.5508
+        }
+      }
+    },
+    "fuzzy": {
+      "pageSize": 20,
+      "kinds": {
+        "question": {
+          "recall@8": 1,
+          "recall@20": 1,
+          "mrr": 0.9,
+          "ndcg@10": 0.9262
+        },
+        "reworded": {
+          "recall@8": 0,
+          "recall@20": 0,
+          "mrr": 0,
+          "ndcg@10": 0
+        },
+        "misspelled": {
+          "recall@8": 1,
+          "recall@20": 1,
+          "mrr": 0.9,
+          "ndcg@10": 0.9262
+        },
+        "overall": {
+          "recall@8": 0.6667,
+          "recall@20": 0.6667,
+          "mrr": 0.6,
+          "ndcg@10": 0.6175
+        }
+      }
+    }
+  }
+}

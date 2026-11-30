@@ -1,0 +1,43 @@
+<Project>
+
+  <!--
+    One place that decides a package's version, for every project. A csproj names
+    what it needs; this file says which version that is, so src/ and tests/ can
+    never resolve two versions of the same package, and packages.lock.json has a
+    single source to lock against.
+  -->
+  <PropertyGroup>
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+  </PropertyGroup>
+
+  <ItemGroup Label="Runtime">
+    <PackageVersion Include="Microsoft.Data.Sqlite" Version="10.0.12" />
+    <!-- Parsers for the document formats: Markdown (CommonMark), YAML and TOML
+         front matter, and HTML (the WHATWG parsing algorithm). Used only under
+         src/Ingestion/Formats. -->
+    <PackageVersion Include="AngleSharp" Version="1.8.3" />
+    <PackageVersion Include="Markdig" Version="1.4.0" />
+    <PackageVersion Include="YamlDotNet" Version="18.1.0" />
+    <PackageVersion Include="Tomlyn" Version="2.10.1" />
+    <!-- llama.cpp through LLamaSharp: the local embedding and reranking models, on the CPU
+         backend, which carries llama.cpp for every platform doclens ships. Used only under
+         src/Providers. -->
+    <PackageVersion Include="LLamaSharp" Version="0.30.0" />
+    <PackageVersion Include="LLamaSharp.Backend.Cpu" Version="0.30.0" />
+    <!-- SIMD dot products over the vectors of the pieces (TensorPrimitives), at the version
+         LLamaSharp itself depends on. Used only under src/Storage. -->
+    <PackageVersion Include="System.Numerics.Tensors" Version="10.0.13" />
+  </ItemGroup>
+
+  <ItemGroup Label="Test">
+    <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageVersion Include="xunit" Version="2.9.3" />
+    <PackageVersion Include="xunit.runner.visualstudio" Version="3.1.4" />
+    <!-- 7.x is the last Apache-2.0 line of FluentAssertions; 8.x changed licence. -->
+    <PackageVersion Include="FluentAssertions" Version="7.2.1" />
+    <PackageVersion Include="Newtonsoft.Json" Version="13.0.3" />
+    <!-- The structural tests parse src/**/*.cs with the real C# parser. -->
+    <PackageVersion Include="Microsoft.CodeAnalysis.CSharp" Version="5.9.0" />
+  </ItemGroup>
+
+</Project>
