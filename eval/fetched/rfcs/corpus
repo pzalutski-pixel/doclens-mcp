@@ -1,0 +1,7 @@
+# The documents gold.json asks about: 125 Rust RFCs, those numbered 1500 to 2199, which their authors licence under
+# Apache-2.0 or MIT. eval/run.sh reads this as a git config file and fetches these files at this commit, and no others.
+[corpus]
+	repository = https://github.com/rust-lang/rfcs.git
+	commit = 8d5464536b47165c6ddc2d51e5667a482b5c164a
+	files = /text/1[5-9]*.md
+	files = /text/2[01]*.md

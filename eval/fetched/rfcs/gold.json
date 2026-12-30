@@ -1,0 +1,716 @@
+{
+  "questions": [
+    {
+      "id": "struct-field-drop-order",
+      "question": "If a struct has two fields with destructors, which one runs first?",
+      "variants": [
+        { "kind": "reworded", "text": "Can I rely on members being destroyed top to bottom as I wrote them?" },
+        { "kind": "misspelled", "text": "If a struct has two feilds with destructers, which one runs frist?" }
+      ],
+      "answers": [
+        { "document": "text/1857-stabilize-drop-order.md", "quote": "Struct fields are dropped in the same order as they are declared." }
+      ]
+    },
+    {
+      "id": "panic-abort-setting",
+      "question": "How do I make a panic kill the process instead of unwinding the stack?",
+      "variants": [
+        { "kind": "reworded", "text": "Smaller binaries: can I turn off landing pads so a crash just ends the program?" },
+        { "kind": "misspelled", "text": "How do I make a panick kill the proccess insted of unwinding the stack?" }
+      ],
+      "answers": [
+        { "document": "text/1513-less-unwinding.md", "quote": "`abort` - this will implement that `-Z no-landing-pads` does today" },
+        { "document": "text/1513-less-unwinding.md", "quote": "Stabilize the `-Z no-landing-pads` flag under the name `-C panic=strategy`" },
+        { "document": "text/1513-less-unwinding.md", "quote": "`-C panic` which will configure how unwinding-related code is generated." }
+      ]
+    },
+    {
+      "id": "cdylib-vs-dylib-exports",
+      "question": "Which functions end up exported when I build a shared library for a C program to load?",
+      "variants": [
+        { "kind": "reworded", "text": "My .so for Python only shows some of my pub functions, why?" },
+        { "kind": "misspelled", "text": "Which funtions end up exported when I biuld a shared libary for a C program to load?" }
+      ],
+      "answers": [
+        { "document": "text/1510-cdylib.md", "quote": "`pub fn foo() {}` will not be an exported symbol, but `#[no_mangle] pub extern fn foo() {}` will be an exported symbol" },
+        { "document": "text/1510-cdylib.md", "quote": "only *public* non-Rust-ABI functions need to be exported" }
+      ]
+    },
+    {
+      "id": "workspace-lock-file",
+      "question": "Where does Cargo.lock live when a repository has several crates in it?",
+      "variants": [
+        { "kind": "reworded", "text": "Do all members of a multi-package repo pin the same dependency versions together?" },
+        { "kind": "misspelled", "text": "Where does Cargo.lock live when a repositry has severel crates in it?" }
+      ],
+      "answers": [
+        { "document": "text/1525-cargo-workspace.md", "quote": "One `Cargo.lock` file for the entire workspace will reside next to the root `Cargo.toml`" },
+        { "document": "text/1525-cargo-workspace.md", "quote": "All packages in a workspace will share `Cargo.lock` and an output directory for artifacts." },
+        { "document": "text/1525-cargo-workspace.md", "quote": "only one `Cargo.lock` is generated for the entire workspace" }
+      ]
+    },
+    {
+      "id": "virtual-manifest",
+      "question": "Can the top-level Cargo.toml of a workspace leave out the package section?",
+      "variants": [
+        { "kind": "reworded", "text": "My monorepo has no main crate, only a folder of equal ones. What goes in the root manifest?" },
+        { "kind": "misspelled", "text": "Can the top-levle Cargo.toml of a workspce leave out the pakage section?" }
+      ],
+      "answers": [
+        { "document": "text/1525-cargo-workspace.md", "quote": "Cargo will now allow for \"virtual manifest\" files." }
+      ]
+    },
+    {
+      "id": "overflow-checks-release",
+      "question": "How can I keep integer overflow detection on in an optimized build?",
+      "variants": [
+        { "kind": "reworded", "text": "I want arithmetic that wraps to panic in production too, without the other debug asserts." },
+        { "kind": "misspelled", "text": "How can I keep interger overflw detection on in an optimised biuld?" }
+      ],
+      "answers": [
+        { "document": "text/1535-stable-overflow-checks.md", "quote": "Users can use the `-C overflow-checks` flag from their Cargo config to turn on overflow checks for an entire application." },
+        { "document": "text/1535-stable-overflow-checks.md", "quote": "Stabilize the `-C overflow-checks` command line argument." }
+      ]
+    },
+    {
+      "id": "closure-as-fn-pointer",
+      "question": "Can I pass a closure where a C callback function pointer is expected?",
+      "variants": [
+        { "kind": "reworded", "text": "When does a lambda turn into a plain fn?" },
+        { "kind": "misspelled", "text": "Can I pass a clousure where a C callback funtion pointer is expcted?" }
+      ],
+      "answers": [
+        { "document": "text/1558-closure-to-fn-coercion.md", "quote": "non-capturing lambdas (the C++ equivalent of closures) \"decay\" into function pointers when they do not need to capture any variables" },
+        { "document": "text/1558-closure-to-fn-coercion.md", "quote": "A closure that does not move, borrow, or otherwise access (capture) local variables should be coercible to a function pointer (`fn`)." }
+      ]
+    },
+    {
+      "id": "glob-import-clash",
+      "question": "What wins if I declare a function with the same name as something a glob import brings in?",
+      "variants": [
+        { "kind": "reworded", "text": "Is it an error to define an item that use foo::* also provides?" },
+        { "kind": "misspelled", "text": "What wins if I decalre a function with the same name as somthing a glob improt brings in?" }
+      ],
+      "answers": [
+        { "document": "text/1560-name-resolution.md", "quote": "An explicit name may shadow an implicit name without causing a name resolution error." }
+      ]
+    },
+    {
+      "id": "while-loop-break-value",
+      "question": "Why can't a while loop return a value with break the way loop can?",
+      "variants": [
+        { "kind": "reworded", "text": "Getting a result out of a for loop: was that considered?" },
+        { "kind": "misspelled", "text": "Why can't a while lop return a vaule with brake the way loop can?" }
+      ],
+      "answers": [
+        { "document": "text/1624-loop-break-value.md", "quote": "these expressions may also terminate \"naturally\" (not via break), and no consensus has been reached on how the result value should be determined" },
+        { "document": "text/1624-loop-break-value.md", "quote": "option (2) is not possible to implement cleanly without breaking a lot of existing code" }
+      ]
+    },
+    {
+      "id": "hide-console-window",
+      "question": "My GUI program on Windows opens a black terminal window next to it. How do I stop that?",
+      "variants": [
+        { "kind": "reworded", "text": "Set the PE subsystem from source code" },
+        { "kind": "misspelled", "text": "My GUI progam on Windows opens a black terminl window next to it. How do I stop taht?" }
+      ],
+      "answers": [
+        { "document": "text/1665-windows-subsystem.md", "quote": "The first is adding a top-level crate attribute to allow specifying which subsystem to use: `#![windows_subsystem = \"windows\"]`" }
+      ]
+    },
+    {
+      "id": "enum-variant-compare",
+      "question": "How can I check that two enum values are the same variant without comparing their data?",
+      "variants": [
+        { "kind": "reworded", "text": "Equality on the tag only, ignoring the payload" },
+        { "kind": "misspelled", "text": "How can I chek that two enum vaules are the same varient without comparing their data?" }
+      ],
+      "answers": [
+        { "document": "text/1696-discriminant.md", "quote": "Add a function that extracts the discriminant from an enum variant as a comparable, hashable, printable, but (for now) opaque and unorderable type." },
+        { "document": "text/1696-discriminant.md", "quote": "a free function `fn discriminant<T>(v: &T) -> Discriminant<T>` are added to `std::mem`" }
+      ]
+    },
+    {
+      "id": "discriminant-stability",
+      "question": "Is it safe to store std::mem::discriminant values and compare them after upgrading a dependency?",
+      "variants": [
+        { "kind": "reworded", "text": "Could the number behind an enum case shift between releases of a crate?" },
+        { "kind": "misspelled", "text": "Is it safe to store std::mem::discriminent values and compare them after upgradeing a dependancy?" }
+      ],
+      "answers": [
+        { "document": "text/1696-discriminant.md", "quote": "relying on the discriminants of enums outside of your crate may be a poor decision" }
+      ]
+    },
+    {
+      "id": "static-c-runtime",
+      "question": "How do I link the C runtime statically so users don't need to install a redistributable?",
+      "variants": [
+        { "kind": "reworded", "text": "Which flag gives me a binary with musl or the MSVC libraries built in?" },
+        { "kind": "misspelled", "text": "How do I link the C runtme staticaly so users don't need to instal a redistributable?" }
+      ],
+      "answers": [
+        { "document": "text/1721-crt-static.md", "quote": "A new `target-feature` flag will now be supported by the compiler for relevant targets: `crt-static`." }
+      ]
+    },
+    {
+      "id": "read-misaligned-integer",
+      "question": "How do I read a u32 from a byte buffer at an odd address without undefined behavior?",
+      "variants": [
+        { "kind": "reworded", "text": "Dereferencing a pointer into a packed network header" },
+        { "kind": "misspelled", "text": "How do I read a u32 from a byte bufer at an odd adress without undefind behavior?" }
+      ],
+      "answers": [
+        { "document": "text/1725-unaligned-access.md", "quote": "Add two functions, `ptr::read_unaligned` and `ptr::write_unaligned`, which allows reading/writing to an unaligned pointer." },
+        { "document": "text/1725-unaligned-access.md", "quote": "let b = ptr::read_unaligned(&a.1);" }
+      ]
+    },
+    {
+      "id": "newtype-ffi-abi",
+      "question": "Does wrapping an f64 in a tuple struct change how it is returned from a C function?",
+      "variants": [
+        { "kind": "reworded", "text": "Guarantee that my single-field wrapper has the same ABI as what it wraps" },
+        { "kind": "misspelled", "text": "Does wraping an f64 in a tuple struct chnage how it is returnd from a C function?" }
+      ],
+      "answers": [
+        { "document": "text/1758-repr-transparent.md", "quote": "Extend the existing `#[repr]` attribute on newtypes with a `transparent` option specifying that the type representation is the representation of its only field." },
+        { "document": "text/1758-repr-transparent.md", "quote": "This structure will still have the same representation as a raw `f64` value." },
+        { "document": "text/1758-repr-transparent.md", "quote": "functions returning a structure with a single `f64` field return nothing and take a pointer to be filled with the return value" }
+      ]
+    },
+    {
+      "id": "crates-io-category-order",
+      "question": "How is the list of crates sorted on a crates.io category page?",
+      "variants": [
+        { "kind": "reworded", "text": "Why does an old crate with huge all-time numbers not come first when I browse a keyword?" },
+        { "kind": "misspelled", "text": "How is the list of crates sortd on a crates.io catagory page?" }
+      ],
+      "answers": [
+        { "document": "text/1824-crates.io-default-ranking.md", "quote": "By limiting to the last 90 days, crates that have been around the longest won't have an advantage over new crates that might be better." },
+        { "document": "text/1824-crates.io-default-ranking.md", "quote": "We will change the label on the default ordering button to read \"Recent Downloads\" rather than \"Downloads\"." }
+      ]
+    },
+    {
+      "id": "string-to-rc-str",
+      "question": "How do I turn a &str into a reference-counted string without an extra String inside?",
+      "variants": [
+        { "kind": "reworded", "text": "Cheaply share many copies of the same text by interning it" },
+        { "kind": "misspelled", "text": "How do I turn a &str into a refrence-counted string wihtout an extra String inside?" }
+      ],
+      "answers": [
+        { "document": "text/1845-shared-from-slice.md", "quote": "This is an RFC to add the APIs: `From<&[T]> for Rc<[T]>`" },
+        { "document": "text/1845-shared-from-slice.md", "quote": "This especially applies to *controllable* [string interning]" },
+        { "document": "text/1845-shared-from-slice.md", "quote": "let rc: Rc<str> = Rc::from(slice);" }
+      ]
+    },
+    {
+      "id": "typeid-ignores-lifetimes",
+      "question": "Can a type id tell apart two uses of a struct that differ only in lifetimes?",
+      "variants": [
+        { "kind": "reworded", "text": "Runtime type checks and borrowed data: what is unsound about dropping 'static?" },
+        { "kind": "misspelled", "text": "Can a type id tell apart two uses of a stuct that difer only in liftimes?" }
+      ],
+      "answers": [
+        { "document": "text/1849-non-static-type-id.md", "quote": "This means a type id for `SomeStruct<'a, 'b>` will be the same as `SomeStruct<'b, 'a>`, even though they're different types." },
+        { "document": "text/1849-non-static-type-id.md", "quote": "it's unsound for type-checking and can't be used to produce something like a lifetime parameterised `Any` trait" }
+      ]
+    },
+    {
+      "id": "question-mark-error-conversion",
+      "question": "How does ? turn one error type into the one my function returns?",
+      "variants": [
+        { "kind": "reworded", "text": "What trait do I implement so a library error bubbles up as my own?" },
+        { "kind": "misspelled", "text": "How does ? trun one eror type into the one my function retruns?" }
+      ],
+      "answers": [
+        { "document": "text/1859-try-trait.md", "quote": "if an error occurs, we will wind up returning `F::from(err)`, where `err` is the actual error" }
+      ]
+    },
+    {
+      "id": "manually-drop-field",
+      "question": "How can I stop the compiler from calling a field's destructor so I can run it myself?",
+      "variants": [
+        { "kind": "reworded", "text": "Take control of when one member is dropped" },
+        { "kind": "misspelled", "text": "How can I stop the compilr from calling a field's destrutor so I can run it myself?" }
+      ],
+      "answers": [
+        { "document": "text/1860-manually-drop.md", "quote": "Inhibits compiler from automatically calling `T`’s destructor." },
+        { "document": "text/1860-manually-drop.md", "quote": "The lang item will be treated specially by the compiler to not emit any drop glue for this type." },
+        { "document": "text/1860-manually-drop.md", "quote": "as the solution to the desire of explicit control of the order in which the structure fields gets dropped" }
+      ]
+    },
+    {
+      "id": "opaque-c-struct-pointer",
+      "question": "How should I declare a C struct whose contents my bindings never see?",
+      "variants": [
+        { "kind": "reworded", "text": "Bindings for a library that only hands out pointers to a type it never defines" },
+        { "kind": "misspelled", "text": "How should I declair a C struct whose contnets my bindings never see?" }
+      ],
+      "answers": [
+        { "document": "text/1861-extern-types.md", "quote": "Add an `extern type` syntax for declaring types which are opaque to Rust's type system." },
+        { "document": "text/1861-extern-types.md", "quote": "Add a new kind of type declaration, an extern type:" }
+      ]
+    },
+    {
+      "id": "print-to-stderr",
+      "question": "What is the println equivalent for error output?",
+      "variants": [
+        { "kind": "reworded", "text": "Write a progress message without mixing it into piped output" },
+        { "kind": "misspelled", "text": "What is the printn equivelant for eror output?" }
+      ],
+      "answers": [
+        { "document": "text/1869-eprintln.md", "quote": "These are exactly the same as `print!` and `println!`, respectively, except that they write to standard error instead of standard output." },
+        { "document": "text/1869-eprintln.md", "quote": "except that both of them write to standard error instead of standard output" }
+      ]
+    },
+    {
+      "id": "unstable-sort-speed",
+      "question": "How much time would I save by not keeping equal elements in order when sorting?",
+      "variants": [
+        { "kind": "reworded", "text": "Benchmark of the non-stable algorithm against slice::sort" },
+        { "kind": "misspelled", "text": "How much time wuold I save by not keeping equel elements in order when sortting?" }
+      ],
+      "answers": [
+        { "document": "text/1884-unstable-sort.md", "quote": "Sorting 10M 64-bit integers using [pdqsort][stjepang-pdqsort] (an unstable sort implementation) is **45% faster** than using `slice::sort`." }
+      ]
+    },
+    {
+      "id": "sort-without-allocator",
+      "question": "Why can't I call sort on a slice in a no_std crate?",
+      "variants": [
+        { "kind": "reworded", "text": "Does the standard sort need heap memory?" },
+        { "kind": "misspelled", "text": "Why can't I call srot on a slice in a no_std crat?" }
+      ],
+      "answers": [
+        { "document": "text/1884-unstable-sort.md", "quote": "allocates additional memory, and is unavailable in `#![no_std]` environments" },
+        { "document": "text/1884-unstable-sort.md", "quote": "Because it allocates additional memory." }
+      ]
+    },
+    {
+      "id": "uninitialized-bool",
+      "question": "Why is mem::uninitialized a problem for a bool I overwrite right afterwards?",
+      "variants": [
+        { "kind": "reworded", "text": "Is it allowed to declare a flag with mem::uninitialized and assign true or false on the next line?" },
+        { "kind": "misspelled", "text": "Why is mem::uninitalized a probelm for a bool I overwrite right aftewards?" }
+      ],
+      "answers": [
+        { "document": "text/1892-uninitialized-uninhabited.md", "quote": "`mem::uninitialized::<bool>()` is instantaneous undefined behavior just like `mem::uninitialized::<!>()`" }
+      ]
+    },
+    {
+      "id": "main-returns-error",
+      "question": "What happens when main returns an Err?",
+      "variants": [
+        { "kind": "reworded", "text": "Use the question mark operator at the top level of a program and get a failing exit status" },
+        { "kind": "misspelled", "text": "What hapens when mian returns an Err?" }
+      ],
+      "answers": [
+        { "document": "text/1937-ques-in-main.md", "quote": "This enables the use of `?` in `main`." },
+        { "document": "text/1937-ques-in-main.md", "quote": "it is guaranteed to write diagnostics to `io::stderr` that include the `Display` text for the object it is passed" },
+        { "document": "text/1937-ques-in-main.md", "quote": "print_diagnostics_for_error(err); EXIT_FAILURE" },
+        { "document": "text/1937-ques-in-main.md", "quote": "simple programs that can fail don't need to do anything special" }
+      ]
+    },
+    {
+      "id": "exit-status-number",
+      "question": "Which exit status does a failing program report, and is it always 1?",
+      "variants": [
+        { "kind": "reworded", "text": "Numeric value the shell sees after an error from main" },
+        { "kind": "misspelled", "text": "Which exit staus does a failing progam report, and is it allways 1?" }
+      ],
+      "answers": [
+        { "document": "text/1937-ques-in-main.md", "quote": "to be nonzero. It is _usually_ 1; I have not done a thorough survey to find out if it is ever anything else." }
+      ]
+    },
+    {
+      "id": "warn-ignored-result",
+      "question": "How do I get a warning when callers throw away what my function returns?",
+      "variants": [
+        { "kind": "reworded", "text": "Make the compiler complain if somebody calls my builder method and drops the value" },
+        { "kind": "misspelled", "text": "How do I get a warnning when callers throw away what my funtion returns?" }
+      ],
+      "answers": [
+        { "document": "text/1940-must-use-functions.md", "quote": "If a semicolon discards the result of a function or method tagged with `#[must_use]`, the compiler will emit a lint message" },
+        { "document": "text/1940-must-use-functions.md", "quote": "to make the compiler lint when a call to such a function is ignored" }
+      ]
+    },
+    {
+      "id": "doc-link-ambiguous-name",
+      "question": "In rustdoc, how do I link to a struct when a function has the same name?",
+      "variants": [
+        { "kind": "reworded", "text": "My documentation link goes to the wrong item because of a name collision" },
+        { "kind": "misspelled", "text": "In rustdoc, how do I lnik to a struct when a funtion has the same name?" }
+      ],
+      "answers": [
+        { "document": "text/1946-intra-rustdoc-links.md", "quote": "Links to `struct`s can be prefixed with `struct@`" },
+        { "document": "text/1946-intra-rustdoc-links.md", "quote": "Links to types can be disambiguated by prefixing them with the concrete item type" }
+      ]
+    },
+    {
+      "id": "impl-trait-argument",
+      "question": "What does impl Trait mean when it is the type of a parameter?",
+      "variants": [
+        { "kind": "reworded", "text": "Is fn f(x: impl Iterator) the same as a generic?" },
+        { "kind": "misspelled", "text": "What does impl Trait maen when it is the type of a paramter?" }
+      ],
+      "answers": [
+        { "document": "text/1951-expand-impl-trait.md", "quote": "This RFC proposes to allow `impl Trait` to be used in argument position, with \"universal\" (aka generics-style) semantics." },
+        { "document": "text/1951-expand-impl-trait.md", "quote": "Expand `impl Trait` to allow use in arguments, where it behaves like an anonymous generic parameter." },
+        { "document": "text/1951-expand-impl-trait.md", "quote": "This RFC proposes to allow `impl Trait` in function arguments, in addition to return position, with the `any Trait` semantics" }
+      ]
+    },
+    {
+      "id": "clamp-nan",
+      "question": "What does f32::clamp do if one of the bounds is NaN?",
+      "variants": [
+        { "kind": "reworded", "text": "Limiting a float to a range when min or max is not a number" },
+        { "kind": "misspelled", "text": "What does f32::clmap do if one of the bonds is NaN?" }
+      ],
+      "answers": [
+        { "document": "text/1961-clamp.md", "quote": "Panics if min > max, min equals NaN, or max equals NaN." },
+        { "document": "text/1961-clamp.md", "quote": "This NaN handling behavior was chosen because a range with NaN on either side isn't really a range at all" }
+      ]
+    },
+    {
+      "id": "patch-dependency",
+      "question": "How do I test a local fix to a crate that is deep in my dependency graph?",
+      "variants": [
+        { "kind": "reworded", "text": "Override what crates.io serves with a folder on my disk" },
+        { "kind": "misspelled", "text": "How do I test a locl fix to a crate that is deep in my dependancy graph?" }
+      ],
+      "answers": [
+        { "document": "text/1969-cargo-prepublish.md", "quote": "[patch.crates-io] xml-rs = { path = \"path/to/fork\" }" },
+        { "document": "text/1969-cargo-prepublish.md", "quote": "The listed dependencies have the same syntax as the normal `[dependencies]` section, but they must all come form a different source than the source being patched." },
+        { "document": "text/1969-cargo-prepublish.md", "quote": "that version's been replaced with our local copy" },
+        { "document": "text/1969-cargo-prepublish.md", "quote": "Sources can be have their existing versions of crates replaced with different copies" }
+      ]
+    },
+    {
+      "id": "one-global-allocator",
+      "question": "Can two crates in my program each choose a different global allocator?",
+      "variants": [
+        { "kind": "reworded", "text": "What if a library already registers its own malloc and I register mine?" },
+        { "kind": "misspelled", "text": "Can two crates in my program each chose a diferent global alocator?" }
+      ],
+      "answers": [
+        { "document": "text/1974-global-allocators.md", "quote": "annotating it with `#[global_allocator]`. Only one global" }
+      ]
+    },
+    {
+      "id": "dependency-visible-to-users",
+      "question": "If I bump a dependency whose types show up in my API, is that a breaking change for my crate?",
+      "variants": [
+        { "kind": "reworded", "text": "Does raising the version of a library I re-export force a major bump on me?" },
+        { "kind": "misspelled", "text": "If I bump a dependancy whose types show up in my API, is taht a braking change for my crate?" }
+      ],
+      "answers": [
+        { "document": "text/1977-public-private-dependencies.md", "quote": "if you bump a public dependency's version, it's a breaking change of your *own* crate" },
+        { "document": "text/1977-public-private-dependencies.md", "quote": "changing your own dependencies would require a semver bump for your own library" }
+      ]
+    },
+    {
+      "id": "lazy-static-downloads",
+      "question": "How many downloads did the lazy-static crate have when the nursery rules were discussed?",
+      "variants": [
+        { "kind": "reworded", "text": "Popularity numbers for the crates in rust-lang-nursery" },
+        { "kind": "misspelled", "text": "How many downlods did the lazy-static crate have when the nursrey rules were discused?" }
+      ],
+      "answers": [
+        { "document": "text/1983-nursery-deprecation.md", "quote": "| lazy-static   |    2,108k |" }
+      ]
+    },
+    {
+      "id": "firefox-52-share",
+      "question": "What share of visits to the Rust sites came from Firefox 52?",
+      "variants": [
+        { "kind": "reworded", "text": "Web statistics: percentage of sessions per browser release" },
+        { "kind": "misspelled", "text": "What share of vists to the Rust sites came from Firefx 52?" }
+      ],
+      "answers": [
+        { "document": "text/1985-tiered-browser-support.md", "quote": "| Firefox         | 52              | 8,136    | 15.72         | 50.56        |" }
+      ]
+    },
+    {
+      "id": "docs-from-readme",
+      "question": "Can I use my README as the crate documentation instead of copying it into comments?",
+      "variants": [
+        { "kind": "reworded", "text": "Pull rustdoc text in from a separate markdown file" },
+        { "kind": "misspelled", "text": "Can I use my REDME as the crate documentaton instead of copying it into coments?" }
+      ],
+      "answers": [
+        { "document": "text/1990-external-doc-attribute.md", "quote": "Being able to include this as a crate or module level doc comment would mean not having to duplicate documentation and is easier to maintain." },
+        { "document": "text/1990-external-doc-attribute.md", "quote": "All files included through the attribute will be relative paths from the crate root directory." }
+      ]
+    },
+    {
+      "id": "const-generic-float",
+      "question": "Why can't I use an f64 as a const generic parameter?",
+      "variants": [
+        { "kind": "reworded", "text": "Which kinds of values may a type be parameterized over?" },
+        { "kind": "misspelled", "text": "Why can't I use an f64 as a const genric paramter?" }
+      ],
+      "answers": [
+        { "document": "text/2000-const-generics.md", "quote": "Only types which have the \"structural match\" property can be used as const parameters. This would exclude floats, for example." }
+      ]
+    },
+    {
+      "id": "match-on-reference-binding",
+      "question": "When I match on a &Option without writing ref, is the inner value moved or borrowed?",
+      "variants": [
+        { "kind": "reworded", "text": "Leaving out & and ref in patterns: what do the variables become?" },
+        { "kind": "misspelled", "text": "When I mach on a &Option without writting ref, is the inner vaule moved or borowed?" }
+      ],
+      "answers": [
+        { "document": "text/2005-match-ergonomics.md", "quote": "Under this RFC, matching a reference with a _non-reference pattern_, would shift the default binding mode to `ref` or `ref mut`." },
+        { "document": "text/2005-match-ergonomics.md", "quote": "If the reference encountered is `&val`, set the default binding mode to `ref`." }
+      ]
+    },
+    {
+      "id": "add-enum-variant-later",
+      "question": "How do I leave room to add variants to a public error enum later without a major release?",
+      "variants": [
+        { "kind": "reworded", "text": "Force downstream code to write a catch-all arm" },
+        { "kind": "misspelled", "text": "How do I leave rom to add varients to a public eror enum later without a major release?" }
+      ],
+      "answers": [
+        { "document": "text/2008-non-exhaustive.md", "quote": "Adding this hint to enums will force downstream crates to add a wildcard arm to `match` statements, ensuring that adding new variants is not a breaking change." },
+        { "document": "text/2008-non-exhaustive.md", "quote": "Outside the crate that defines the enum, users should be required to add a wildcard arm to ensure forward-compatibility" }
+      ]
+    },
+    {
+      "id": "vec-push-vec-len",
+      "question": "Why did vec.push(vec.len()) give a borrow error?",
+      "variants": [
+        { "kind": "reworded", "text": "Calling a & method of the same object inside the arguments of a &mut one" },
+        { "kind": "misspelled", "text": "Why did vec.push(vec.len()) give a borow eror?" }
+      ],
+      "answers": [
+        { "document": "text/2025-nested-method-calls.md", "quote": "This \"locks\" `vec` from being accessed in any other way until after the call to `Vec::push()`, but then we try to access it again when calling `vec.len()`." }
+      ]
+    },
+    {
+      "id": "avx-on-old-cpu",
+      "question": "What happens if I call an AVX2 function on a processor that doesn't have AVX2?",
+      "variants": [
+        { "kind": "reworded", "text": "Is it a crash or something worse when SIMD code meets a machine too old for it?" },
+        { "kind": "misspelled", "text": "What hapens if I call an AVX2 function on a procesor that doesn't have AVX2?" }
+      ],
+      "answers": [
+        { "document": "text/2045-target-feature.md", "quote": "Calling a function on a target that does not support its features is _undefined behavior_" },
+        { "document": "text/2045-target-feature.md", "quote": "support the feature invokes undefined behavior in LLVM, the assembler, and possibly the hardware" }
+      ]
+    },
+    {
+      "id": "mix-editions",
+      "question": "Can my 2018 crate depend on a library that still uses edition 2015?",
+      "variants": [
+        { "kind": "reworded", "text": "Does moving to a newer language edition cut me off from older packages?" },
+        { "kind": "misspelled", "text": "Can my 2018 crate depend on a libary that still uses editon 2015?" }
+      ],
+      "answers": [
+        { "document": "text/2052-epochs.md", "quote": "a crate dependency graph may involve several different editions simultaneously" },
+        { "document": "text/2052-epochs.md", "quote": "the dependencies of a crate may use older or newer editions than the crate itself" }
+      ]
+    },
+    {
+      "id": "catch-keyword-release",
+      "question": "In which compiler release would catch first be a keyword for people who opted in to the new edition?",
+      "variants": [
+        { "kind": "reworded", "text": "Timeline of catch going from plain identifier to reserved word" },
+        { "kind": "misspelled", "text": "In which compilr release would catch frist be a keyword for people who opted in to the new editon?" }
+      ],
+      "answers": [
+        { "document": "text/2052-epochs.md", "quote": "| 1.23 | 2019 (preview period) | Valid identifier; deprecated | Keyword, unimplemented" }
+      ]
+    },
+    {
+      "id": "no-std-panic-handler",
+      "question": "How do I say what a panic does in a program without the standard library?",
+      "variants": [
+        { "kind": "reworded", "text": "Kernel or firmware: provide the function that runs when something panics" },
+        { "kind": "misspelled", "text": "How do I say what a panic dose in a progam without the standard libary?" }
+      ],
+      "answers": [
+        { "document": "text/2070-panic-implementation.md", "quote": "This attribute can be used to specify the behavior of `panic!` in no-std context." }
+      ]
+    },
+    {
+      "id": "iterator-sum-panics",
+      "question": "Under what condition does Iterator::sum panic?",
+      "variants": [
+        { "kind": "reworded", "text": "Adding up a column of numbers crashed in my dev build, is that expected of sum?" },
+        { "kind": "misspelled", "text": "Under what conditon does Iterator::sum panick?" }
+      ],
+      "answers": [
+        { "document": "text/2091-inline-semantic.md", "quote": "| `Iterator::sum` | arithmetic overflow in debug build |" }
+      ]
+    },
+    {
+      "id": "thread-spawn-panics",
+      "question": "Can std::thread::spawn panic, and when?",
+      "variants": [
+        { "kind": "reworded", "text": "Starting too many threads: which failure do I get from the simple spawn call?" },
+        { "kind": "misspelled", "text": "Can std::thred::spawn panic, and wehn?" }
+      ],
+      "answers": [
+        { "document": "text/2091-inline-semantic.md", "quote": "| `std::thread::spawn` | OS failed to create the thread |" }
+      ]
+    },
+    {
+      "id": "string-truncate-panics",
+      "question": "When does String::truncate panic?",
+      "variants": [
+        { "kind": "reworded", "text": "Cutting text in the middle of a multi-byte character" },
+        { "kind": "misspelled", "text": "When does String::trunctate panic?" }
+      ],
+      "answers": [
+        { "document": "text/2091-inline-semantic.md", "quote": "| `String::truncate` | off char boundary |" }
+      ]
+    },
+    {
+      "id": "track-caller-attribute",
+      "question": "How do I make a panic message point at the line that called my helper instead of the helper itself?",
+      "variants": [
+        { "kind": "reworded", "text": "Get the file and line of whoever invoked this function" },
+        { "kind": "misspelled", "text": "How do I make a panic mesage point at the line that caled my helper insted of the helper itself?" }
+      ],
+      "answers": [
+        { "document": "text/2091-inline-semantic.md", "quote": "Support the `#[track_caller]` function attribute, which guarantees a function has access to the caller information." },
+        { "document": "text/2091-inline-semantic.md", "quote": "Rust 1.YY introduced the `#[track_caller]` attribute for exactly this reason:" },
+        { "document": "text/2091-inline-semantic.md", "quote": "we expect all panics being attributed to the caller (thus the attribute name)" }
+      ]
+    },
+    {
+      "id": "out-of-memory-vec",
+      "question": "How can I grow a Vec and get an error instead of an abort when memory runs out?",
+      "variants": [
+        { "kind": "reworded", "text": "Reserve capacity but recover if the allocation fails" },
+        { "kind": "misspelled", "text": "How can I grow a Vec and get an eror instead of an abort when memmory runs out?" }
+      ],
+      "answers": [
+        { "document": "text/2116-alloc-me-maybe.md", "quote": "a `try_reserve() -> Result<(), CollectionAllocErr>` method is added" },
+        { "document": "text/2116-alloc-me-maybe.md", "quote": "If the capacity overflows, or the allocator reports a failure, then an error /// is returned." }
+      ]
+    },
+    {
+      "id": "dyn-keyword-reason",
+      "question": "Why do trait objects need the word dyn in front of them?",
+      "variants": [
+        { "kind": "reworded", "text": "What was wrong with writing Box<Trait>?" },
+        { "kind": "misspelled", "text": "Why do triat objects need the wrod dyn in front of them?" }
+      ],
+      "answers": [
+        { "document": "text/2113-dyn-trait-syntax.md", "quote": "Because it makes traits and trait objects appear indistinguishable." },
+        { "document": "text/2113-dyn-trait-syntax.md", "quote": "The current syntax is often ambiguous and confusing, even to veterans" }
+      ]
+    },
+    {
+      "id": "extern-crate-needed",
+      "question": "Do I still have to write extern crate for every dependency?",
+      "variants": [
+        { "kind": "reworded", "text": "The library is already in Cargo.toml, is a declaration at the top of lib.rs redundant?" },
+        { "kind": "misspelled", "text": "Do I stil have to write extern crate for evry dependancy?" }
+      ],
+      "answers": [
+        { "document": "text/2126-path-clarity.md", "quote": "`extern crate` is no longer necessary, and is linted (see below); dependencies are available at the root unless shadowed." },
+        { "document": "text/2126-path-clarity.md", "quote": "Once your dependency has been added, you can bring it or its exports into scope with `use` declarations:" }
+      ]
+    },
+    {
+      "id": "clone-closure",
+      "question": "Can I call a by-value closure parameter twice by copying the closure?",
+      "variants": [
+        { "kind": "reworded", "text": "Which lambdas are Copy?" },
+        { "kind": "misspelled", "text": "Can I call a by-value clousre paramter twice by copyng the closure?" }
+      ],
+      "answers": [
+        { "document": "text/2132-copy-closures.md", "quote": "`move` closures implement `Clone`/`Copy` if the values they capture" },
+        { "document": "text/2132-copy-closures.md", "quote": "If a non-`move` closure doesn't mutate captured variables, then it is `Copy` and `Clone`" },
+        { "document": "text/2132-copy-closures.md", "quote": "A closure type implements `Clone` or `Copy` if and only if the all values in the closure's internal representation implement `Clone` or `Copy`" }
+      ]
+    },
+    {
+      "id": "cargo-build-lowering",
+      "question": "What does Cargo produce in the step between build configuration and running the compiler?",
+      "variants": [
+        { "kind": "reworded", "text": "Which phase turns settings into the ordered list of rustc commands?" },
+        { "kind": "misspelled", "text": "What does Cargo prodcue in the step betwen build configuraton and running the compiler?" }
+      ],
+      "answers": [
+        { "document": "text/2136-build-systems.md", "quote": "A build plan: a series of steps that must be run in sequence, including rustc and binary invocations" },
+        { "document": "text/2136-build-systems.md", "quote": "to produce the actual `rustc` invocations from a higher-level configuration" }
+      ]
+    },
+    {
+      "id": "variadic-in-rust",
+      "question": "Can I implement a printf-style function in Rust that C code can call?",
+      "variants": [
+        { "kind": "reworded", "text": "Export a function taking ... without a C shim" },
+        { "kind": "misspelled", "text": "Can I implment a printf-style funtion in Rust that C code can call?" }
+      ],
+      "answers": [
+        { "document": "text/2137-variadic.md", "quote": "Support defining C-compatible variadic functions in Rust, via new intrinsics." },
+        { "document": "text/2137-variadic.md", "quote": "unsafe Rust code may export a function compatible with this mechanism" }
+      ]
+    },
+    {
+      "id": "private-registry-crates-io-deps",
+      "question": "Can a crate on our company registry depend on crates from crates.io?",
+      "variants": [
+        { "kind": "reworded", "text": "Which key in the index config lets packages reference other package servers?" },
+        { "kind": "misspelled", "text": "Can a crate on our compnay registry depend on crates from crates.io?" }
+      ],
+      "answers": [
+        { "document": "text/2141-alternative-registries.md", "quote": "The `allowed-registries` key is optional and specifies the other registries that crates in this index are allowed to have dependencies on." }
+      ]
+    },
+    {
+      "id": "raw-identifier-keyword",
+      "question": "How do I call a method named catch or match that is now a reserved word?",
+      "variants": [
+        { "kind": "reworded", "text": "Use a keyword as a name" },
+        { "kind": "misspelled", "text": "How do I call a metod named catch or match that is now a resreved word?" }
+      ],
+      "answers": [
+        { "document": "text/2151-raw-identifiers.md", "quote": "It can instead be written as `fn r#match(needle: &str, haystack: &str)`" },
+        { "document": "text/2151-raw-identifiers.md", "quote": "When written this way, it will *always* be treated as a plain identifier equivalent to a bare `ident` name, never as a keyword." },
+        { "document": "text/2151-raw-identifiers.md", "quote": "Using a raw identifier, it can still be named and used." },
+        { "document": "text/2151-raw-identifiers.md", "quote": "Add a raw identifier format `r#ident`" }
+      ]
+    },
+    {
+      "id": "negative-modulo",
+      "question": "Why is -8 % 3 negative, and how do I get a result that is always positive?",
+      "variants": [
+        { "kind": "reworded", "text": "Wrap an index around an array when it can go below zero" },
+        { "kind": "misspelled", "text": "Why is -8 % 3 negitive, and how do I get a reslut that is always postive?" }
+      ],
+      "answers": [
+        { "document": "text/2169-euclidean-modulo.md", "quote": "((-8).div_euc(3), (-8).mod_euc(3)) // (-3, 1)" },
+        { "document": "text/2169-euclidean-modulo.md", "quote": "the addition of a modulo method with more useful and mathematically regular properties over the built-in remainder `%` operator" }
+      ]
+    },
+    {
+      "id": "int128-division-speed",
+      "question": "Is dividing two u128 numbers a single instruction or a function call?",
+      "variants": [
+        { "kind": "reworded", "text": "Which operations on 128-bit integers are slow?" },
+        { "kind": "misspelled", "text": "Is divding two u128 numbers a single instrution or a function call?" }
+      ],
+      "answers": [
+        { "document": "text/1504-int128.md", "quote": "Mul/Div/Mod: libcall (including checked overflow multiplication)" }
+      ]
+    },
+    {
+      "id": "bug-fix-breaks-code",
+      "question": "How do compiler developers roll out a soundness fix that will break existing crates?",
+      "variants": [
+        { "kind": "reworded", "text": "Steps before a new hard error may land" },
+        { "kind": "misspelled", "text": "How do compiler develpers roll out a soundnes fix that will brake existing crates?" }
+      ],
+      "answers": [
+        { "document": "text/1589-rustc-bug-fix-procedure.md", "quote": "Do not report an error right away. Instead, **issue forwards-compatibility lint warnings**." },
+        { "document": "text/1589-rustc-bug-fix-procedure.md", "quote": "Once the change has been in the wild for at least one cycle, we can **stabilize the change**, converting those warnings into errors." }
+      ]
+    }
+  ]
+}
