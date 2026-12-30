@@ -8,8 +8,8 @@ namespace DocLensMcp.Ingestion;
 /// path where the document lost a unit revives that unit, one that held the piece's text first; any other
 /// is a new unit; a live unit no piece's key matches is removed. A renamed heading is therefore pieces removed and added, exactly as in
 /// an index built from the document as it is now. A unit whose text or table header changed is written again whole; one
-/// with neither changed is rewritten only when
-/// its place moved (its order, offsets or lines) or the text it is embedded from did, as a new title moves it.
+/// with neither changed is rewritten only when its place moved (its order, offsets or lines) or the text it is embedded
+/// from did, as a new title moves it.
 /// </summary>
 internal sealed class UnitReconciler
 {

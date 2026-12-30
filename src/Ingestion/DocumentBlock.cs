@@ -3,7 +3,7 @@ namespace DocLensMcp.Ingestion;
 /// <summary>What a <see cref="DocumentBlock"/> is, which decides how it is cut when it is too large for one piece.</summary>
 internal enum BlockKind
 {
-    /// <summary>An item of a list, from its marker on.</summary>
+    /// <summary>An item of a list, from its marker on, or a term of a definition list with what defines it.</summary>
     Item,
 
     /// <summary>A code block, its fences included.</summary>
