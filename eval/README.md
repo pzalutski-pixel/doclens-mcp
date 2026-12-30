@@ -71,7 +71,7 @@ Without an embedding model:
 | `numbered` | 7 | 0.95 / 0.85 / 0.88 | 1.00 / 0.90 / 0.93 |
 | `planted` | 5 | 0.60 / 0.53 / 0.55 | 0.67 / 0.60 / 0.62 |
 | `scheduler` | 13 | 0.82 / 0.60 / 0.65 | 0.87 / 0.61 / 0.67 |
-| `rfcs` | 60 | 0.55 / 0.50 / 0.46 | 0.56 / 0.52 / 0.48 |
+| `rfcs` | 60 | 0.55 / 0.50 / 0.46 | 0.57 / 0.53 / 0.48 |
 
 With `bge-small-en-v1.5`, the default:
 
@@ -82,7 +82,7 @@ With `bge-small-en-v1.5`, the default:
 | `numbered` | 7 | 0.95 / 0.83 / 0.86 | 1.00 / 0.89 / 0.92 | 1.00 / 0.86 / 0.90 | 1.00 / 0.90 / 0.92 |
 | `planted` | 5 | 0.60 / 0.53 / 0.55 | 0.67 / 0.60 / 0.62 | 1.00 / 0.97 / 0.98 | 1.00 / 0.90 / 0.93 |
 | `scheduler` | 13 | 0.82 / 0.60 / 0.65 | 0.87 / 0.61 / 0.67 | 1.00 / 0.83 / 0.87 | 1.00 / 0.75 / 0.82 |
-| `rfcs` | 60 | 0.52 / 0.47 / 0.43 | 0.54 / 0.49 / 0.45 | 0.50 / 0.40 / 0.39 | 0.62 / 0.52 / 0.49 |
+| `rfcs` | 60 | 0.52 / 0.47 / 0.43 | 0.55 / 0.50 / 0.46 | 0.51 / 0.41 / 0.39 | 0.62 / 0.53 / 0.50 |
 
 On the small fixtures the vector list alone scores best or close to it. On the RFCs, where every document speaks of the
 same language, it scores lowest, and all three lists together put more of the answers among the passages than any other
