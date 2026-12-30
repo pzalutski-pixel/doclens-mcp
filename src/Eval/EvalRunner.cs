@@ -16,11 +16,11 @@ internal sealed record QueryRun(string QuestionId, string Kind, IReadOnlyList<st
     IReadOnlySet<string> Relevant, TimeSpan Latency, string? CutShort = null);
 
 /// <summary>
-/// What one configuration did over a fixture: the page size its searches answered at, how long the first
-/// index of the corpus took, and how long until every piece had its vector too, the process's peak working
-/// set once it was done, and every search it asked.
+/// What one configuration did over a fixture: how its pieces were cut and embedded, the page size its searches
+/// answered at, how long the first index of the corpus took, and how long until every piece had its vector too, the
+/// process's peak working set once it was done, and every search it asked.
 /// </summary>
-internal sealed record ConfigurationRun(string Name, int PageSize, TimeSpan FirstIndex, TimeSpan FirstIndexWithVectors,
+internal sealed record ConfigurationRun(string Name, PieceSetup Setup, int PageSize, TimeSpan FirstIndex, TimeSpan FirstIndexWithVectors,
     long PeakWorkingSet, IReadOnlyList<QueryRun> Queries);
 
 /// <summary>What one configuration came to: its run, or why it could not be measured as it is meant.</summary>
@@ -28,8 +28,8 @@ internal sealed record ConfigurationOutcome(string Name, ConfigurationRun? Run, 
 
 /// <summary>
 /// Runs what the server runs: for each configuration, the server's own composition with a fresh index in a
-/// directory of its own, the corpus opened through load_corpus and every gold question and variant asked
-/// through search at its default page size, as an agent calls them. A configuration whose vector list or
+/// directory of its own, or with the index and vectors a kept folder holds, the corpus opened through load_corpus
+/// and every gold question and variant asked through search at its default page size, as an agent calls them. A configuration whose vector list or
 /// reranker needs a model that is off, not on disk or does not load is skipped, saying why; its reranker is
 /// loaded before the first search, so no search's time box is spent loading it.
 /// </summary>
@@ -42,7 +42,7 @@ internal sealed class EvalRunner
 
     /// <summary>
     /// <paramref name="settings"/> are the DOCLENS_* settings every run is read from, as the environment sets them;
-    /// each run keeps its index in a new directory under <paramref name="workRoot"/>, deleted when it ends;
+    /// a run given no folder to keep has its index in a new directory under <paramref name="workRoot"/>, deleted when it ends;
     /// <paramref name="compose"/> builds the server's tools for a configuration.
     /// </summary>
     public EvalRunner(Func<string, string?> settings, string workRoot, TimeProvider time, Func<DocLensConfig, ComposedTools> compose)
@@ -53,11 +53,17 @@ internal sealed class EvalRunner
         _compose = compose;
     }
 
-    public async Task<ConfigurationOutcome> RunAsync(EvalConfiguration configuration, string corpusPath, GoldSet gold,
+    /// <summary>
+    /// Scores <paramref name="configuration"/> over <paramref name="gold"/>. With <paramref name="kept"/>, the run's data
+    /// directory is that folder, which stays: a run finds the index and the vectors an earlier one left there, and embeds
+    /// only the texts that have no vector yet.
+    /// </summary>
+    public async Task<ConfigurationOutcome> RunAsync(EvalConfiguration configuration, string corpusPath, GoldSet gold, string? kept,
         CancellationToken cancellationToken)
     {
-        var dataDir = Path.Combine(_workRoot, Guid.NewGuid().ToString("N"));
-        var config = configuration.Read(_settings) with { CorpusPath = null, DataDir = dataDir };
+        var dataDir = kept ?? Path.Combine(_workRoot, Guid.NewGuid().ToString("N"));
+        // An eval is no client's server, so it asks no server that shares a kept folder to stop.
+        var config = configuration.Read(_settings) with { CorpusPath = null, DataDir = dataDir, OneServerPerClient = false };
         try
         {
             var composed = _compose(config);
@@ -70,7 +76,8 @@ internal sealed class EvalRunner
         }
         finally
         {
-            TryDelete(dataDir);
+            if (kept == null)
+                TryDelete(dataDir);
         }
     }
 
@@ -83,7 +90,9 @@ internal sealed class EvalRunner
         var firstIndex = _time.GetElapsedTime(started);
         if (!load.Success)
             throw new EvalStoppedException($"the corpus {corpusPath} did not load: {load.Error!.Code}: {load.Error.Message}");
-        if (config.Search.Vector > 0 && composed.Corpus.Current?.Vectors is { Embeds: false } none)
+        // A load that succeeded leaves its corpus open.
+        var plan = composed.Corpus.Current!.Plan;
+        if (config.Search.Vector > 0 && composed.Corpus.Current.Vectors is { Embeds: false } none)
             return new ConfigurationOutcome(name, null,
                 $"its vector list needs the embedding model: {none.Unavailable ?? "no vector is made"}");
         // The searches start once the background embedding has settled, so every run asks the same index.
@@ -110,8 +119,8 @@ internal sealed class EvalRunner
                     result.Meta!.Reasons.FirstOrDefault(CutsRankingShort)));
             }
         }
-        return new ConfigurationOutcome(name, new ConfigurationRun(name, SearchOperation.PageSize(null, config.MaxResults), firstIndex,
-            withVectors, PeakWorkingSet(), queries), null);
+        return new ConfigurationOutcome(name, new ConfigurationRun(name, new PieceSetup(plan.Sizing.Cut, plan.Embedder?.Name),
+            SearchOperation.PageSize(null, config.MaxResults), firstIndex, withVectors, PeakWorkingSet(), queries), null);
     }
 
     /// <summary>

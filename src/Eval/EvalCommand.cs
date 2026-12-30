@@ -6,12 +6,13 @@ namespace DocLensMcp.Eval;
 
 /// <summary>
 /// <c>doclens eval &lt;fixture-dir&gt; [--corpus &lt;folder&gt;] [--baseline &lt;file&gt;] [--write-baseline &lt;file&gt;]
-/// [--configurations &lt;file&gt;] [--only &lt;name,...&gt;] [--json]</c>: scores each configuration, its own and those a
-/// configurations file adds, or only those named, against the fixture's gold, prints one table per configuration or one
-/// JSON object, and holds the run to a baseline over the configurations both hold. A configuration that needs a model
-/// which is not there is skipped, saying why. Exits 0 when it passes, 1 when a quality metric fell below the baseline,
-/// and 2 when it could not run: bad arguments, gold that does not match its corpus, a fixture, baseline or
-/// configurations file that cannot be read.
+/// [--configurations &lt;file&gt;] [--only &lt;name,...&gt;] [--data &lt;folder&gt;] [--json]</c>: scores each configuration, its
+/// own and those a configurations file adds, or only those named, against the fixture's gold, prints one table per
+/// configuration or one JSON object, and holds the run to a baseline over the configurations both hold. A configuration that
+/// needs a model which is not there is skipped, saying why. Exits 0 when it passes, 1 when a quality metric fell below the
+/// baseline, 2 when it could not run: bad arguments, gold that does not match its corpus, a fixture, baseline or
+/// configurations file that cannot be read; and 3 when it ran over pieces cut or embedded another way than the baseline's,
+/// which are not compared.
 /// </summary>
 internal sealed class EvalCommand
 {
@@ -21,11 +22,12 @@ internal sealed class EvalCommand
     /// </summary>
     public const string Usage = "usage: doclens (an MCP server over stdio, configured by DOCLENS_* environment variables) | "
         + "doclens eval <fixture-dir> [--corpus <folder>] [--baseline <file>] [--write-baseline <file>] "
-        + "[--configurations <file>] [--only <name,...>] [--json]";
+        + "[--configurations <file>] [--only <name,...>] [--data <folder>] [--json]";
 
     public const int Passed = 0;
     public const int Regressed = 1;
     public const int CannotRun = 2;
+    public const int NotComparable = 3;
 
     private static readonly JsonSerializerOptions _indented = new() { WriteIndented = true, NewLine = "\n" };
 
@@ -86,27 +88,32 @@ internal sealed class EvalCommand
             throw new EvalStoppedException($"no corpus folder at {corpus}");
         // A baseline or configurations file that cannot be read stops the eval before it spends a run.
         var baseline = arguments.Baseline == null ? null : EvalBaseline.Read(arguments.Baseline);
+        var written = arguments.WriteBaseline != null && File.Exists(arguments.WriteBaseline) ? EvalBaseline.Read(arguments.WriteBaseline) : null;
         var configurations = Selected(arguments);
+        var data = arguments.Data == null ? null : Path.GetFullPath(arguments.Data);
 
         var scores = new List<ConfigurationScore>();
         var skipped = new List<SkippedConfiguration>();
         foreach (var configuration in configurations)
         {
-            var outcome = await _runner.RunAsync(configuration, corpus, gold, cancellationToken);
+            var outcome = await _runner.RunAsync(configuration, corpus, gold, data, cancellationToken);
             if (outcome.Run is { } run)
                 scores.Add(ConfigurationScore.Of(run));
             else
                 skipped.Add(new SkippedConfiguration(outcome.Name, outcome.Skipped!));
         }
-        var report = new EvalReport(arguments.FixtureName, corpus, gold.Questions.Count, scores, skipped);
-        var regressions = baseline?.RegressionsIn(report);
+        var report = new EvalReport(arguments.FixtureName, corpus, gold.Questions.Count, scores, skipped, data);
+        var notComparable = baseline?.NotComparable(report);
+        var regressions = notComparable == null ? baseline?.RegressionsIn(report) : null;
 
         // With --json the report is the one object on the output, and what the command says besides goes to the error stream.
         var notes = arguments.AsJson ? error : output;
         if (arguments.AsJson)
         {
             var json = report.ToJson();
-            if (regressions != null)
+            if (notComparable != null)
+                json["baseline"] = new JsonObject { ["file"] = arguments.Baseline, ["notComparable"] = notComparable };
+            else if (regressions != null)
                 json["baseline"] = new JsonObject
                 {
                     ["file"] = arguments.Baseline,
@@ -126,8 +133,14 @@ internal sealed class EvalCommand
         {
             // GetFullPath answers a rooted path, so it has a directory.
             Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(arguments.WriteBaseline))!);
-            await File.WriteAllTextAsync(arguments.WriteBaseline, EvalBaseline.Of(report).ToJson(), cancellationToken);
+            var measured = EvalBaseline.Of(report);
+            await File.WriteAllTextAsync(arguments.WriteBaseline, (written ?? measured).With(measured).ToJson(), cancellationToken);
             await Line(notes, $"baseline written to {arguments.WriteBaseline}");
+        }
+        if (notComparable != null)
+        {
+            await Line(error, $"doclens eval: {arguments.Baseline}: {notComparable}");
+            return NotComparable;
         }
         return regressions is { Count: > 0 } ? Regressed : Passed;
     }

@@ -24,14 +24,21 @@ public sealed class EvalCommandTests : IDisposable
     internal const string NoEmbeddingModel =
         "its vector list needs the embedding model: bge-small-en-v1.5-f16.gguf is not downloaded yet; `doclens models` downloads it";
 
+    /// <summary>How pieces are cut when no model is there to count tokens.</summary>
+    private const string PlainCut = "approximate tokens of four characters, at most 400 a piece";
+
     private async Task<(int Exit, string Output, string Error)> Eval(params string[] args) => await Eval(_ => null, args);
 
-    /// <summary>The eval over <paramref name="settings"/>, the DOCLENS_* settings it reads in place of the environment.</summary>
+    /// <summary>
+    /// The eval over <paramref name="settings"/>, the DOCLENS_* settings it reads in place of the environment, with the
+    /// fixture's own data directory, which holds no model file, in place of this machine's.
+    /// </summary>
     private async Task<(int Exit, string Output, string Error)> Eval(Func<string, string?> settings, params string[] args)
     {
         using var output = new StringWriter();
         using var error = new StringWriter();
-        var exit = await Composition.Evaluation(settings, _fixture.DataDir).RunAsync(args, output, error, CancellationToken.None);
+        var exit = await Composition.Evaluation(name => name == "DOCLENS_DATA_DIR" ? _fixture.DataDir : settings(name), _fixture.DataDir)
+            .RunAsync(args, output, error, CancellationToken.None);
         return (exit, output.ToString(), error.ToString());
     }
 
@@ -49,24 +56,25 @@ public sealed class EvalCommandTests : IDisposable
         var lines = Lines(output);
         lines[0].Should().Be($"doclens eval {Name}: 4 questions, 10 searches per configuration");
         lines[1].Should().Be($"corpus {_fixture.Root}");
-        lines[2].Should().StartWith("keyword: page size 20, first index ").And.Contain(" ms, peak working set ").And.EndWith(" MiB");
-        lines[3].Should().Be("kind         searches   recall@8  recall@20      mrr  ndcg@10   p50 ms   p95 ms");
+        lines[2].Should().Be($"pieces cut by {PlainCut}; no embedding model");
+        lines[3].Should().StartWith("keyword: page size 20, first index ").And.Contain(" ms, peak working set ").And.EndWith(" MiB");
+        lines[4].Should().Be("kind         searches   recall@8  recall@20      mrr  ndcg@10   p50 ms   p95 ms");
         // Latency is the machine's; the quality columns are the fixture's.
-        lines[4..8].Select(line => line[..61]).Should().Equal(
+        lines[5..9].Select(line => line[..61]).Should().Equal(
             "question            4     1.0000     1.0000   1.0000   1.0000",
             "reworded            3     1.0000     1.0000   1.0000   1.0000",
             "misspelled          3     0.6667     0.6667   0.6667   0.6667",
             "overall            10     0.9000     0.9000   0.9000   0.9000");
-        lines[8].Should().Be("no hit: key misspelled");
-        lines[9].Should().StartWith("fuzzy: page size 20, first index ");
-        lines[10].Should().Be(lines[3]);
-        lines[11..15].Select(line => line[..61]).Should().Equal(
+        lines[9].Should().Be("no hit: key misspelled");
+        lines[10].Should().StartWith("fuzzy: page size 20, first index ", "both ran over pieces cut one way, said once");
+        lines[11].Should().Be(lines[4]);
+        lines[12..16].Select(line => line[..61]).Should().Equal(
             "question            4     1.0000     1.0000   1.0000   1.0000",
             "reworded            3     1.0000     1.0000   1.0000   1.0000",
             "misspelled          3     1.0000     1.0000   0.8333   0.8770",
             "overall            10     1.0000     1.0000   0.9500   0.9631");
-        lines[15].Should().Be("no hit: none");
-        lines[16..].Should().Equal(
+        lines[16].Should().Be("no hit: none");
+        lines[17..].Should().Equal(
             $"vector: skipped, {NoEmbeddingModel}",
             $"hybrid: skipped, {NoEmbeddingModel}",
             $"hybrid+rerank: skipped, {NoEmbeddingModel}");
@@ -84,6 +92,8 @@ public sealed class EvalCommandTests : IDisposable
         report["questions"]!.Value<int>().Should().Be(4);
         report["configurations"]!.Select(c => c["name"]!.Value<string>()).Should().Equal("keyword", "fuzzy");
         var keyword = report["configurations"]![0]!;
+        keyword["cut"]!.Value<string>().Should().Be(PlainCut);
+        keyword["model"]!.Type.Should().Be(JTokenType.Null);
         keyword["pageSize"]!.Value<int>().Should().Be(20);
         keyword["noHit"]!.Values<string>().Should().Equal("key misspelled");
         var kinds = (JObject)keyword["kinds"]!;
@@ -116,7 +126,10 @@ public sealed class EvalCommandTests : IDisposable
         var held = await Eval(_fixture.FixtureDir, "--baseline", file);
         held.Exit.Should().Be(EvalCommand.Passed, held.Error);
         Lines(held.Output)[^1].Should().Be($"baseline {file}: held for keyword, fuzzy, every quality metric within 0.005 of it");
-        TestCorpus.ParseJson(File.ReadAllText(file))["configurations"]!.Select(c => ((JProperty)c).Name).Should()
+        var setup = TestCorpus.ParseJson(File.ReadAllText(file))["setups"]!.Should().ContainSingle().Subject;
+        setup["cut"]!.Value<string>().Should().Be(PlainCut);
+        setup["model"]!.Type.Should().Be(JTokenType.Null);
+        setup["configurations"]!.Select(c => ((JProperty)c).Name).Should()
             .Equal(new[] { "keyword", "fuzzy" }, "a skipped configuration has no baseline");
 
         File.WriteAllText(file, File.ReadAllText(file).Replace("\"mrr\": 0.95", "\"mrr\": 0.96", StringComparison.Ordinal));
@@ -125,6 +138,56 @@ public sealed class EvalCommandTests : IDisposable
         var baseline = TestCorpus.ParseJson(failed.Output)["baseline"]!;
         baseline["file"]!.Value<string>().Should().Be(file);
         baseline["regressions"]!.Values<string>().Should().Equal("fuzzy overall mrr: 0.9500, baseline 0.9600");
+    }
+
+    /// <summary>
+    /// A baseline measured over pieces cut by a model's tokens, held to a run with no model: the run is reported, nothing
+    /// is compared, and the exit code is one of its own. Writing to that file then keeps both setups.
+    /// </summary>
+    [Fact]
+    public async Task ABaselineOfPiecesCutAnotherWay_IsNotCompared_AndExits3()
+    {
+        var file = Path.Combine(_fixture.FixtureDir, "tiny.json");
+        (await Eval(_fixture.FixtureDir, "--write-baseline", file)).Exit.Should().Be(EvalCommand.Passed);
+        const string modelCut = "the tokens of small (0123), at most 400 a piece within a window of 512";
+        File.WriteAllText(file, File.ReadAllText(file).Replace(PlainCut, modelCut, StringComparison.Ordinal)
+            .Replace("\"model\": null", "\"model\": \"small\"", StringComparison.Ordinal));
+
+        var (exit, output, error) = await Eval(_fixture.FixtureDir, "--baseline", file, "--json");
+
+        exit.Should().Be(EvalCommand.NotComparable);
+        var why = $"keyword, fuzzy ran over pieces cut by {PlainCut}; no embedding model. The baseline was measured over pieces cut by "
+            + $"{modelCut}; embedded by small. Nothing was compared; --write-baseline adds this run's setup to the file";
+        error.Should().Be($"doclens eval: {file}: {why}\n");
+        var report = TestCorpus.ParseJson(output);
+        report["configurations"]!.Should().HaveCount(2, "what was measured is still reported");
+        report["baseline"]!["notComparable"]!.Value<string>().Should().Be(why);
+
+        (await Eval(_fixture.FixtureDir, "--write-baseline", file)).Exit.Should().Be(EvalCommand.Passed);
+        TestCorpus.ParseJson(File.ReadAllText(file))["setups"]!.Select(s => s["cut"]!.Value<string>()).Should().Equal(PlainCut, modelCut);
+        (await Eval(_fixture.FixtureDir, "--baseline", file)).Exit.Should().Be(EvalCommand.Passed, "the file now holds this run's own setup");
+    }
+
+    /// <summary>With a folder to keep, the index and vectors stay there for the next run, which scores the same.</summary>
+    [Fact]
+    public async Task ADataFolder_KeepsWhatTheRunsMade()
+    {
+        var data = Path.Combine(_fixture.FixtureDir, "kept");
+
+        var first = await Eval(_fixture.FixtureDir, "--data", data, "--json");
+        var indexes = Directory.GetFiles(data, "index.*.db", SearchOption.AllDirectories);
+        var second = await Eval(_fixture.FixtureDir, "--data", data, "--json");
+
+        first.Exit.Should().Be(EvalCommand.Passed, first.Error);
+        second.Exit.Should().Be(EvalCommand.Passed, second.Error);
+        indexes.Should().ContainSingle("both configurations cut one way, so they share one index");
+        Directory.GetFiles(data, "index.*.db", SearchOption.AllDirectories).Should().Equal(indexes);
+        foreach (var run in new[] { first, second })
+        {
+            var report = TestCorpus.ParseJson(run.Output);
+            report["data"]!.Value<string>().Should().Be(data);
+            Quality(report["configurations"]![0]!["kinds"]!["overall"]!).Should().Equal(10, 0.9, 0.9, 0.9, 0.9);
+        }
     }
 
     [Fact]
@@ -205,6 +268,7 @@ public sealed class EvalCommandTests : IDisposable
     [InlineData("--write-baseline needs a path after it", "a", "--write-baseline", "--json")]
     [InlineData("--corpus is given twice", "a", "--corpus", "x", "--corpus", "y")]
     [InlineData("--configurations needs a path after it", "a", "--configurations")]
+    [InlineData("--data needs a path after it", "a", "--data")]
     [InlineData("--only needs a comma-separated list of configuration names after it", "a", "--only", "--json")]
     [InlineData("--only names no configuration", "a", "--only", ", ,")]
     public async Task ACommandLineThatStatesNoRun_Exits2_WithTheProblemAndTheUsageLine(string problem, params string[] args)

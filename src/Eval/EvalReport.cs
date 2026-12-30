@@ -53,12 +53,12 @@ internal sealed record KindScore(int Searches, double RecallAtPassages, double R
 }
 
 /// <summary>
-/// One configuration's scores: per kind of search that was asked and over all of them, the searches whose
-/// page held no relevant piece, how many searches' answers said their ranking was cut short and the first
-/// such reason, and what its run measured of the machine: the first index, the first index with every
-/// piece's vector, and the peak working set.
+/// One configuration's scores: how its pieces were cut and embedded, its scores per kind of search that was asked and
+/// over all of them, the searches whose page held no relevant piece, how many searches' answers said their ranking was
+/// cut short and the first such reason, and what its run measured of the machine: the first index, the first index with
+/// every piece's vector, and the peak working set.
 /// </summary>
-internal sealed record ConfigurationScore(string Name, int PageSize, double FirstIndexMs, double FirstIndexWithVectorsMs,
+internal sealed record ConfigurationScore(string Name, PieceSetup Setup, int PageSize, double FirstIndexMs, double FirstIndexWithVectorsMs,
     long PeakWorkingSetBytes, IReadOnlyDictionary<string, KindScore> Kinds, IReadOnlyList<string> NoHit, int CutShort = 0,
     string? FirstCutShort = null)
 {
@@ -73,8 +73,9 @@ internal sealed record ConfigurationScore(string Name, int PageSize, double Firs
         }
         var noHit = run.Queries.Where(q => !q.Ranked.Any(q.Relevant.Contains)).Select(q => $"{q.QuestionId} {q.Kind}").ToList();
         var cutShort = run.Queries.Where(q => q.CutShort != null).ToList();
-        return new ConfigurationScore(run.Name, run.PageSize, run.FirstIndex.TotalMilliseconds, run.FirstIndexWithVectors.TotalMilliseconds,
-            run.PeakWorkingSet, kinds, noHit, cutShort.Count, cutShort.FirstOrDefault()?.CutShort);
+        return new ConfigurationScore(run.Name, run.Setup, run.PageSize, run.FirstIndex.TotalMilliseconds,
+            run.FirstIndexWithVectors.TotalMilliseconds, run.PeakWorkingSet, kinds, noHit, cutShort.Count,
+            cutShort.FirstOrDefault()?.CutShort);
     }
 
     /// <summary>The rows this configuration has, in report order.</summary>
@@ -86,10 +87,11 @@ internal sealed record SkippedConfiguration(string Name, string Why);
 
 /// <summary>
 /// What an eval found over one fixture: one table per configuration it measured and one line per configuration it
-/// skipped, as text or as one JSON object.
+/// skipped, as text or as one JSON object. <paramref name="Data"/> is the folder the runs kept their indexes and vectors
+/// in, or null when each run started with none.
 /// </summary>
 internal sealed record EvalReport(string Fixture, string Corpus, int Questions, IReadOnlyList<ConfigurationScore> Configurations,
-    IReadOnlyList<SkippedConfiguration> Skipped)
+    IReadOnlyList<SkippedConfiguration> Skipped, string? Data = null)
 {
     public string ToText()
     {
@@ -97,9 +99,15 @@ internal sealed record EvalReport(string Fixture, string Corpus, int Questions, 
         var searches = Configurations.Count == 0 ? 0 : Configurations[0].Kinds[QueryKinds.Overall].Searches;
         text.Append(Invariant($"doclens eval {Fixture}: {Questions} questions, {searches} searches per configuration\n"));
         text.Append("corpus ").Append(Corpus).Append('\n');
+        if (Data != null)
+            text.Append("data ").Append(Data).Append(", so the index and vector times are of what it did not hold yet\n");
+        PieceSetup? setup = null;
         foreach (var configuration in Configurations)
         {
             text.Append('\n');
+            // Said once for the configurations that share it, which all do unless one names a model of its own.
+            if (configuration.Setup != setup)
+                text.Append("pieces cut by ").Append(setup = configuration.Setup).Append('\n');
             text.Append(Invariant($"{configuration.Name}: page size {configuration.PageSize}, "));
             text.Append(Invariant($"first index {configuration.FirstIndexMs:F1} ms, "));
             text.Append(Invariant($"with vectors {configuration.FirstIndexWithVectorsMs:F1} ms, "));
@@ -138,6 +146,8 @@ internal sealed record EvalReport(string Fixture, string Corpus, int Questions, 
             configurations.Add(new JsonObject
             {
                 ["name"] = configuration.Name,
+                ["cut"] = configuration.Setup.Cut,
+                ["model"] = configuration.Setup.Model,
                 ["pageSize"] = configuration.PageSize,
                 ["firstIndexMs"] = Math.Round(configuration.FirstIndexMs, 1),
                 ["firstIndexWithVectorsMs"] = Math.Round(configuration.FirstIndexWithVectorsMs, 1),
@@ -152,6 +162,7 @@ internal sealed record EvalReport(string Fixture, string Corpus, int Questions, 
         {
             ["fixture"] = Fixture,
             ["corpus"] = Corpus,
+            ["data"] = Data,
             ["questions"] = Questions,
             ["configurations"] = configurations,
             ["skipped"] = new JsonArray(Skipped.Select(s => (JsonNode)new JsonObject { ["name"] = s.Name, ["why"] = s.Why }).ToArray())
