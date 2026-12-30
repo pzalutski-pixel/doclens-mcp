@@ -11,7 +11,7 @@ namespace DocLensMcp.Tests;
 /// on by the keys the answers give reaches the end of the document, the section, the piece or the lines asked for with every
 /// line given once, whatever stands where the cut falls.
 /// </summary>
-public sealed partial class ACutTextTests : IDisposable
+public sealed class ACutTextTests : IDisposable
 {
     private const string Family = "👩‍👩‍👧‍👦";
 
@@ -19,8 +19,9 @@ public sealed partial class ACutTextTests : IDisposable
 
     public void Dispose() => _corpus.Dispose();
 
-    [GeneratedRegex(@"^the text is cut at maxChars (?<cap>\d+): it stops (?<how>after|inside) line (?<line>\d+)[^;]*(; a larger maxChars gives more)?(; get (?<key>.*) reads on)?$")]
-    private static partial Regex Reason();
+    /// <summary>How an answer says where its text stops, and what reads on.</summary>
+    private static readonly Regex _reason = new(@"^the text is cut at maxChars \d+: it stops (?<how>after|inside) line (?<line>\d+)[^;]*"
+        + "(; a larger maxChars gives more)?(; get (?<key>.*) reads on)?$");
 
     private static string Numbered(int count, string line) =>
         string.Concat(Enumerable.Range(1, count).Select(n => line.Replace("#", n.ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal)));
@@ -68,7 +69,7 @@ public sealed partial class ACutTextTests : IDisposable
                     break;
                 }
 
-                var reason = Reason().Match(meta["reasons"]!.Values<string>().Should().ContainSingle().Which!);
+                var reason = _reason.Match(meta["reasons"]!.Values<string>().Should().ContainSingle().Which!);
                 reason.Success.Should().BeTrue($"{meta["reasons"]} says where the text stops");
                 var stop = int.Parse(reason.Groups["line"].Value, CultureInfo.InvariantCulture);
                 if (data["lines"] is JObject lines)

@@ -10,7 +10,8 @@ namespace DocLensMcp.Application;
 /// hide what it asks for: a source that could not be read or parsed, or that took longer to read than two calls in a
 /// row had, one no format reads, text that
 /// could not be decoded, or a setting that may have left a document out; a ranked answer also says how
-/// many pieces are still waiting for vectors, and why when no vector can be made. A reason that comes
+/// many pieces are still waiting for vectors, and why when no vector can be made, and one about the whole corpus
+/// says how many documents of types no format reads lie beside the ones it holds. A reason that comes
 /// from the state of the corpus rather than from the answer's own operation begins with <see cref="CorpusWide"/>.
 /// </summary>
 internal sealed class CompletenessPolicy
@@ -37,15 +38,15 @@ internal sealed class CompletenessPolicy
     /// <summary>The loaded corpus, read on every call because load_corpus can replace it.</summary>
     private ICorpusContext Corpus => _corpus.Require();
 
-    /// <summary>The contract of a tool that answers about the corpus as a whole, such as map or load_corpus.</summary>
-    public ResponseMetadata ForCorpus(bool verified) => Build(exactOperation: true, verified);
+    /// <summary>The contract of a tool that answers about the corpus as a whole, such as load_corpus.</summary>
+    public ResponseMetadata ForCorpus(bool verified) => Build(exactOperation: true, verified, wholeCorpus: true);
 
     /// <summary>
     /// health_check's contract: it states every configuration warning, not only those that shape the
     /// corpus, and it is never complete because it never verifies.
     /// </summary>
     public ResponseMetadata ForHealthCheck() =>
-        Assemble(Stated(_config.ConfigWarnings), exactOperation: true, verifiedThisQuery: false);
+        Assemble(Stated(_config.ConfigWarnings), exactOperation: true, verifiedThisQuery: false, wholeCorpus: true);
 
     /// <summary>
     /// The contract when no corpus is loaded, such as health_check before load_corpus. When the
@@ -78,11 +79,12 @@ internal sealed class CompletenessPolicy
 
     /// <summary>
     /// The contract of an answer, with the totals of a paged one and, for a ranked one, what limited its ranking as the
-    /// ranking found it, stated after the reason every ranked answer gives.
+    /// ranking found it, stated after the reason every ranked answer gives; <paramref name="wholeCorpus"/> for one that says
+    /// what the corpus holds.
     /// </summary>
     public ResponseMetadata Build(bool exactOperation, bool verifiedThisQuery, int? totalCount = null, int? returned = null,
-        string? nextCursor = null, IReadOnlyList<string>? rankingProblems = null) =>
-        Assemble(Stated(_config.CorpusConfigWarnings), exactOperation, verifiedThisQuery, totalCount, returned, nextCursor,
+        string? nextCursor = null, IReadOnlyList<string>? rankingProblems = null, bool wholeCorpus = false) =>
+        Assemble(Stated(_config.CorpusConfigWarnings), exactOperation, verifiedThisQuery, wholeCorpus, totalCount, returned, nextCursor,
             rankingProblems);
 
     /// <summary>
@@ -96,7 +98,7 @@ internal sealed class CompletenessPolicy
         return warnings.Select(w => shaping.Contains(w) ? CorpusWide + w : w);
     }
 
-    private ResponseMetadata Assemble(IEnumerable<string> configWarnings, bool exactOperation, bool verifiedThisQuery,
+    private ResponseMetadata Assemble(IEnumerable<string> configWarnings, bool exactOperation, bool verifiedThisQuery, bool wholeCorpus,
         int? totalCount = null, int? returned = null, string? nextCursor = null, IReadOnlyList<string>? rankingProblems = null)
     {
         var reasons = new List<string>();
@@ -127,6 +129,8 @@ internal sealed class CompletenessPolicy
         {
             reasons.AddRange(report.ListingWarnings.Select(w => CorpusWide + w));
             reasons.AddRange(report.Reasons.Select(r => CorpusWide + r));
+            if (wholeCorpus && report.UnreadTypes is { } types)
+                reasons.Add(CorpusWide + types);
         }
 
         // An unreadable source still answers with its last good read, which may be stale, so it is named.

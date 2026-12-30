@@ -58,13 +58,14 @@ internal sealed class MapOperation : ToolOperation
             return ToolResult.FromError(unknown);
 
         // The page is sized to the answer it is written in, so the reasons the answer carries are asked for first.
-        var reasons = Completeness.ForCorpus(verified).Reasons;
+        var reasons = Completeness.Build(exactOperation: true, verified, wholeCorpus: scope.IsCorpus).Reasons;
         if (_map.Build(scope, detail.Length == 0 ? null : detail, offset, digest, reasons) is not { } page)
         {
             return Invalid($"The page cursor '{QuotedText.Of(cursor!)}' is of another map: the corpus changed since, or path or detail did",
                 "Pass the path and detail of the page it came from, or start again without a cursor.");
         }
-        var meta = Completeness.Build(exactOperation: true, verified, page.Total, page.Returned, page.NextCursor);
+        var meta = Completeness.Build(exactOperation: true, verified, page.Total, page.Returned, page.NextCursor,
+            wholeCorpus: scope.IsCorpus);
         return Answer(page.Response, meta, "search", "get");
     }
 }

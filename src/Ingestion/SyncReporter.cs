@@ -30,7 +30,7 @@ internal sealed class SyncReporter
             c.SourcesRemoved, c.Added, c.Changed, c.Removed, c.Skipped,
             Math.Round(elapsed.TotalMilliseconds, 1), c.SourcesSkipped, c.SourcesReadUnchanged, fetched,
             NoDocuments(listing) is { } none ? reasons.Append(none).ToList() : reasons, c.SourcesFailed,
-            listing.Warnings, listing.Excluded);
+            listing.Warnings, listing.Excluded, UnreadTypes(listing));
         if (!_log.IsEnabled(LogLevel.Information))
             return report;
         _log.Info($"sync: {report.SourcesChecked} sources checked, {fetched} fetched, "
@@ -53,16 +53,29 @@ internal sealed class SyncReporter
         var left = new List<string>();
         var files = listing.LeftOut.Sum(e => e.Files);
         if (files > 0)
-        {
-            var named = listing.LeftOut.Take(MostExtensions).ToList();
-            var kinds = named.Select(e => $"{e.Files} {(e.Extension.Length == 0 ? "with no extension" : QuotedText.Of(e.Extension))}").ToList();
-            if (files > named.Sum(e => e.Files))
-                kinds.Add($"{files - named.Sum(e => e.Files)} of other kinds");
-            left.Add($"DOCLENS_INCLUDE leaves out {(files == 1 ? "1 file" : $"{files} files")} ({string.Join(", ", kinds)})");
-        }
+            left.Add($"DOCLENS_INCLUDE leaves out {(files == 1 ? "1 file" : $"{files} files")} ({Kinds(listing.LeftOut)})");
         if (listing.Excluded > 0)
             left.Add($"DOCLENS_EXCLUDE leaves out {(listing.Excluded == 1 ? "1 file or folder" : $"{listing.Excluded} files or folders")}");
         return "the folder holds no documents" + (left.Count == 0 ? "" : ": " + string.Join("; ", left));
+    }
+
+    /// <summary>What lies beside the documents that is a document too, of a type no format reads; null when nothing does, or there is no document.</summary>
+    private static string? UnreadTypes(SourceListing listing)
+    {
+        var files = listing.LeftOut.Sum(e => e.Files);
+        return listing.Items.Count == 0 || files == 0 ? null
+            : (files == 1 ? "1 file beside the documents is" : $"{files} files beside the documents are")
+              + $" of document types doclens does not read: {Kinds(listing.LeftOut)}";
+    }
+
+    /// <summary>The files a listing left out by extension, the most common <see cref="MostExtensions"/> by name: <c>3 .rst, 1 .pdf</c>.</summary>
+    private static string Kinds(IReadOnlyList<(string Extension, int Files)> leftOut)
+    {
+        var named = leftOut.Take(MostExtensions).ToList();
+        var kinds = named.Select(e => $"{e.Files} {(e.Extension.Length == 0 ? "with no extension" : QuotedText.Of(e.Extension))}").ToList();
+        if (leftOut.Count > named.Count)
+            kinds.Add($"{leftOut.Skip(named.Count).Sum(e => e.Files)} of other kinds");
+        return string.Join(", ", kinds);
     }
 
     /// <summary>One line for a source whose state changed, with what it did to the units.</summary>

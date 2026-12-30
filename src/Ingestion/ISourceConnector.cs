@@ -22,8 +22,8 @@ internal sealed record SourceListing(
     int Excluded)
 {
     /// <summary>
-    /// When the listing found no source, the files left out because no include glob claims them, counted by extension, the
-    /// most common first; empty otherwise.
+    /// The files left out because no include glob claims them, counted by extension, the most common first: all of them when
+    /// the listing found no source, else those of a document type no format reads.
     /// </summary>
     public IReadOnlyList<(string Extension, int Files)> LeftOut { get; init; } = Array.Empty<(string, int)>();
 
