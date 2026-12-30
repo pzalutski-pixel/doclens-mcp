@@ -21,12 +21,13 @@ public sealed class VocabularyTests
     }
 
     [Fact]
-    public void OnlyWordsOfTheLettersAToZ_AreHeld()
+    public void AWordOfAnyCharacters_IsHeld_WithHowManyHoldIt()
     {
-        var vocabulary = new Vocabulary(new[] { ("job", 3), ("2025", 1), ("café", 1), ("job_id", 1), ("jobs", 2) });
+        var vocabulary = new Vocabulary(new[] { ("rfc-2025", 1), ("job", 3), ("café", 1), ("rfc_2052", 1), ("jobs", 2) });
 
-        vocabulary.Count.Should().Be(2);
+        vocabulary.Count.Should().Be(5);
         vocabulary.Near("job", 1).Found.Should().Equal(new Neighbour("job", 0, 3), new Neighbour("jobs", 1, 2));
+        vocabulary.Near("rfc-2052", 1).Found.Select(n => n.Word).Should().Equal("rfc-2025", "rfc_2052");
     }
 
     [Fact]

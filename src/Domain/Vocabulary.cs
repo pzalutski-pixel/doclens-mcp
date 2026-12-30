@@ -1,6 +1,6 @@
 namespace DocLensMcp.Domain;
 
-/// <summary>A word of a vocabulary near the word searched for: how many edits apart the two are, and how many pieces hold it.</summary>
+/// <summary>A word of a vocabulary near the word searched for: how many edits apart the two are, and how many documents hold it.</summary>
 internal sealed record Neighbour(string Word, int Edits, int Documents);
 
 /// <summary>
@@ -10,10 +10,9 @@ internal sealed record Neighbour(string Word, int Edits, int Documents);
 internal sealed record Neighbours(IReadOnlyList<Neighbour> Found, int PrefixesCompared);
 
 /// <summary>
-/// The words of a full-text index that are made of the letters <c>a</c> to <c>z</c>, in ordinal order, each with the
-/// number of pieces that hold it, searched for the words within a few edits of another. An edit inserts, deletes or
-/// substitutes a letter or swaps two neighbouring ones: the optimal string alignment distance, the restricted form of
-/// Damerau–Levenshtein. The search walks the sorted words as a trie. Each prefix's row of distances is computed once and
+/// Words in ordinal order, such as the stems of a full-text index or the names of files, each with how many documents hold
+/// it, searched for the words within a few edits of another. An edit inserts, deletes or substitutes a character or swaps
+/// two neighbouring ones: the optimal string alignment distance, the restricted form of Damerau–Levenshtein. The search walks the sorted words as a trie. Each prefix's row of distances is computed once and
 /// shared by every word that starts with it, and a prefix whose row is past the distance everywhere is passed over with all
 /// its words by one binary search, since no extension of it can come back within reach. The work is the prefixes within
 /// reach of the word and their next letters, which the vocabulary's size bounds only loosely: no word is compared whole
@@ -24,10 +23,10 @@ internal sealed class Vocabulary
     private readonly string[] _words;
     private readonly int[] _documents;
 
-    /// <summary>A vocabulary of the words given that are made of the letters <c>a</c> to <c>z</c>, each with how many pieces hold it.</summary>
+    /// <summary>A vocabulary of the words given, each with how many documents hold it.</summary>
     public Vocabulary(IEnumerable<(string Word, int Documents)> words)
     {
-        var kept = words.Where(w => IsLetters(w.Word)).OrderBy(w => w.Word, StringComparer.Ordinal).ToArray();
+        var kept = words.OrderBy(w => w.Word, StringComparer.Ordinal).ToArray();
         _words = kept.Select(w => w.Word).ToArray();
         _documents = kept.Select(w => w.Documents).ToArray();
     }

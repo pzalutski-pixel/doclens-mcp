@@ -191,7 +191,8 @@ internal sealed class UnitRepository : Repository
         var version = _meta.TextVersion;
         if (_vocabulary is { } kept && kept.Version == version)
             return kept.Words;
-        var words = new Vocabulary(Store.Query("SELECT term, doc FROM units_vocab", r => (r.GetString(0), r.GetInt32(1))));
+        var words = new Vocabulary(Store.Query("SELECT term, doc FROM units_vocab", r => (Stem: r.GetString(0), Pieces: r.GetInt32(1)))
+            .Where(w => Domain.Vocabulary.IsLetters(w.Stem)));
         _vocabulary = (version, words);
         return words;
     }

@@ -17,3 +17,9 @@ internal sealed record HeadingsContext([property: Identifier] IReadOnlyList<stri
 {
     public static HeadingsContext Of(IReadOnlyList<string> headings, int cap) => new(headings.Take(cap).ToList(), headings.Count);
 }
+
+/// <summary>
+/// The ids the corpus holds that are closest to one it does not, closest first, returned when a document or a path did not
+/// resolve.
+/// </summary>
+internal sealed record ClosestContext([property: Identifier] IReadOnlyList<string> Closest);

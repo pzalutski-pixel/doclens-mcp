@@ -47,13 +47,13 @@ internal static class Corrections
     /// <summary>The most corrections one word is replaced by.</summary>
     public const int PerWord = 3;
 
-    /// <summary>How many edits away a correction of <paramref name="word"/> may be.</summary>
-    public static int MaxEdits(string word) => word.Length <= 5 ? 1 : 2;
+    /// <summary>How many edits away a correction of <paramref name="word"/> may be; none of a word too short to correct.</summary>
+    public static int MaxEdits(string word) => word.Length < FtsQueryBuilder.MinLength ? 0 : word.Length <= 5 ? 1 : 2;
 
     /// <summary>The corrections of a word of at least three letters a to z, best first; none for any other word.</summary>
     public static IReadOnlyList<string> For(string word, Vocabulary vocabulary)
     {
-        if (word.Length < FtsQueryBuilder.MinLength || !Vocabulary.IsLetters(word))
+        if (!Vocabulary.IsLetters(word))
             return Array.Empty<string>();
         return vocabulary.Near(PorterStemmer.Stem(word), MaxEdits(word)).Found
             .Where(n => n.Edits > 0 && !FtsQueryBuilder.IsFunctionWord(n.Word))
