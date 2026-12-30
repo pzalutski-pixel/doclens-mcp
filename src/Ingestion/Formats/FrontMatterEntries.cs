@@ -3,8 +3,8 @@ namespace DocLensMcp.Ingestion;
 /// <summary>
 /// One key a front matter block states at its top level: its name as the format spells it; its value, which is
 /// the scalar it holds or, when it holds a list of scalars, those (<see cref="ListOf"/>), and null when it holds any
-/// other structure, an alias or nothing; the line of the block it is stated on, counting from 1; and where in the block the key starts and
-/// its value ends.
+/// other structure, an alias or nothing; the line of the block it is stated on, counting from 1; and where in the
+/// block the key starts and its value ends.
 /// </summary>
 internal sealed record FrontMatterEntry(string Key, string? Value, int Line, int Start, int End)
 {
