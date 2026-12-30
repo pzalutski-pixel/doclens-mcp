@@ -6,9 +6,9 @@ namespace DocLensMcp.Ingestion;
 /// Matches one document's pieces against the units already stored for it. A piece at a unit's key
 /// (heading path and position under it) is that unit, its text changed or not; any other is a new unit, and a unit no
 /// piece's key matches is deleted. A renamed heading is therefore pieces removed and added, exactly as in
-/// an index built from the document as it is now. A unit whose text or table header changed is written again whole; one
-/// with neither changed is rewritten only when its place moved (its order, offsets or lines) or the text it is embedded
-/// from did, as a new title moves it.
+/// an index built from the document as it is now. A unit whose text, table header or what it is searched by changed is
+/// written again whole; one with none of them changed is rewritten only when its place moved (its order, offsets or lines)
+/// or the text it is embedded from did, as a new title moves it.
 /// </summary>
 internal sealed class UnitReconciler
 {
@@ -43,14 +43,14 @@ internal sealed class UnitReconciler
                 cancellationToken.ThrowIfCancellationRequested();
             var piece = pieces[i];
             var bodyHash = ContentHash.Of(piece.Text);
-            var embedKey = EmbeddedText.Key(title, piece.HeadingPath, piece.Place.TableHeader, piece.Text);
+            var embedKey = EmbeddedText.Key(title, piece.HeadingPath, piece.Place.TableHeader, piece.Text, piece.Place.Searched);
 
             if (!byKey.TryGetValue((piece.HeadingPath, piece.Place.Position), out var same) || !unmatched.Remove(same.Id))
             {
                 units.Insert(sourceId, piece.HeadingPath, bodyHash, piece.Text, piece.Place, embedKey);
                 c.Added++;
             }
-            else if (same.BodyHash != bodyHash || same.TableHeader != piece.Place.TableHeader)
+            else if (same.BodyHash != bodyHash || same.TableHeader != piece.Place.TableHeader || same.Searched != piece.Place.Searched)
             {
                 units.ChangeBody(same.Id, bodyHash, piece.Text, piece.Place, embedKey);
                 c.Changed++;

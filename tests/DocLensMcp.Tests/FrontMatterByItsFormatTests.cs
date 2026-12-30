@@ -21,14 +21,14 @@ public sealed class FrontMatterByItsFormatTests
         document.Title.Should().Be("Leave");
         document.Status.Should().Be("deprecated");
         document.Metadata.Should().Equal(new Dictionary<string, string> { ["description"] = "a long description that wraps" });
-        document.Sections.Select(s => s.Text).Should().Equal("Body.");
+        document.AfterFrontMatter().Should().Be("Body.");
         document.Warnings.Should().BeEmpty();
     }
 
     /// <summary>A value that is only an anchor or a tag opens the structure under it, and a plain value may run over lines.</summary>
     [Theory]
     [InlineData("---\ntitle: Leave\ndefaults: &d\n  a: 1\nstatus: approved\n---\nBody.\n", null, null)]
-    [InlineData("---\ntitle: Leave\ntags: !!seq\n  - a\nstatus: !!str approved\n---\nBody.\n", null, null)]
+    [InlineData("---\ntitle: Leave\ntags: !!seq\n  - a\nstatus: !!str approved\n---\nBody.\n", "tags", "a")]
     [InlineData("---\ntitle: Leave\nsummary: one\n  two\nstatus: approved\n---\nBody.\n", "summary", "one two")]
     public void AnAnchorOrTagOnlyValue_OrAPlainValueOverLines_IsWhatYamlReads(string text, string? key, string? value)
     {
@@ -72,13 +72,39 @@ public sealed class FrontMatterByItsFormatTests
         document.Warnings.Should().Equal("front matter key 'Title' on line 3 was stated on line 2; the value on line 2 is kept");
     }
 
-    /// <summary>An anchor is no part of the value it names, and an alias is never expanded: it is no scalar an answer quotes.</summary>
+    /// <summary>An anchor is no part of the value it names, and an alias is never expanded: it is no value an answer quotes.</summary>
     [Fact]
     public void AnAnchor_IsNoPartOfAValue_AndAnAliasIsNeverExpanded()
     {
         var document = Read("---\ntitle: Leave\na: &x one\nb: *x\nc: &y [1, 2]\nd: *y\n---\nBody.\n");
 
-        document.Metadata.Should().Equal(new Dictionary<string, string> { ["a"] = "one" });
+        document.Metadata.Should().Equal(new Dictionary<string, string> { ["a"] = "one", ["c"] = "1, 2" });
+        document.Warnings.Should().BeEmpty();
+    }
+
+    /// <summary>
+    /// A key that holds a list of scalars keeps them, each as its format reads it, in either way YAML writes a list; an empty
+    /// one says nothing. A list that holds anything else is no value, since the scalars beside it would pass for all of it.
+    /// </summary>
+    [Theory]
+    [InlineData("---\ntags: [gdpr, 'a, b', 3, ~]\n---\nBody.\n", "gdpr, a, b, 3")]
+    [InlineData("---\ntags:\n  - gdpr\n  - >-\n    two\n    lines\n---\nBody.\n", "gdpr, two lines")]
+    [InlineData("---\ntags: []\nowner: hr\n---\nBody.\n", null)]
+    [InlineData("---\ntags: [~]\nowner: hr\n---\nBody.\n", null)]
+    [InlineData("---\ntags:\n  - name: Ann\n  - Bob\n---\nBody.\n", null)]
+    [InlineData("---\ntags: [Bob, [x, y]]\n---\nBody.\n", null)]
+    [InlineData("---\nother: &o x\ntags: [Bob, *o]\n---\nBody.\n", null)]
+    [InlineData("---\ntags: {a: 1}\n---\nBody.\n", null)]
+    [InlineData("+++\ntags = [\"gdpr\", 'x', 3, 2024-01-15] # all\n+++\nBody.\n", "gdpr, x, 3, 2024-01-15")]
+    [InlineData("+++\ntags = []\n+++\nBody.\n", null)]
+    [InlineData("+++\ntags = [\"Bob\", [1, 2]]\n+++\nBody.\n", null)]
+    [InlineData("+++\ntags = [{a = 1}]\n+++\nBody.\n", null)]
+    public void AListOfScalars_KeepsThem_AndAnyOtherListIsNoValue(string text, string? value)
+    {
+        var document = Read(text);
+
+        document.Metadata.GetValueOrDefault("tags").Should().Be(value);
+        document.AfterFrontMatter().Should().Be("Body.");
         document.Warnings.Should().BeEmpty();
     }
 

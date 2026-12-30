@@ -128,7 +128,7 @@ internal sealed class CorpusVectors : IDisposable
         {
             // A piece another server of the index removed since the last look has no text; the next look drops its key.
             if (corpus.Embeddings.Input(key) is { } input)
-                texts.Add((key, EmbeddedText.Of(input.Title, input.HeadingPath, input.TableHeader, input.Text)));
+                texts.Add((key, EmbeddedText.Of(input.Title, input.HeadingPath, input.TableHeader, input.Text, input.Searched)));
         }
         return new EmbeddingBatch(texts, found.Count, claimed.Elsewhere);
     }

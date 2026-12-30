@@ -1,29 +1,25 @@
 using System.Globalization;
 using AngleSharp.Dom;
+using static DocLensMcp.Ingestion.HtmlElements;
 
 namespace DocLensMcp.Ingestion;
 
 /// <summary>
 /// The blocks of a parsed HTML document, read by one walk of its tree in document order that never
-/// recurses however deep the tree. <c>h1</c>–<c>h6</c> are headings; a <c>pre</c> is one code block
-/// with no structure inside: its content is its text as the page shows it, a <c>br</c> a line break,
-/// and its language the first one a <c>code</c> in it names by class (<c>language-x</c> or
-/// <c>lang-x</c>), or else the pre's own. Inside a heading, a heading or a pre is the heading's text.
+/// recurses however deep the tree. Text is parted where a browser parts it, at the start and the end of every block
+/// (<see cref="HtmlElements.IsBlock"/>) and at a <c>br</c>, and never by an inline element.
+/// <c>h1</c>–<c>h6</c> are headings; a <c>pre</c> is one code block, and its language the first one a <c>code</c> in it names
+/// by class (<c>language-x</c> or <c>lang-x</c>), or else the pre's own. Neither has any structure inside: its content is its
+/// text, parted where blocks and cells part it, by spaces in a heading and in a pre by lines.
 /// Scripts, styles, noscripts and template content are not read; every other text is, as the page
 /// shows it (a textarea's, a title's); a list item is a bullet or its number on a line of its own, a
 /// definition list's term, with its definitions on lines under it, is an item without a bullet, and a table's row is a run
-/// of its own, its cells parted by bars, as a pipe table's are. Outside a heading each item, pre, table and row is an
-/// <see cref="HtmlPart"/>. Every text read is traced to the file's lines by an <see cref="HtmlSourceCursor"/>, told of each
-/// element as it is met.
+/// of its own, its cells parted by bars, as a pipe table's are, one for each column (<see cref="HtmlColumns"/>). Each item,
+/// pre, table and row is an <see cref="HtmlPart"/>. Every text read is traced to the file's lines by an
+/// <see cref="HtmlSourceCursor"/>, told of each element as it is met.
 /// </summary>
 internal sealed class HtmlBlocks
 {
-    private static readonly HashSet<string> _unread = new(StringComparer.OrdinalIgnoreCase) { "script", "style", "noscript", "template" };
-
-    /// <summary>Elements whose end finishes a run of prose.</summary>
-    private static readonly HashSet<string> _breaks = new(StringComparer.OrdinalIgnoreCase)
-    { "p", "div", "blockquote", "section", "article", "header", "footer", "caption" };
-
     private readonly TracedText _prose = new();
     private readonly TracedText _held = new();
     private readonly TracedText _code = new();
@@ -34,13 +30,12 @@ internal sealed class HtmlBlocks
     private readonly List<(bool Numbered, int Count)> _lists = new();
     // The definition lists being read, innermost last: what the item being read in each has come to.
     private readonly List<Definition> _definitions = new();
+    private readonly Stack<HtmlColumns> _tables = new();
     private readonly HtmlOpenParts _parts = new();
     private IElement? _heading;
-    private int _level;
     private IElement? _pre;
     private string? _language;
-    // Whether a paragraph of the cell being read has ended: the cell's next text is a paragraph of its own, and the next cell is not.
-    private bool _paragraphEnded;
+    private Break _break;
 
     private HtmlBlocks(HtmlSourceCursor cursor)
     {
@@ -49,6 +44,12 @@ internal sealed class HtmlBlocks
 
     /// <summary>How far an item of a definition list is read: it may have several terms, and then several definitions.</summary>
     private enum Definition { None, Term, Defined }
+
+    /// <summary>
+    /// What stands between the prose read and the text that comes next. It is kept until text comes, so that a block that
+    /// ends with its cell leaves the row on its line.
+    /// </summary>
+    private enum Break { None, Line, Paragraph }
 
     private List<HtmlBlock> Blocks { get; } = new();
 
@@ -76,7 +77,7 @@ internal sealed class HtmlBlocks
                 case IText text:
                     blocks.Text(text.Data);
                     break;
-                case IElement element when !_unread.Contains(element.LocalName):
+                case IElement element when !IsUnread(element.LocalName):
                     cursor.Anchor(element.SourceReference?.Position.Index ?? -1);
                     blocks.Enter(element);
                     open.Push((element, 0));
@@ -94,105 +95,106 @@ internal sealed class HtmlBlocks
     private void Text(string text)
     {
         var lines = _cursor.Trace(text, _traced) ? _traced : null;
-        if (_pre != null)
-            _code.Append(text, lines);
-        else if (_heading != null)
-            _held.Append(text, lines);
-        else
-        {
-            if (_paragraphEnded && !string.IsNullOrWhiteSpace(text))
-                FlushProse();
-            _prose.Append(text, lines);
-        }
+        if (_pre == null && _heading == null && _break != Break.None && !string.IsNullOrWhiteSpace(text))
+            NextLine();
+        (_pre != null ? _code : _heading != null ? _held : _prose).Append(text, lines);
     }
 
     private void Enter(IElement element)
     {
         var name = element.LocalName;
-        if (_pre != null)
+        if (_pre != null || _heading != null)
         {
             if (Is(name, "br"))
-                _code.Write("\n");
-            else if (Is(name, "code") && _language == null)
-                _language = LanguageOf(element);
+                (_pre != null ? _code : _held).LineBreak();
+            else if (_pre != null && Is(name, "code"))
+                _language ??= LanguageOf(element);
+            else
+                Part(name);
             return;
         }
-        var level = LevelOf(name);
-        if (_heading != null && (level > 0 || Is(name, "pre")))
-            return;
-        if (level > 0)
+        End(BreakAt(name));
+        if (LevelOf(name) > 0)
         {
             FlushProse();
-            _held.Clear();
-            (_heading, _level) = (element, level);
-            _parts.Heading(open: true);
+            _heading = element;
+            _parts.Heading();
         }
         else if (Is(name, "pre"))
         {
             FlushProse();
             Open(BlockKind.Code);
             (_pre, _language) = (element, null);
-            _code.Clear();
         }
         else if (Is(name, "br"))
-            Append("\n");
-        else if (Is(name, "ol") || Is(name, "ul"))
+            _prose.LineBreak();
+        else if (IsList(name))
             _lists.Add((Is(name, "ol"), 0));
         else if (Is(name, "li"))
             Bullet();
         else if (Is(name, "dl"))
             _definitions.Add(Definition.None);
-        else if (_definitions.Count > 0 && (Is(name, "dt") || Is(name, "dd")))
+        else if (IsDefinition(name))
             Define(Is(name, "dt"));
-        else if (Is(name, "table") || Is(name, "tr"))
+        else if (Is(name, "table"))
         {
             FlushProse();
-            Open(Is(name, "tr") ? BlockKind.Row : BlockKind.Table);
+            Open(BlockKind.Table);
+            _tables.Push(new HtmlColumns());
         }
-        else if ((Is(name, "td") || Is(name, "th")) && _parts.Row is { } row)
+        else if (IsRowGroup(name) && _tables.TryPeek(out var columns))
+            columns.NextGroup();
+        else if (IsRow(name))
         {
-            if (row.Count++ > 0)
+            FlushProse();
+            Open(BlockKind.Row);
+            _tables.Peek().NextRow();
+        }
+        else if (IsCell(name) && _parts.Row is { Table: not null } row)
+        {
+            for (var bars = _tables.Peek().Place(element); bars > 0; bars--)
                 _prose.NextCell();
+            row.Count++;
             row.HoldsData |= Is(name, "td");
-            _paragraphEnded = false;
+            _break = Break.None;
         }
     }
 
     private void Exit(IElement element)
     {
-        if (_pre != null)
+        var name = element.LocalName;
+        if (ReferenceEquals(element, _pre))
         {
-            if (ReferenceEquals(element, _pre))
-            {
-                var (code, lines, _) = _code.Trimmed(lineFeedsOnly: true);
-                Blocks.Add(new HtmlBlock(HtmlBlockKind.Code, 0, code, _language ?? LanguageOf(_pre) ?? "", lines));
-                Close();
-                _code.Clear();
-                _pre = null;
-            }
-            return;
+            var (code, lines, _) = _code.Trimmed(lineFeedsOnly: true);
+            Blocks.Add(new HtmlBlock(HtmlBlockKind.Code, 0, code, _language ?? LanguageOf(_pre) ?? "", lines));
+            Close();
+            _code.Clear();
+            _pre = null;
         }
-        if (ReferenceEquals(element, _heading))
+        else if (ReferenceEquals(element, _heading))
         {
             var (heading, lines, _) = _held.Trimmed(lineFeedsOnly: false);
-            Blocks.Add(new HtmlBlock(HtmlBlockKind.Heading, _level, heading, "", lines));
+            Blocks.Add(new HtmlBlock(HtmlBlockKind.Heading, LevelOf(name), heading, "", lines));
             _held.Clear();
             _heading = null;
-            _parts.Heading(open: false);
-            return;
         }
-        var name = element.LocalName;
-        if (Is(name, "li"))
+        else if (_pre != null || _heading != null)
+            Part(name);
+        else if (Is(name, "li"))
+        {
             Close();
-        else if (Is(name, "table") || Is(name, "tr"))
+            End(BreakAt(name));
+        }
+        else if (Is(name, "table") || IsRow(name))
         {
             FlushProse();
             Close()?.CountIn(Is(element.ParentElement?.LocalName ?? "", "thead"));
+            if (Is(name, "table"))
+                _tables.Pop();
         }
-        else if (Is(name, "ol") || Is(name, "ul"))
+        else if (IsList(name))
         {
-            if (_lists.Count > 0)
-                _lists.RemoveAt(_lists.Count - 1);
+            _lists.RemoveAt(_lists.Count - 1);
             FlushProse();
         }
         else if (Is(name, "dl"))
@@ -202,24 +204,46 @@ internal sealed class HtmlBlocks
                 Close();
             _definitions.RemoveAt(_definitions.Count - 1);
         }
-        else if (_heading != null && (Is(name, "td") || Is(name, "th")))
-            Append(" ");
-        else if (_breaks.Contains(name))
-        {
-            if (_parts.Row != null)
-                _paragraphEnded = true;
-            else
-                FlushProse();
-        }
+        else
+            End(BreakAt(name));
     }
 
-    /// <summary>A mark the walk writes itself, into the heading or the prose being read.</summary>
-    private void Append(string text)
+    /// <summary>Where an element inside a heading or a pre starts or ends: its text is parted there when the page shows it parted.</summary>
+    private void Part(string name)
     {
-        if (_heading != null)
-            _held.Write(text);
+        var (text, by) = _pre != null ? (_code, '\n') : (_held, ' ');
+        if (IsCell(name))
+            text.Part(' ');
+        else if (IsBlock(name))
+            text.Part(by);
+    }
+
+    /// <summary>Whether it is a term or a definition of the definition list being read.</summary>
+    private bool IsDefinition(string name) => _definitions.Count > 0 && (Is(name, "dt") || Is(name, "dd"));
+
+    /// <summary>Whether it is a row of the table being read.</summary>
+    private bool IsRow(string name) => _tables.Count > 0 && Is(name, "tr");
+
+    /// <summary>What the start or the end of an element puts between the prose around it: items and lists stand on lines of one paragraph.</summary>
+    private Break BreakAt(string name) => !IsBlock(name) ? Break.None
+        : IsList(name) || Is(name, "li") || IsDefinition(name) ? Break.Line
+        : Break.Paragraph;
+
+    /// <summary>The prose read so far ends here, by <paramref name="by"/> or by more, when any was read since it last did.</summary>
+    private void End(Break by)
+    {
+        if (_prose.HoldsText && _break < by)
+            _break = by;
+    }
+
+    /// <summary>What comes next starts a line: of a paragraph of its own when the one read has ended, and else of that one.</summary>
+    private void NextLine()
+    {
+        if (_break == Break.Paragraph)
+            FlushProse();
         else
-            _prose.Write(text);
+            _prose.NextLine();
+        _break = Break.None;
     }
 
     /// <summary>
@@ -228,10 +252,7 @@ internal sealed class HtmlBlocks
     /// </summary>
     private void Bullet()
     {
-        if (_paragraphEnded)
-            FlushProse();
-        if (_prose.Length > 0)
-            Append("\n");
+        NextLine();
         int? number = null;
         if (_lists.Count > 0 && _lists[^1].Numbered)
         {
@@ -239,7 +260,7 @@ internal sealed class HtmlBlocks
             _lists[^1] = (true, number.Value);
         }
         Open(BlockKind.Item, number);
-        Append(number is { } n ? n.ToString(CultureInfo.InvariantCulture) + ". " : "- ");
+        _prose.Mark(number is { } n ? n.ToString(CultureInfo.InvariantCulture) + ". " : "- ");
     }
 
     /// <summary>A term or a definition of a definition list: an item starts at a term after a definition, or at the list's first of either.</summary>
@@ -249,8 +270,7 @@ internal sealed class HtmlBlocks
         _definitions[^1] = term ? Definition.Term : Definition.Defined;
         if (read != Definition.None && (!term || read == Definition.Term))
         {
-            if (!_prose.AtLineStart)
-                Append("\n");
+            NextLine();
             return;
         }
         FlushProse();
@@ -269,30 +289,7 @@ internal sealed class HtmlBlocks
         if (!_prose.IsBlank)
             Blocks.Add(new HtmlBlock(HtmlBlockKind.Paragraph, 0, text, "", lines));
         _prose.Clear();
-        _paragraphEnded = false;
+        _break = Break.None;
         _parts.ProseEnded(skipped);
     }
-
-    /// <summary>The language an element's class names as <c>language-x</c> or <c>lang-x</c>, or null when it names none.</summary>
-    private static string? LanguageOf(IElement element)
-    {
-        if (element.GetAttribute("class") is not { } classes)
-            return null;
-        foreach (var token in classes.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries))
-        {
-            foreach (var prefix in new[] { "language-", "lang-" })
-            {
-                if (token.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
-                    return token[prefix.Length..];
-            }
-        }
-        return null;
-    }
-
-    private static bool Is(string name, string html) => name.Equals(html, StringComparison.OrdinalIgnoreCase);
-
-    private static int LevelOf(string name) =>
-        name.Length == 2 && (name[0] is 'h' or 'H') && name[1] >= '1' && name[1] <= '6'
-            ? name[1] - '0'
-            : 0;
 }

@@ -3,8 +3,8 @@ namespace DocLensMcp.Ingestion;
 /// <summary>
 /// What a document is once a format has read it, and the only shape the
 /// pipeline ever sees: a title the document states about itself, its sections
-/// in document order, its blocks (list items, code blocks and tables, each where
-/// it lies in the text), which say where pieces are cut, the normalized text the
+/// in document order, its blocks (list items, code blocks, tables and front matter, each
+/// where it lies in the text), which say where pieces are cut, the normalized text the
 /// spans index into, and where each line of that text came from in the file. A
 /// format produces one of these; nothing downstream knows whether it came from
 /// Markdown, plain text or HTML.
@@ -30,7 +30,10 @@ internal sealed record StructuredDocument(
     /// <summary>The date the document states about itself, a front matter's <c>date</c>, as written; null when it states none.</summary>
     public string? Date { get; init; }
 
-    /// <summary>The other fields the document states about itself, a front matter's scalar keys; empty when it states none.</summary>
+    /// <summary>
+    /// The other fields the document states about itself, a front matter's keys that hold a scalar or a list of them; empty
+    /// when it states none.
+    /// </summary>
     public IReadOnlyDictionary<string, string> Metadata { get; init; } = new Dictionary<string, string>(StringComparer.Ordinal);
 
     /// <summary>How many lines the file has, as <see cref="Domain.FileLines"/> counts them.</summary>

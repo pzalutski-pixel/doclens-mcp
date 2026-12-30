@@ -21,13 +21,15 @@ internal sealed class EmbeddingRepository : Repository
 
     /// <summary>
     /// The text <paramref name="key"/> is embedded from, as one piece holding it has it: its document's title, its
-    /// heading path, the header row of the table it goes on with, or null, and its text; null when no piece holds it.
+    /// heading path, the header row of the table it goes on with, or null, its text, and what it is searched by in their
+    /// place, or null; null when no piece holds it.
     /// </summary>
-    public (string Title, string HeadingPath, string? TableHeader, string Text)? Input(string key) =>
+    public (string Title, string HeadingPath, string? TableHeader, string Text, string? Searched)? Input(string key) =>
         Store.Query("""
-            SELECT s.title, u.heading_path, u.table_header, u.text FROM units u JOIN sources s ON s.id = u.source_id
+            SELECT s.title, u.heading_path, u.table_header, u.text, u.searched FROM units u JOIN sources s ON s.id = u.source_id
             WHERE u.embed_key = $k LIMIT 1
-            """, r => (Title: r.GetString(0), HeadingPath: r.GetString(1), TableHeader: RowReaders.Text(r, 2), Text: r.GetString(3)),
+            """, r => (Title: r.GetString(0), HeadingPath: r.GetString(1), TableHeader: RowReaders.Text(r, 2), Text: r.GetString(3),
+                Searched: RowReaders.Text(r, 4)),
             ("$k", key)) is [var one]
             ? one
             : null;

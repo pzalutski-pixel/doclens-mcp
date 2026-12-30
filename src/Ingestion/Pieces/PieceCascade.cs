@@ -4,13 +4,14 @@ namespace DocLensMcp.Ingestion;
 /// One section's text cut into spans no larger than the size limit, each by the first rule that fits. The section is a run
 /// of list items, each whole, and the paragraphs of the text around them, a paragraph with the code blocks and tables that
 /// lie in it; consecutive ones are joined while they fit, except that an item that holds at least the limit over
-/// <see cref="AloneShare"/> is a span of its own, joined to nothing. A paragraph still too large is cut into its sentences
-/// and its blocks, joined the same way. A block still too large is cut by what it is (<see cref="Cut(BlockNode)"/>): an item
-/// or a table's row into the paragraphs of its text and the items nested in it, by the same rules, a table between its rows,
-/// a code block between its lines; and a sentence or line still too large at the limit, at the last whitespace before it
-/// where there is one. So a block is cut only when it alone is larger than the limit. Every rule joins from the section's
-/// start, so an edit changes the span it falls in and at most the spans after it. The whitespace at a cut lies between two
-/// spans, in neither. A span that goes on with a table cut before it carries the table's header.
+/// <see cref="AloneShare"/>, and a document's front matter, is a span of its own, joined to nothing. A paragraph still too
+/// large is cut into its sentences and its blocks, joined the same way. A block still too large is cut by what it is
+/// (<see cref="Cut(BlockNode)"/>): an item or a table's row into the paragraphs of its text and the items nested in it, by the
+/// same rules, a table between its rows, a code block or a front matter between its lines; and a sentence or line still too
+/// large at the limit, at the last whitespace before it where there is one. So a block is cut only when it alone is larger
+/// than the limit. Every rule joins from the section's start, so an edit changes the span it falls in and at most the spans
+/// after it. The whitespace at a cut lies between two spans, in neither. A span that goes on with a table cut before it
+/// carries the table's header.
 /// How many blocks one span joins is found in a few counts (<see cref="LastJoined"/>), each no longer than its answer needs
 /// (<see cref="SpanTokens"/>), so cutting costs a few times the text cut, however large one paragraph is and however many
 /// blocks a section has.
@@ -91,7 +92,7 @@ internal sealed class PieceCascade
             Paragraphs(at, block.Start, inText, atoms);
             inText.Clear();
             atoms.Add(new Atom(block.Start, block.End, () => Cut(block),
-                block.Kind == BlockKind.Item && _tokens.Exceed(block.Start, block.End, alone - 1)));
+                block.Kind == BlockKind.FrontMatter || (block.Kind == BlockKind.Item && _tokens.Exceed(block.Start, block.End, alone - 1))));
             at = block.End;
         }
         Paragraphs(at, end, inText, atoms);
@@ -139,7 +140,7 @@ internal sealed class PieceCascade
     /// <summary>A block too large for one span, cut by what it is.</summary>
     private void Cut(BlockNode block)
     {
-        if (block.Kind == BlockKind.Code)
+        if (block.Kind is BlockKind.Code or BlockKind.FrontMatter)
         {
             Join(AtTheLimit(SentenceBreaks.Lines(_text, block.Start, block.End)).ToList());
             return;

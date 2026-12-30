@@ -1,12 +1,16 @@
 namespace DocLensMcp.Ingestion;
 
 /// <summary>
-/// One key a front matter block states at its top level: its name as the
-/// format spells it, its value when that is one scalar an answer may quote and
-/// null when it is a structure, an alias or nothing, and the line of the block
-/// it is stated on, counting from 1.
+/// One key a front matter block states at its top level: its name as the format spells it; its value, which is
+/// the scalar it holds or, when it holds a list of scalars, those (<see cref="ListOf"/>), and null when it holds any
+/// other structure, an alias or nothing; the line of the block it is stated on, counting from 1; and where in the
+/// block the key starts and its value ends.
 /// </summary>
-internal sealed record FrontMatterEntry(string Key, string? Value, int Line);
+internal sealed record FrontMatterEntry(string Key, string? Value, int Line, int Start, int End)
+{
+    /// <summary>The value of a key that holds a list of scalars: those, in order, as one text, or null when there are none.</summary>
+    public static string? ListOf(IReadOnlyCollection<string> items) => items.Count == 0 ? null : string.Join(", ", items);
+}
 
 /// <summary>
 /// What a front matter block's format made of it: whether it is a mapping or

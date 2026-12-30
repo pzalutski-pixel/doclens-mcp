@@ -21,12 +21,12 @@ internal static class RowReaders
 
     public const string UnitColumns =
         "id, source_id, heading_path, ordinal, body_hash, text, char_start, char_end, section, position, joint, "
-        + "first_line, last_line, line_map, heading, section_first, section_last, embed_key, label, table_header";
+        + "first_line, last_line, line_map, heading, section_first, section_last, embed_key, label, table_header, searched";
 
     public static UnitRow Unit(SqliteDataReader r) => new(
         r.GetInt64(0), r.GetString(1), r.GetString(2), (int)r.GetInt64(3), r.GetString(4), r.GetString(5),
         (int)r.GetInt64(6), (int)r.GetInt64(7), (int)r.GetInt64(8), (int)r.GetInt64(9), r.GetString(10), Lines(r, 11), Text(r, 13),
-        r.GetString(14), Lines(r, 15), r.GetString(17), Text(r, 18), Text(r, 19));
+        r.GetString(14), Lines(r, 15), r.GetString(17), Text(r, 18), Text(r, 19), Text(r, 20));
 
     public const string HitColumns = "u.id, u.source_id, u.heading_path, u.position, u.first_line, u.last_line, u.label, u.table_header";
 

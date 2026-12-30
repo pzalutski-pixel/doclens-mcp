@@ -4,7 +4,7 @@ namespace DocLensMcp.Ingestion;
 
 /// <summary>
 /// The fields a source row keeps about a document beyond its sections: how many lines its file has, and what the
-/// document states about itself in a Markdown front matter, its status, its date, and its other scalar fields.
+/// document states about itself in a Markdown front matter, its status, its date, and its other fields.
 /// </summary>
 internal static class SourceFields
 {

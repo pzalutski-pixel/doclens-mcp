@@ -28,24 +28,26 @@ internal sealed record SourceRow(string Id, string Connector, string? Uri, strin
 /// its text came from, or null when each is the one after the last (<paramref name="LineMap"/>), its section's own
 /// heading, which says its level, or empty for none, and the lines of the file the whole section, heading
 /// included, occupies, or null, the label of the numbered list item it is a piece of (its number and first
-/// words), or null when it is none, and the header row of the table it goes on with when that table was cut
-/// before it, or null.
+/// words), or null when it is none, the header row of the table it goes on with when that table was cut
+/// before it, or null, and, for a piece of front matter, what it is searched by in place of its text and its
+/// document's title (<paramref name="Searched"/>), or null.
 /// </summary>
 internal sealed record UnitPlace(int Ordinal, int SectionOrdinal, int Position, string Joint, int CharStart, int CharEnd,
-    LineRange? Lines, string? LineMap, string Heading, LineRange? SectionLines, string? Label, string? TableHeader);
+    LineRange? Lines, string? LineMap, string Heading, LineRange? SectionLines, string? Label, string? TableHeader, string? Searched);
 
 /// <summary>
 /// One stored piece. <paramref name="EmbedKey"/> is the hash of the text it is embedded from, its document's title,
-/// heading path and table header with its text, which its vector is kept under; empty for a piece with no text, which has none.
+/// heading path and table header with its text, or what it is searched by in their place, which its vector is kept
+/// under; empty when there is no such text, and then it has none.
 /// </summary>
 internal sealed record UnitRow(long Id, string SourceId, string HeadingPath, int Ordinal, string BodyHash,
     string Text, int CharStart, int CharEnd, int SectionOrdinal, int Position,
     string Joint, LineRange? Lines, string? LineMap, string Heading, LineRange? SectionLines, string EmbedKey, string? Label,
-    string? TableHeader)
+    string? TableHeader, string? Searched)
 {
     /// <summary>Where the piece sits, as one value a fresh cut compares against.</summary>
     public UnitPlace Place => new(Ordinal, SectionOrdinal, Position, Joint, CharStart, CharEnd, Lines, LineMap, Heading, SectionLines, Label,
-        TableHeader);
+        TableHeader, Searched);
 }
 
 /// <summary>

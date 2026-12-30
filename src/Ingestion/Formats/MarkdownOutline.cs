@@ -19,10 +19,9 @@ internal sealed class MarkdownOutline
     private int _refusals;
     private int _flushedTo;
 
-    public MarkdownOutline(TextLines lines, int bodyLine, List<string> warnings)
+    public MarkdownOutline(TextLines lines, List<string> warnings)
     {
         _lines = lines;
-        _bodyLine = bodyLine;
         _warnings = warnings;
     }
 

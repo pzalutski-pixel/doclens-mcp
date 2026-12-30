@@ -4,7 +4,7 @@ namespace DocLensMcp.Application;
 
 /// <summary>
 /// The sources table stores the fields stated about a document — its front
-/// matter's scalar keys — as a JSON object; this reads it back. A file that
+/// matter's other keys — as a JSON object; this reads it back. A file that
 /// states none stores <c>{}</c>, and an empty object is what an answer shows:
 /// "this document states no fields" is a different statement from "this field
 /// is missing".

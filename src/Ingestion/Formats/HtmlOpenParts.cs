@@ -2,53 +2,42 @@ namespace DocLensMcp.Ingestion;
 
 /// <summary>
 /// The items, tables, rows and pres of a page as <see cref="HtmlBlocks"/> meets them: the ones being read, innermost last,
-/// and all of them, in document order. One inside a heading is the heading's text and no part.
+/// and all of them, in document order.
 /// </summary>
 internal sealed class HtmlOpenParts
 {
     private readonly List<HtmlPart> _read = new();
-
-    // The parts being read, null for one inside a heading.
-    private readonly List<HtmlPart?> _open = new();
+    private readonly List<HtmlPart> _open = new();
 
     // The starts (false) and ends (true) of parts counted in lines of the prose not yet a block.
     private readonly List<(HtmlPart Part, bool End)> _inProse = new();
-    private bool _inHeading;
 
     /// <summary>The parts that hold text, in document order, a part before those in it.</summary>
     public List<HtmlPart> Read() => _read.Where(p => p.LastBlock >= p.FirstBlock).ToList();
 
-    /// <summary>The row whose cell is being read, or null in no cell, in a list inside a cell, or in a heading.</summary>
-    public HtmlPart? Row => !_inHeading && _open.Count > 0 && _open[^1] is { Kind: BlockKind.Row } row ? row : null;
+    /// <summary>The row being read, or null in none and in a list inside one of its cells.</summary>
+    public HtmlPart? Row => _open.Count > 0 && _open[^1] is { Kind: BlockKind.Row } row ? row : null;
 
-    /// <summary>A heading that starts, or ends when <paramref name="open"/> is false: a table that holds one lays out the page.</summary>
-    public void Heading(bool open)
+    /// <summary>A heading: a table that holds one lays out the page.</summary>
+    public void Heading()
     {
-        _inHeading = open;
-        foreach (var part in _open)
-        {
-            if (part is { Kind: BlockKind.Table })
-                part.LaysOutThePage = true;
-        }
+        foreach (var table in _open.Where(part => part.Kind == BlockKind.Table))
+            table.LaysOutThePage = true;
     }
 
     /// <summary>A part that starts on line <paramref name="line"/> of the prose that block <paramref name="block"/> is made of.</summary>
     public void Open(BlockKind kind, int? number, int block, int line)
     {
-        HtmlPart? part = null;
-        if (!_inHeading)
+        var part = new HtmlPart
         {
-            part = new HtmlPart
-            {
-                Kind = kind,
-                FirstBlock = block,
-                FirstLine = line,
-                Number = number,
-                Table = kind == BlockKind.Row ? _open.FindLast(p => p is { Kind: BlockKind.Table }) : null
-            };
-            _read.Add(part);
-            _inProse.Add((part, false));
-        }
+            Kind = kind,
+            FirstBlock = block,
+            FirstLine = line,
+            Number = number,
+            Table = kind == BlockKind.Row ? _open.FindLast(p => p.Kind == BlockKind.Table) : null
+        };
+        _read.Add(part);
+        _inProse.Add((part, false));
         _open.Add(part);
     }
 
@@ -62,8 +51,6 @@ internal sealed class HtmlOpenParts
             return null;
         var part = _open[^1];
         _open.RemoveAt(_open.Count - 1);
-        if (part == null)
-            return null;
         if (lastTextLine < 0)
         {
             (part.LastBlock, part.LastLine) = (block - 1, HtmlPart.ToTheEnd);

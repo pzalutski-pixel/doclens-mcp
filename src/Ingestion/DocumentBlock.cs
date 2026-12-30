@@ -13,7 +13,10 @@ internal enum BlockKind
     Table,
 
     /// <summary>One row of a table.</summary>
-    Row
+    Row,
+
+    /// <summary>The front matter a document opens with, its delimiters included.</summary>
+    FrontMatter
 }
 
 /// <summary>
@@ -31,6 +34,12 @@ internal sealed record DocumentBlock(BlockKind Kind, int Start, int End)
     /// table has none and for every other block.
     /// </summary>
     public string? Header { get; init; }
+
+    /// <summary>
+    /// Where a front matter states the document's title, its key with it; null when the title is not from there or not the
+    /// whole of what is stated, and for every other block.
+    /// </summary>
+    public (int Start, int End)? Title { get; init; }
 
     /// <summary>
     /// The header <paramref name="rows"/> make: each on a line of its own, every run of whitespace in it, as the padding of

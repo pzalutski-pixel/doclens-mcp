@@ -11,9 +11,9 @@ namespace DocLensMcp.Ingestion;
 /// a setext heading that is a paragraph and a table is neither a heading nor a paragraph alone. A heading,
 /// fence, item or table inside an HTML block, a comment or an indented code block is text. A document with no
 /// headings is one section. Its title is its front matter's, or else its first level-1 heading
-/// outside any list item or block quote. An opening YAML or TOML front matter block is no section: it
-/// gives the document's title, status, date and metadata, and the sections start after it, at their places
-/// in the whole text. A document is read to <see cref="CommonMarkTree.MaxLines"/> lines, and one the
+/// outside any list item or block quote. An opening YAML or TOML front matter block gives the document's title,
+/// status, date and metadata, and is text of the document as it is written: a block of its own at the start of the
+/// text before the first heading. A document is read to <see cref="CommonMarkTree.MaxLines"/> lines, and one the
 /// parser is not given is read as text with no headings, with a warning that says why. Each line of the
 /// normalized text is one line of the file, and the document says which.
 /// </summary>
@@ -37,8 +37,10 @@ internal sealed class MarkdownFormat : IDocumentFormat
         var tree = from < to ? CommonMarkTree.Parse(lines, first, last, warnings) : null;
         cancellationToken.ThrowIfCancellationRequested();
 
-        var outline = new MarkdownOutline(lines, first, warnings);
+        var outline = new MarkdownOutline(lines, warnings);
         var blocks = new List<DocumentBlock>();
+        if (front is { BodyLine: > 0 })
+            blocks.Add(new DocumentBlock(BlockKind.FrontMatter, 0, lines.End(first - 1)) { Title = front.TitleSpan });
         if (tree != null)
             Read(tree, outline, blocks, lines, from, cancellationToken);
         var read = tree != null ? to : normalized.Length;
@@ -52,7 +54,7 @@ internal sealed class MarkdownFormat : IDocumentFormat
 
         var sections = outline.Sections;
         if (!outline.HasHeadings)
-            sections = Section.Whole(normalized, from, read);
+            sections = Section.Whole(normalized, 0, read);
         return new StructuredDocument(front?.Title ?? outline.Title, sections, normalized, warnings)
         {
             Status = front?.Status,

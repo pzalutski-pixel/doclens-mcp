@@ -76,14 +76,14 @@ public sealed class HtmlStructureTests
         document.Code().Should().Equal(new[] { $"```json\n{Json}\nInside pre\n```" }, "nothing inside a pre is structure: its content is its text");
     }
 
-    /// <summary>A pre inside a pre is the outer one's text, and no text is dropped.</summary>
+    /// <summary>A pre inside a pre is the outer one's text, on lines of its own as the page shows it, and no text is dropped.</summary>
     [Fact]
     public void APreInsideAPre_IsTheOuterOnesText_AndDropsNothing()
     {
         var document = Read($"<h1>Live</h1><pre><code class=\"language-text\">outer <pre><code class=\"language-json\">{Json}</code></pre> tail</code></pre><p>after</p>");
 
-        document.Code().Should().Equal($"```text\nouter {Json} tail\n```");
-        document.Sections.Single().Text.Should().Be($"```text\nouter {Json} tail\n```\n\nafter");
+        document.Code().Should().Equal($"```text\nouter\n{Json}\n tail\n```");
+        document.Sections.Single().Text.Should().Be($"```text\nouter\n{Json}\n tail\n```\n\nafter");
     }
 
     /// <summary>
