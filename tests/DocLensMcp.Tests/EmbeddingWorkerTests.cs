@@ -89,7 +89,7 @@ public sealed class EmbeddingWorkerTests : IDisposable
         var embedder = new FakeEmbedder();
         using var tools = await LoadedAsync(embedder);
         await Settled(tools);
-        var glossary = tools.Corpus.Units.LiveInSource("notes/glossary.md").Single().EmbedKey;
+        var glossary = tools.Corpus.Units.InSource("notes/glossary.md").Single().EmbedKey;
         var text = _corpus.ReadSource("notes/glossary.md");
 
         _corpus.DeleteSource("notes/glossary.md");
@@ -269,7 +269,7 @@ public sealed class EmbeddingWorkerTests : IDisposable
         using (var off = new TestTools(_corpus.Config with { Embeddings = EmbeddingsMode.Off }, () => TestCorpus.FixedNow))
         {
             TestCorpus.Data(await off.LoadCorpusAsync(_corpus.Root, null, CancellationToken.None));
-            keys = off.Corpus.Embeddings.LiveKeys().Select(k => k.Key).Order(StringComparer.Ordinal).ToArray();
+            keys = off.Corpus.Embeddings.TextKeys().Select(k => k.Key).Order(StringComparer.Ordinal).ToArray();
             Lease(off, keys[0], TestCorpus.FixedNow.AddMinutes(-1));
             Lease(off, keys[1], TestCorpus.FixedNow.AddHours(1));
         }

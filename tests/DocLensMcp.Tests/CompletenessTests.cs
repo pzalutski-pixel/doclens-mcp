@@ -75,7 +75,7 @@ public sealed class CompletenessTests : IDisposable
         TestCorpus.Data(await strict.LoadCorpusAsync(manual.Root, null, CancellationToken.None));
         var fresh = TestCorpus.Data(await strict.MapAsync(CancellationToken.None));
         fresh["documents"]!.Select(d => d["source"]!.Value<string>()).Should().NotContain("docs/workers.md", "strict mode read the removal");
-        strict.Corpus.Units.LiveInSource("docs/workers.md").Should().BeEmpty("a removed document's sections are removed with it");
+        strict.Corpus.Units.InSource("docs/workers.md").Should().BeEmpty("a removed document's sections are removed with it");
     }
 
     [Fact]

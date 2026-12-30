@@ -29,17 +29,17 @@ public abstract class RepositoryTestBase : IAsyncLifetime
     }
 
     private protected UnitRow Unit(string sourceId, string heading) =>
-        Open.Units.LiveInSource(sourceId).Single(u => u.HeadingPath == heading);
+        Open.Units.InSource(sourceId).Single(u => u.HeadingPath == heading);
 }
 
 public class SourceRepositoryTests : RepositoryTestBase
 {
     [Fact]
-    public void AllLive_IsEveryIndexedSource_ById()
+    public void All_IsEveryIndexedSource_ById()
     {
-        Open.Sources.AllLive().Select(s => s.Id).Should()
+        Open.Sources.All().Select(s => s.Id).Should()
             .Equal("docs/history.md", "docs/scheduler.md", "docs/workers.md", "notes/glossary.md");
-        Open.Sources.CountLive().Should().Be(4);
+        Open.Sources.Count().Should().Be(4);
     }
 
     [Fact]
@@ -57,14 +57,14 @@ public class SourceRepositoryTests : RepositoryTestBase
     [Fact]
     public void Warnings_AreWhatTheLastReadSaid()
     {
-        Open.Sources.CountLiveWithWarnings().Should().Be(0);
+        Open.Sources.CountWithWarnings().Should().Be(0);
 
-        Open.Sources.Upsert("docs/workers.md", "filesystem", null, "Workers", "mtime:1;size:1", "", "hash", "text/markdown", "{}", null,
+        Open.Sources.Upsert("docs/workers.md", "filesystem", null, "Workers", "mtime:1;size:1", "", "hash", "text/markdown", "{}", null, null,
             """["first problem","second problem"]""", "2026-09-19T00:00:00.000Z");
 
-        Open.Sources.CountLiveWithWarnings().Should().Be(1);
-        Open.Sources.CountLiveWithFormatWarnings(new[] { "text/markdown" }).Should().Be(1);
-        Open.Sources.CountLiveWithFormatWarnings(new[] { "text/plain" }).Should().Be(0, "a source of a type no format reads has a reason of its own");
+        Open.Sources.CountWithWarnings().Should().Be(1);
+        Open.Sources.CountWithFormatWarnings(new[] { "text/markdown" }).Should().Be(1);
+        Open.Sources.CountWithFormatWarnings(new[] { "text/plain" }).Should().Be(0, "a source of a type no format reads has a reason of its own");
         Open.Sources.Find("docs/workers.md")!.Warnings.Should().Be("""["first problem","second problem"]""");
     }
 
@@ -78,8 +78,8 @@ public class SourceRepositoryTests : RepositoryTestBase
         Open.Sources.Delete("docs/history.md");
 
         Open.Sources.Find("docs/history.md").Should().BeNull();
-        Open.Sources.CountLive().Should().Be(3);
-        Open.Units.CountLive().Should().Be(8);
+        Open.Sources.Count().Should().Be(3);
+        Open.Units.Count().Should().Be(8);
     }
 
     [Fact]
@@ -94,26 +94,26 @@ public class SourceRepositoryTests : RepositoryTestBase
 public class UnitRepositoryTests : RepositoryTestBase
 {
     [Fact]
-    public void LiveInSource_IsTheDocumentInReadingOrder()
+    public void InSource_IsTheDocumentInReadingOrder()
     {
-        Open.Units.LiveInSource("docs/scheduler.md").Select(u => u.HeadingPath).Should()
+        Open.Units.InSource("docs/scheduler.md").Select(u => u.HeadingPath).Should()
             .Equal("Job Scheduler", "Job Scheduler / Reordering", "Job Scheduler / Priorities", "Job Scheduler / Retries");
-        Open.Units.LiveInSource("notes/glossary.md").Single().HeadingPath.Should().BeEmpty();
+        Open.Units.InSource("notes/glossary.md").Single().HeadingPath.Should().BeEmpty();
     }
 
     [Fact]
     public void Counts_AreTheWholeCorpus()
     {
-        Open.Units.CountLive().Should().Be(10);
-        Open.Units.LiveInSource("docs/workers.md").Count.Should().Be(3);
-        Open.Units.LiveCountsBySource()["docs/workers.md"].Should().Be(3);
+        Open.Units.Count().Should().Be(10);
+        Open.Units.InSource("docs/workers.md").Count.Should().Be(3);
+        Open.Units.CountsBySource()["docs/workers.md"].Should().Be(3);
     }
 
     /// <summary>Each section with a heading once, with the lines it occupies from its heading on and how many pieces it holds.</summary>
     [Fact]
-    public void LiveHeadings_AreTheHeadedSections_WithTheirLinesAndPieces()
+    public void Headings_AreTheHeadedSections_WithTheirLinesAndPieces()
     {
-        var headings = Open.Units.LiveHeadings();
+        var headings = Open.Units.Headings();
         headings.Count.Should().Be(9, "ten pieces, one per section, and the glossary has no heading");
         headings.Should().Contain(("docs/workers.md", "Workers", new LineRange(1, 1), 1, 0), "an empty section is its heading's line");
         headings.Should().Contain(("docs/workers.md", "Workers / Heartbeats", new LineRange(7, 9), 1, 2));
@@ -136,13 +136,12 @@ public class UnitRepositoryTests : RepositoryTestBase
     [Fact]
     public void KeywordSearch_RanksThePieceThatCarriesTheWord()
     {
-        var hits = Open.Units.KeywordSearch("\"heartbeat\"*", 10, KeywordWeights.Default.Weights);
+        var hits = Open.Units.KeywordSearch("\"heartbeat\"*", Scope.Corpus, 10, KeywordWeights.Default.Weights);
         hits.Count.Should().Be(1);
         hits[0].SourceId.Should().Be("docs/workers.md");
         hits[0].HeadingPath.Should().Be("Workers / Heartbeats");
         hits[0].Position.Should().Be(1);
         hits[0].Lines.Should().Be(new LineRange(9, 9));
-        hits[0].SignalTime.Should().NotBeEmpty("a file's modification time is its date");
         Open.Units.Texts(new[] { hits[0].Id }).Should().Equal(new Dictionary<long, string>
         {
             [hits[0].Id] = "A worker that misses three heartbeats is marked offline."
@@ -154,17 +153,17 @@ public class UnitRepositoryTests : RepositoryTestBase
     [Fact]
     public void Delete_TakesThePieceOutOfEveryAnswer_AndItsIdIsNotGivenAgain()
     {
-        var last = Open.Units.LiveInSource("notes/glossary.md").Single();
+        var last = Open.Units.InSource("notes/glossary.md").Single();
         Tools.Store.Scalar<long>("SELECT max(id) FROM units").Should().Be(last.Id, "the last document's piece has the highest id");
 
         Open.Units.Delete(last.Id);
 
-        Open.Units.CountLive().Should().Be(9);
+        Open.Units.Count().Should().Be(9);
         Open.Units.Texts(new[] { last.Id }).Should().BeEmpty();
-        Open.Units.LiveHits(new[] { last.Id }).Should().BeEmpty();
+        Open.Units.Hits(new[] { last.Id }, Scope.Corpus).Should().BeEmpty();
         Tools.Store.Scalar<int>("SELECT count(*) FROM units_fts").Should().Be(9);
         Open.Units.Insert(last.SourceId, last.HeadingPath, last.BodyHash, last.Text, last.Place, last.EmbedKey);
-        Open.Units.LiveInSource("notes/glossary.md").Single().Id.Should().BeGreaterThan(last.Id, "an id read before the delete names no other piece after it");
+        Open.Units.InSource("notes/glossary.md").Single().Id.Should().BeGreaterThan(last.Id, "an id read before the delete names no other piece after it");
     }
 }
 

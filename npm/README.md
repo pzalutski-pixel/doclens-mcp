@@ -77,7 +77,7 @@ misspelling finds nothing. DocLens answers with the documents' own words, never 
 | `grep "work in staging"` — nothing, where the rule says "may not use the staging environment" | `search` — the rule and the memo that replaced it, first and second |
 | `grep contracter` — a misspelling finds nothing | `search` — misspelled words read as the words the documents hold |
 | Read whole files into the context | up to 8 passages, then pointers, within about 4,000 tokens |
-| Quote from memory | each passage with its key, file, heading path, lines and date; `get` reads it again |
+| Quote from memory | each passage with its key (file and heading), lines and the day the file was saved; `get` reads it again |
 | Reload after every edit | changed files are read again on the next call |
 
 ## Tools
@@ -90,7 +90,7 @@ rendered from the published `tools/list` schemas.
 | Tool | Access | What it returns |
 |---|---|---|
 | `map` | Read | Outline of the corpus: every document with its title, status and headings (each with its line range, piece count and the labels of its pieces that are numbered list items), and exact totals. |
-| `search` | Read | Ranked keyword, fuzzy and vector search of the corpus: up to 8 passages, each piece whole and verbatim with key, source, heading, label, lines, file date and score, then one-line pointers (key, heading, label, lines, first sentence). |
+| `search` | Read | Search the corpus by words, spelling (misspellings corrected) and meaning: up to 8 passages, each piece whole and verbatim, then one-line pointers to more, which get reads by key. |
 | `load_corpus` | Write | Open or create the index for a corpus and synchronize it. |
 | `get` | Read | Resolve a key to its content: a source id for the whole document, 'source#Heading / Path' for one section or 'source#Heading / Path@2' for its second piece, as map and search name them, or 'source:120-140' for those lines of the file as written. |
 | `health_check` | Read | Server and corpus status: counts, sync mode and last verification, the formats this build reads, the schema version, and the embedding model and reranker with the state of each file. |

@@ -170,7 +170,7 @@ internal sealed class IngestionPipeline
             // for, but nothing was read into the corpus, so it counts as an unchanged source, as the
             // hash step counts one, and not as a fetch.
             counters.SourcesReadUnchanged++;
-            counters.Skipped += plan.LiveUnits.GetValueOrDefault(payload.Id);
+            counters.Skipped += plan.UnitCounts.GetValueOrDefault(payload.Id);
             tx.Commit();
             return false;
         }
@@ -196,7 +196,7 @@ internal sealed class IngestionPipeline
         var current = _context.Sources.Find(item.Id);
         var before = counters.Snapshot();
         _context.Sources.Upsert(item.Id, _connector.Name, item.Uri, FailedSourceRecorder.DefaultTitle(item.Id), item.Signal, "",
-            ContentHash.Of(""), item.ContentType, "{}", null,
+            ContentHash.Of(""), item.ContentType, "{}", null, null,
             JsonSerializer.Serialize(new[] { DocumentParser.Unsupported(item.Id, item.ContentType) }), now);
         _units.Reconcile(item.Id, "", Array.Empty<Piece>(), counters, cancellationToken);
         Commit(tx, item.Id, current, before, counters);
@@ -234,9 +234,9 @@ internal sealed class IngestionPipeline
         if (document == null || current == null || current.ContentHash != ContentHash.Of(payload.Content.Span))
             return false;
         _context.Sources.TouchSignal(payload.Id, payload.Signal, TimeOf(payload), payload.Uri, payload.ContentType,
-            SourceFields.Metadata(document), SourceFields.Status(document), now);
+            SourceFields.Metadata(document), SourceFields.Status(document), SourceFields.Date(document), now);
         counters.SourcesReadUnchanged++;
-        counters.Skipped += plan.LiveUnits.GetValueOrDefault(payload.Id);
+        counters.Skipped += plan.UnitCounts.GetValueOrDefault(payload.Id);
         return true;
     }
 
@@ -254,7 +254,7 @@ internal sealed class IngestionPipeline
             warnings.AddRange(document.Warnings);
         _context.Sources.Upsert(payload.Id, _connector.Name, payload.Uri, title, payload.Signal, TimeOf(payload),
             ContentHash.Of(payload.Content.Span), payload.ContentType, SourceFields.Metadata(document),
-            SourceFields.Status(document),
+            SourceFields.Status(document), SourceFields.Date(document),
             warnings.Count == 0 ? null : JsonSerializer.Serialize(warnings), now);
         if (storedTitle != null && storedTitle != title)
             _context.Units.Retitle(payload.Id);

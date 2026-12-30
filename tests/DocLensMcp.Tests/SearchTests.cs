@@ -19,11 +19,11 @@ public sealed class SearchTests : IDisposable
         data["passages"]!.Concat(data["pointers"]!).Select(u => u["key"]!.Value<string>()!).ToList();
 
     /// <summary>
-    /// A hit is a piece, given whole: its key, document, heading path, the lines of the file it occupies (hand-counted in
-    /// workers.md), the file's date, its score and its text as the document holds it.
+    /// A hit is a piece, given whole: its key, the lines of the file it occupies (hand-counted in workers.md), the search
+    /// that found it and its text as the document holds it.
     /// </summary>
     [Fact]
-    public async Task Keyword_FindsThePiece_WithItsKeyLinesDateAndText()
+    public async Task Keyword_FindsThePiece_WithItsKeyLinesAndText()
     {
         using var service = await _corpus.LoadedAsync();
         var data = TestCorpus.Data(await Search(service, "heartbeats"));
@@ -32,14 +32,9 @@ public sealed class SearchTests : IDisposable
         var passages = data["passages"]!.ToList();
         passages.Count.Should().Be(1);
         passages[0]["key"]!.Value<string>().Should().Be("docs/workers.md#Workers / Heartbeats@1", "a key get resolves");
-        passages[0]["source"]!.Value<string>().Should().Be("docs/workers.md");
-        passages[0]["heading"]!.Value<string>().Should().Be("Workers / Heartbeats");
         passages[0]["lines"]!["first"]!.Value<int>().Should().Be(9);
         passages[0]["lines"]!["last"]!.Value<int>().Should().Be(9);
-        passages[0]["date"]!.Value<string>().Should().Be(
-            Timestamps.Format(new DateTimeOffset(File.GetLastWriteTimeUtc(_corpus.SourcePath("docs/workers.md")), TimeSpan.Zero)),
-            "a piece is dated by its file's modification time");
-        passages[0]["score"]!.Value<double>().Should().BePositive("a better match scores higher");
+        passages[0]["found"]!.Values<string>().Should().Equal("words");
         passages[0]["text"]!.Value<string>().Should().Be("A worker that misses three heartbeats is marked offline.");
         data["pointers"]!.Should().BeEmpty("one piece matches, and it is a passage");
         data["notes"].Should().BeNull("a page that holds what it could says nothing more");
@@ -142,7 +137,9 @@ public sealed class SearchTests : IDisposable
     public async Task AMisspelledWord_FindsThePieceThroughItsCorrection_WhichKeywordSearchAloneCannot()
     {
         using var service = await _corpus.LoadedAsync();
-        Keys(TestCorpus.Data(await Search(service, "heartbeets"))).Should().Equal("docs/workers.md#Workers / Heartbeats@1");
+        var corrected = TestCorpus.Data(await Search(service, "heartbeets"));
+        Keys(corrected).Should().Equal("docs/workers.md#Workers / Heartbeats@1");
+        corrected["passages"]![0]!["found"]!.Values<string>().Should().Equal("spelling");
 
         using var keywordOnly = TestCorpus.Copy(config: new DocLensConfig { Search = SearchWeights.Default with { Fuzzy = 0 } });
         using var keywordService = await keywordOnly.LoadedAsync();
@@ -245,7 +242,7 @@ public sealed class SearchTests : IDisposable
     [Fact]
     public async Task SectionsOfEqualScore_RankByDocumentAndPlace_WhateverTheTimesOfTheirFiles()
     {
-        var ranked = new List<List<(string Key, double Score)>>();
+        var ranked = new List<List<string>>();
         foreach (var older in new[] { "docs/tie-a.md", "docs/tie-b.md" })
         {
             using var corpus = TestCorpus.Copy();
@@ -255,11 +252,10 @@ public sealed class SearchTests : IDisposable
                 File.SetLastWriteTimeUtc(corpus.SourcePath(file), TestCorpus.FixedNow.AddHours(file == older ? -2 : -1).UtcDateTime);
             }
             using var service = await corpus.LoadedAsync();
-            ranked.Add(TestCorpus.Data(await Search(service, "zephyrquorum"))["passages"]!
-                .Select(u => (u["key"]!.Value<string>()!, u["score"]!.Value<double>())).ToList());
+            ranked.Add(Keys(TestCorpus.Data(await Search(service, "zephyrquorum"))));
         }
 
-        ranked[0].Select(r => r.Key).Should().Equal("docs/tie-a.md#Tie@1", "docs/tie-b.md#Tie@1");
+        ranked[0].Should().Equal("docs/tie-a.md#Tie@1", "docs/tie-b.md#Tie@1");
         ranked[1].Should().Equal(ranked[0], "the files' times are no part of a ranking");
     }
 }

@@ -57,14 +57,20 @@ internal sealed class VectorIndex
         _ids.RemoveAt(last);
     }
 
-    /// <summary>The <paramref name="k"/> ids whose vectors are nearest <paramref name="query"/> by cosine, nearest first, ties by id.</summary>
-    public List<(string Id, float Score)> Search(ReadOnlySpan<float> query, int k)
+    /// <summary>
+    /// The <paramref name="k"/> ids whose vectors are nearest <paramref name="query"/> by cosine, nearest first, ties by id: of
+    /// those <paramref name="among"/> holds, or of all when it is null.
+    /// </summary>
+    public List<(string Id, float Score)> Search(ReadOnlySpan<float> query, int k, IReadOnlySet<string>? among)
     {
         if (query.Length != _dimensions)
             throw new ArgumentException($"a query of {query.Length} dimensions given to an index of {_dimensions}", nameof(query));
         var scored = new List<(string Id, float Score)>(_ids.Count);
         for (var i = 0; i < _ids.Count; i++)
-            scored.Add((_ids[i], TensorPrimitives.Dot(_data.AsSpan(i * _dimensions, _dimensions), query)));
+        {
+            if (among?.Contains(_ids[i]) != false)
+                scored.Add((_ids[i], TensorPrimitives.Dot(_data.AsSpan(i * _dimensions, _dimensions), query)));
+        }
         return scored.OrderByDescending(s => s.Score).ThenBy(s => s.Id, StringComparer.Ordinal).Take(k).ToList();
     }
 }

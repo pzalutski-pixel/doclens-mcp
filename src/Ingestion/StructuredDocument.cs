@@ -27,6 +27,9 @@ internal sealed record StructuredDocument(
     /// </summary>
     public string? Status { get; init; }
 
+    /// <summary>The date the document states about itself, a front matter's <c>date</c>, as written; null when it states none.</summary>
+    public string? Date { get; init; }
+
     /// <summary>The other fields the document states about itself, a front matter's scalar keys; empty when it states none.</summary>
     public IReadOnlyDictionary<string, string> Metadata { get; init; } = new Dictionary<string, string>(StringComparer.Ordinal);
 

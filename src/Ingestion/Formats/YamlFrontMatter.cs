@@ -52,9 +52,11 @@ internal static class YamlFrontMatter
 
     private static ParsingEvent? Next(IParser parser) => parser.MoveNext() ? parser.Current : null;
 
-    /// <summary>The scalar a value is, or null for a structure, an alias, or a value left empty.</summary>
+    /// <summary>The scalar a value is, as written, or null for a structure, an alias, or a value YAML reads as none: empty, <c>~</c> or <c>null</c>.</summary>
     private static string? ScalarOf(ParsingEvent value) =>
-        value is Scalar scalar && !(scalar.Style == ScalarStyle.Plain && scalar.Value.Length == 0) ? scalar.Value : null;
+        value is Scalar scalar && !(scalar.Style == ScalarStyle.Plain && scalar.Value is "" or "~" or "null" or "Null" or "NULL")
+            ? scalar.Value
+            : null;
 
     /// <summary>
     /// Reads past the collection an event opens, to its end, counting how deep

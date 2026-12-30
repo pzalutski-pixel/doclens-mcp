@@ -1,3 +1,6 @@
+using System.Globalization;
+using System.Text;
+
 namespace DocLensMcp.Application.Queries;
 
 /// <summary>
@@ -16,6 +19,22 @@ internal static class FtsQueryBuilder
     {
         "a", "an", "the", "and", "or", "of", "to", "in", "on", "at", "by", "for", "with", "from", "as", "is", "are", "be",
         "was", "were", "it", "its", "this", "that", "these", "those", "not", "no", "we", "our", "you", "your", "i", "let", "do", "does"
+    };
+
+    /// <summary>
+    /// The rest of the usual English stop list from <see cref="MinLength"/> letters on, and what a contraction leaves
+    /// before its apostrophe. A search looks for them, but a document without them lacks nothing the question is about.
+    /// </summary>
+    private static readonly HashSet<string> _commonWords = new(StringComparer.Ordinal)
+    {
+        "him", "his", "himself", "she", "her", "hers", "herself", "they", "them", "their", "theirs", "myself", "yours", "yourself",
+        "ours", "ourselves", "itself", "themselves", "what", "which", "who", "whom", "whose", "when", "where", "why", "how", "been",
+        "being", "have", "has", "had", "having", "did", "doing", "done", "can", "cannot", "could", "should", "would", "will", "shall",
+        "may", "might", "must", "but", "because", "until", "while", "about", "against", "between", "into", "through", "during", "before",
+        "after", "above", "below", "down", "out", "off", "over", "under", "again", "further", "then", "once", "here", "there", "all",
+        "any", "both", "each", "few", "more", "most", "other", "some", "such", "nor", "only", "own", "same", "than", "too", "very",
+        "just", "now", "also", "don", "didn", "doesn", "isn", "aren", "wasn", "weren", "hasn", "haven", "hadn", "won", "wouldn",
+        "couldn", "shouldn", "mustn", "needn"
     };
 
     /// <summary>The function words as the index holds them, stemmed.</summary>
@@ -38,4 +57,15 @@ internal static class FtsQueryBuilder
 
     /// <summary>Whether a stem is a function word's, which no correction may be.</summary>
     public static bool IsFunctionWord(string stem) => _stopStems.Contains(stem);
+
+    /// <summary>Whether a word says nothing of what a question is about: a function word, or another word questions are commonly made of.</summary>
+    public static bool IsCommon(string word) => _stopWords.Contains(word) || _commonWords.Contains(word);
+
+    /// <summary>
+    /// Whether the index can say that no document holds a word. It cannot for one with a letter of a script without
+    /// upper and lower case: Chinese, Japanese and Thai put no spaces between words, so a run of letters is a phrase no
+    /// document need repeat, and the others join to a word what the index's stemmer does not take off.
+    /// </summary>
+    public static bool CanBeMissed(string word) =>
+        word.EnumerateRunes().All(rune => Rune.GetUnicodeCategory(rune) != UnicodeCategory.OtherLetter);
 }

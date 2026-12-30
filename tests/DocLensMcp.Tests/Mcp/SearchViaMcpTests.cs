@@ -17,8 +17,6 @@ public class SearchViaMcpTests : McpTestBase
         data["query"]!.Value<string>().Should().Be("heartbeats");
         var passage = data["passages"]!.Single();
         passage["key"]!.Value<string>().Should().Be("docs/workers.md#Workers / Heartbeats@1");
-        passage["source"]!.Value<string>().Should().Be("docs/workers.md");
-        passage["heading"]!.Value<string>().Should().Be("Workers / Heartbeats");
         passage["text"]!.Value<string>().Should().Be("A worker that misses three heartbeats is marked offline.");
         data["pointers"]!.Should().BeEmpty();
 
@@ -38,9 +36,9 @@ public class SearchViaMcpTests : McpTestBase
         var inner = await CallAndGetEnvelopeAsync("search", new { query = "job worker step", limit = 5 });
         inner["meta"]!["totalCount"]!.Value<int>().Should().Be(8);
         inner["meta"]!["returned"]!.Value<int>().Should().Be(5);
-        // How many pieces were shown, the digests of the ranking and of the corpus's text, and a mark of each piece shown.
+        // How many pieces were shown, the digests of the path, the ranking and the corpus's text, and a mark of each piece shown.
         var cursor = inner["meta"]!["nextCursor"]!.Value<string>()!;
-        cursor.Should().MatchRegex("^5\\.[0-9a-f]{12}\\.[0-9a-f]{12}\\.[A-Za-z0-9_-]{34}$");
+        cursor.Should().MatchRegex("^5(\\.[0-9a-f]{12}){3}\\.[A-Za-z0-9_-]{34}$");
         var second = await CallAndGetEnvelopeAsync("search", new { query = "job worker step", limit = 5, cursor });
         second["meta"]!["returned"]!.Value<int>().Should().Be(3);
         second["meta"]!["nextCursor"]!.Type.Should().Be(JTokenType.Null);

@@ -207,7 +207,7 @@ public partial class ArchitectureRuleTests
             .SelectMany(f => f.Nodes<PropertyDeclarationSyntax>())
             .Count(p => Syntactic.SimpleName(p.Type) == nameof(ToolDefinition) && p.Initializer != null);
         schemaProperties.Should().Be(5, "each of the five tools declares its own published schema");
-        inSchemas.Should().Be(26, "the five schema documents, counted so the exception cannot quietly widen");
+        inSchemas.Should().Be(27, "the five schema documents, counted so the exception cannot quietly widen");
         inEnvelopes.Should().Be(6, "five envelope shapes in JsonRpcResponses (the error body nests inside the error "
             + "envelope) and the era mismatch in SessionNegotiator");
     }

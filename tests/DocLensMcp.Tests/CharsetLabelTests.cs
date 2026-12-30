@@ -113,7 +113,7 @@ public sealed class CharsetLabelTests : IDisposable
         using var tools = new TestTools(_handbook.Config, () => TestCorpus.FixedNow);
         TestCorpus.Data(await tools.LoadCorpusAsync(_handbook.Root, null, CancellationToken.None));
 
-        tools.Corpus.Units.LiveInSource("pages/wide.html").Select(u => u.HeadingPath + ": " + u.Text).Should().Equal(": Wide", "Menu: Café");
+        tools.Corpus.Units.InSource("pages/wide.html").Select(u => u.HeadingPath + ": " + u.Text).Should().Equal(": Wide", "Menu: Café");
         tools.Store.Scalar<string>("SELECT warnings FROM sources WHERE id = $id", ("$id", "pages/wide.html")).Should().BeNull();
     }
 

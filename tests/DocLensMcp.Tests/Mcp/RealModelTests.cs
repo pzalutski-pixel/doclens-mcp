@@ -134,10 +134,10 @@ public sealed class RealModelTests : IDisposable
     }
 
     /// <summary>
-    /// A question about nothing in the corpus: the vector list still ranks every piece, so the answer has to say that no
-    /// piece holds any of the question's words.
+    /// A question about nothing in the corpus: the vector list still ranks every piece, so the answer says that no
+    /// document holds any of the question's words.
     /// </summary>
-    [Fact(Skip = "search gives no note yet when vectors rank pieces that hold none of the question's words")]
+    [ModelFact]
     public async Task AQuestionAboutNothingInTheCorpus_IsAnsweredWithANote()
     {
         using var server = Start();
@@ -145,8 +145,8 @@ public sealed class RealModelTests : IDisposable
 
         var found = await DataAsync(server, "search", new JObject { ["query"] = "volcanic eruptions near Reykjavik" });
 
-        found["notes"].Should().NotBeNull();
-        found["notes"]!.Values<string>().Should().NotBeEmpty();
+        found["passages"]!.Should().NotBeEmpty().And.OnlyContain(p => p["found"]!.Single().Value<string>() == "meaning");
+        found["notes"]!.Values<string>().Should().ContainSingle(n => n!.StartsWith("nothing in the corpus holds any", StringComparison.Ordinal));
         await server.CloseAsync();
     }
 }

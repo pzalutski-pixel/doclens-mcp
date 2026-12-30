@@ -30,12 +30,10 @@ public sealed class GetLinesTests : IDisposable
         var envelope = await Get(tools, "docs/lines.md:1");
         var data = (JObject)TestCorpus.Data(envelope);
 
-        data.Properties().Select(p => p.Name).Should().Equal("source", "lines", "fileLines", "date", "text", "truncated");
+        data.Properties().Select(p => p.Name).Should().Equal("source", "lines", "fileLines", "modified", "text", "truncated");
         data["source"]!.Value<string>().Should().Be("docs/lines.md");
         (data["lines"]!["first"]!.Value<int>(), data["lines"]!["last"]!.Value<int>()).Should().Be((1, 1));
         data["fileLines"]!.Value<int>().Should().Be(6, "the line ending after the last line starts none");
-        data["date"]!.Value<string>().Should().Be(
-            Timestamps.Format(new DateTimeOffset(File.GetLastWriteTimeUtc(_corpus.SourcePath("docs/lines.md")), TimeSpan.Zero)));
         data["text"]!.Value<string>().Should().Be("# Title", "the line as written, its Markdown included");
         data["truncated"]!.Value<bool>().Should().BeFalse();
         TestCorpus.Meta(envelope)["completeness"]!.Value<string>().Should().Be("complete");

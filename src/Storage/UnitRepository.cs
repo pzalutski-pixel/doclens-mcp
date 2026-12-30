@@ -17,7 +17,7 @@ internal sealed class UnitRepository : Repository
         _meta = meta;
     }
 
-    public List<UnitRow> LiveInSource(string sourceId) =>
+    public List<UnitRow> InSource(string sourceId) =>
         Store.Query($"SELECT {RowReaders.UnitColumns} FROM units WHERE source_id = $s ORDER BY ordinal", RowReaders.Unit, ("$s", sourceId));
 
     /// <summary>
@@ -25,7 +25,7 @@ internal sealed class UnitRepository : Repository
     /// file it occupies from its heading on (null when they cannot be traced), how many pieces it was cut into and its
     /// index among its document's sections.
     /// </summary>
-    public List<(string Source, string Heading, LineRange? Lines, int Pieces, int SectionOrdinal)> LiveHeadings() =>
+    public List<(string Source, string Heading, LineRange? Lines, int Pieces, int SectionOrdinal)> Headings() =>
         Store.Query("""
             SELECT source_id, heading_path, min(section_first), min(section_last), count(*), section FROM units
             WHERE heading_path != ''
@@ -38,7 +38,7 @@ internal sealed class UnitRepository : Repository
     /// Every piece of a section with a heading that carries a list item's label, in document order: its source id,
     /// the index of its section, its position under its heading path and its label.
     /// </summary>
-    public List<(string Source, int SectionOrdinal, int Position, string Label)> LiveLabels() =>
+    public List<(string Source, int SectionOrdinal, int Position, string Label)> Labels() =>
         Store.Query("""
             SELECT source_id, section, position, label FROM units
             WHERE heading_path != '' AND label IS NOT NULL
@@ -46,14 +46,14 @@ internal sealed class UnitRepository : Repository
             """,
             r => (Source: r.GetString(0), SectionOrdinal: r.GetInt32(1), Position: r.GetInt32(2), Label: r.GetString(3)));
 
-    public int CountLive() => Store.Scalar<int>("SELECT count(*) FROM units");
+    public int Count() => Store.Scalar<int>("SELECT count(*) FROM units");
 
     /// <summary>
     /// How many pieces each source holds, in one query. A sync that skips a
     /// thousand unchanged sources still reports how many pieces it left alone,
     /// and asking per source would put the per-source cost straight back.
     /// </summary>
-    public Dictionary<string, int> LiveCountsBySource()
+    public Dictionary<string, int> CountsBySource()
     {
         var rows = Store.Query(
             "SELECT source_id, count(*) FROM units GROUP BY source_id",
@@ -112,43 +112,39 @@ internal sealed class UnitRepository : Repository
     }
 
     /// <summary>
-    /// The pieces that match an FTS5 query, best first by BM25 over the columns, each match weighted by
-    /// <paramref name="weights"/>, and then in document order, at most <paramref name="limit"/> of
-    /// them, each with its document's signal time. BM25 saturates each word's weighted count, so a word in both the title
-    /// and the heading, as a Markdown document's first heading usually repeats its title, adds less than the two would apart.
+    /// The pieces in <paramref name="scope"/> that match an FTS5 query, best first by BM25 over the columns, each match
+    /// weighted by <paramref name="weights"/>, and then in document order, at most <paramref name="limit"/> of them.
+    /// BM25 saturates each word's weighted count, so a word in both the title and the heading, as a Markdown document's
+    /// first heading usually repeats its title, adds less than the two would apart.
     /// </summary>
-    public List<UnitHit> KeywordSearch(string ftsQuery, int limit, (double Text, double Title, double Heading) weights) =>
+    public List<UnitHit> KeywordSearch(string ftsQuery, Scope scope, int limit, (double Text, double Title, double Heading) weights) =>
         Store.Query(
-            """
-            SELECT u.id, u.source_id, u.heading_path, u.position, u.first_line, u.last_line, s.signal_time,
-                bm25(units_fts, $wtext, $wtitle, $wheading) AS score, u.label, u.table_header
-            FROM units_fts f JOIN units u ON u.id = f.rowid JOIN sources s ON s.id = u.source_id
-            WHERE units_fts MATCH $q
-            ORDER BY score, u.source_id, u.ordinal LIMIT $k
+            $"""
+            SELECT {RowReaders.HitColumns} FROM units_fts f JOIN units u ON u.id = f.rowid
+            WHERE units_fts MATCH $q AND {In(scope, "u.source_id")}
+            ORDER BY bm25(units_fts, $wtext, $wtitle, $wheading), u.source_id, u.ordinal LIMIT $k
             """,
-            r => new UnitHit(r.GetInt64(0), r.GetString(1), r.GetString(2), r.GetInt32(3), RowReaders.Lines(r, 4), r.GetString(6),
-                r.GetDouble(7), RowReaders.Text(r, 8), RowReaders.Text(r, 9)),
-            ("$q", ftsQuery), ("$k", limit), ("$wtext", weights.Text), ("$wtitle", weights.Title), ("$wheading", weights.Heading));
+            RowReaders.Hit,
+            ("$q", ftsQuery), ("$scope", scope.Path), ("$k", limit), ("$wtext", weights.Text), ("$wtitle", weights.Title),
+            ("$wheading", weights.Heading));
 
     /// <summary>
-    /// The pieces <paramref name="ids"/> names that the index still holds, as a search finds them, each with its document's signal time
-    /// and a score of 0, in document order: by document, then by place in it.
+    /// The pieces <paramref name="ids"/> names that <paramref name="scope"/> still holds, in document order: by
+    /// document, then by place in it.
     /// </summary>
-    public List<UnitHit> LiveHits(IReadOnlyList<long> ids)
+    public List<UnitHit> Hits(IReadOnlyList<long> ids, Scope scope)
     {
         if (ids.Count == 0)
             return new List<UnitHit>();
         var names = ids.Select((_, i) => $"$i{i}").ToList();
         return Store.Query(
             $"""
-            SELECT u.id, u.source_id, u.heading_path, u.position, u.first_line, u.last_line, s.signal_time, u.label, u.table_header
-            FROM units u JOIN sources s ON s.id = u.source_id
-            WHERE u.id IN ({string.Join(", ", names)})
+            SELECT {RowReaders.HitColumns} FROM units u
+            WHERE u.id IN ({string.Join(", ", names)}) AND {In(scope, "u.source_id")}
             ORDER BY u.source_id, u.ordinal
             """,
-            r => new UnitHit(r.GetInt64(0), r.GetString(1), r.GetString(2), r.GetInt32(3), RowReaders.Lines(r, 4), r.GetString(6), 0,
-                RowReaders.Text(r, 7), RowReaders.Text(r, 8)),
-            ids.Select((id, i) => (names[i], (object?)id)).ToArray());
+            RowReaders.Hit,
+            ids.Select((id, i) => (names[i], (object?)id)).Append(("$scope", scope.Path)).ToArray());
     }
 
     /// <summary>
@@ -168,6 +164,22 @@ internal sealed class UnitRepository : Repository
     /// <summary>Whether any piece matches an FTS5 query.</summary>
     public bool AnyMatch(string ftsQuery) =>
         Store.Scalar<long>("SELECT EXISTS (SELECT 1 FROM units_fts WHERE units_fts MATCH $q)", ("$q", ftsQuery)) == 1;
+
+    /// <summary>The first match of an FTS5 term as the first piece holding it writes it, in lower case; null when no piece matches.</summary>
+    public string? WrittenForm(string term)
+    {
+        // Two code points Unicode sets apart for a program's own use, never for text.
+        const char Open = '\uFDD0', Close = '\uFDD1';
+        var marked = Store.Scalar<string>("""
+            SELECT highlight(units_fts, 0, $open, $close) || char(10) || highlight(units_fts, 1, $open, $close) || char(10)
+                || highlight(units_fts, 2, $open, $close)
+            FROM units_fts WHERE units_fts MATCH $q LIMIT 1
+            """, ("$q", term), ("$open", Open.ToString()), ("$close", Close.ToString()));
+        if (marked == null)
+            return null;
+        var start = marked.IndexOf(Open) + 1;
+        return marked[start..marked.IndexOf(Close, start)].ToLowerInvariant();
+    }
 
     /// <summary>
     /// The full-text index's stems made of the letters a to z, each with how many pieces hold it. Reading them reads

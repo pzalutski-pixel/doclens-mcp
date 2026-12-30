@@ -31,11 +31,11 @@ public sealed class VectorStorageTests : IDisposable
         index.Upsert("northeast", Unit(1, 1));
         index.Upsert("also-east", Unit(1, 0));
 
-        index.Search(Unit(1, 0.1f), 3).Select(h => h.Id).Should().Equal("also-east", "east", "northeast");
+        index.Search(Unit(1, 0.1f), 3, null).Select(h => h.Id).Should().Equal("also-east", "east", "northeast");
         index.Remove("east");
         index.Count.Should().Be(3);
-        index.Search(Unit(0, 1), 3).Select(h => h.Id).Should().Equal("north", "northeast", "also-east");
-        index.Search(Unit(0, 1), 1).Single().Score.Should().BeApproximately(1f, 1e-6f);
+        index.Search(Unit(0, 1), 3, null).Select(h => h.Id).Should().Equal("north", "northeast", "also-east");
+        index.Search(Unit(0, 1), 1, null).Single().Score.Should().BeApproximately(1f, 1e-6f);
         var wrong = () => index.Upsert("three", new float[3]);
         wrong.Should().Throw<ArgumentException>().WithMessage("a vector of 3 dimensions given to an index of 2*");
     }

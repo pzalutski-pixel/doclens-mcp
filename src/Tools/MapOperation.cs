@@ -28,7 +28,7 @@ internal sealed class MapOperation : ToolOperation
                 type = "object",
                 properties = new
                 {
-                    detail = new { type = "string", description = "full (default) or concise (titles, status and warning counts only; no metadata or headings)" },
+                    detail = new { type = "string", description = "full (default) or concise (no metadata or headings, warnings counted)" },
                     limit = new { type = "integer", description = "Most documents on a page (default 500); totals are always reported" },
                     cursor = new { type = "string", description = "nextCursor from the previous page" }
                 }

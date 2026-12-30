@@ -31,21 +31,25 @@ internal sealed class SourceKeyFormatter
 
     /// <summary>The key of one piece: its document, its heading path and its position under that path.</summary>
     public string PieceKey(string sourceId, string headingPath, int position) =>
-        new SourceKey(SourceId(sourceId), headingPath, null, null) { Position = position }.Format();
+        new SourceKey(SourceId(sourceId), headingPath) { Position = position }.Format();
 
     /// <summary>The key of one section: its document and its heading path.</summary>
     public string SectionKey(string sourceId, string headingPath) =>
-        new SourceKey(SourceId(sourceId), headingPath, null, null).Format();
+        new SourceKey(SourceId(sourceId), headingPath).Format();
 
-    /// <summary>Accepts an absolute path inside the corpus as well as the relative id.</summary>
+    /// <summary>Accepts an absolute path inside the corpus as well as the relative id; one this machine cannot form is inside no corpus.</summary>
     public string Relativize(string id)
     {
-        if (_corpusPath != null && Path.IsPathRooted(id))
+        if (_corpusPath == null || !Path.IsPathRooted(id))
+            return id;
+        try
         {
             var rel = Path.GetRelativePath(_corpusPath, id).Replace('\\', '/');
-            if (!rel.StartsWith("..", StringComparison.Ordinal))
-                return rel;
+            return rel.StartsWith("..", StringComparison.Ordinal) ? id : rel;
         }
-        return id;
+        catch (Exception ex) when (ex is ArgumentException or PathTooLongException)
+        {
+            return id;
+        }
     }
 }

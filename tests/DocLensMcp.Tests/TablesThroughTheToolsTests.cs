@@ -60,7 +60,7 @@ public sealed class TablesThroughTheToolsTests : IDisposable
         var found = (await Search(tools, "storage"))["passages"]!.Concat((await Search(tools, "storage"))["pointers"]!)
             .Select(p => p["key"]!.Value<string>()).Distinct().ToList();
 
-        var pieces = tools.Corpus.Units.LiveInSource("docs/limits.md");
+        var pieces = tools.Corpus.Units.InSource("docs/limits.md");
         found.Should().BeEquivalentTo(pieces.Skip(1).Select(u => $"docs/limits.md#Plans@{u.Position}"), "every piece of the table is found by its columns' names");
         (await Search(tools, "storage plan190"))["passages"]!.First()["text"]!.Value<string>().Should().Contain("| plan190 |");
     }
@@ -77,7 +77,7 @@ public sealed class TablesThroughTheToolsTests : IDisposable
         using var tools = FakeEmbedder.Tools(_corpus.Config, embedder);
         TestCorpus.Data(await tools.LoadCorpusAsync(_corpus.Root, null, CancellationToken.None));
         await tools.Composed.Embeddings.SettledAsync(CancellationToken.None);
-        var before = tools.Corpus.Units.LiveInSource("docs/limits.md");
+        var before = tools.Corpus.Units.InSource("docs/limits.md");
         embedder.Texts.Should().Contain($"Plans\nPlans\n{Header}\n{before[^1].Text}", "the header stands above the text a later piece is embedded from");
 
         // As long as the name it takes the place of, so every row stays in the piece it was in.
@@ -86,14 +86,14 @@ public sealed class TablesThroughTheToolsTests : IDisposable
         (await tools.MapAsync(CancellationToken.None)).Should().NotBeNull();
         await tools.Composed.Embeddings.SettledAsync(CancellationToken.None);
 
-        var after = tools.Corpus.Units.LiveInSource("docs/limits.md");
+        var after = tools.Corpus.Units.InSource("docs/limits.md");
         after.Select(u => (u.Id, u.TableHeader)).Should().Equal(before.Select(u => (u.Id, u.TableHeader == null ? null : Renamed)), "each piece is the unit it was");
         after.Skip(2).Select(u => u.Text).Should().Equal(before.Skip(2).Select(u => u.Text), "no row changed");
         embedder.Texts.Should().Contain($"Plans\nPlans\n{Renamed}\n{after[^1].Text}");
         Holding("storage").Should().BeEmpty();
         Holding("backups").Should().BeEquivalentTo(after.Skip(1).Select(u => u.Id));
 
-        IEnumerable<long> Holding(string word) => tools.Corpus.Units.KeywordSearch($"\"{word}\"", 100, (1, 1, 1))
+        IEnumerable<long> Holding(string word) => tools.Corpus.Units.KeywordSearch($"\"{word}\"", Scope.Corpus, 100, (1, 1, 1))
             .Where(h => h.SourceId == "docs/limits.md").Select(h => h.Id);
     }
 }

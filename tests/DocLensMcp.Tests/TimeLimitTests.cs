@@ -74,7 +74,7 @@ public sealed class TimeLimitTests : IDisposable
 
         (await tools.ToolSet.AutoLoadAsync(CancellationToken.None)).Should().BeNull("the load finishes inside its bound");
 
-        tools.Corpus.Units.LiveInSource("headings.md").Should().HaveCount(100_000);
+        tools.Corpus.Units.InSource("headings.md").Should().HaveCount(100_000);
         tools.Corpus.Sources.Find("headings.md")!.Warnings.Should().Contain("more than 100000 sections");
         _handbook.WriteSource("policies/access.md", _handbook.ReadSource("policies/access.md") + "\nOne more line.\n");
         using var budget = new CallBudget(TimeSpan.FromSeconds(3), TimeSpan.FromSeconds(60), TimeProvider.System);
@@ -131,6 +131,6 @@ public sealed class TimeLimitTests : IDisposable
             await timedOut.Should().ThrowAsync<OperationCanceledException>();
         }
 
-        tools.Corpus.Units.LiveInSource("notes/many.md").Should().BeEmpty("the call stopped inside the reconciliation, before it committed");
+        tools.Corpus.Units.InSource("notes/many.md").Should().BeEmpty("the call stopped inside the reconciliation, before it committed");
     }
 }

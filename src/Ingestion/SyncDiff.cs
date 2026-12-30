@@ -3,7 +3,7 @@ using DocLensMcp.Storage;
 namespace DocLensMcp.Ingestion;
 
 /// <summary>What the diff decided: what to read and what is gone, with how many pieces each source holds.</summary>
-internal sealed record SyncPlan(List<SourceItem> Fetch, List<string> Gone, Dictionary<string, int> LiveUnits);
+internal sealed record SyncPlan(List<SourceItem> Fetch, List<string> Gone, Dictionary<string, int> UnitCounts);
 
 /// <summary>
 /// Step 2 of a synchronization: the listing's signals against the stored ones. A source whose signal
@@ -36,7 +36,7 @@ internal static class SyncDiff
         SyncCounters counters, bool force)
     {
         var known = context.Sources.SignalsById();
-        var liveUnits = context.Units.LiveCountsBySource();
+        var unitCounts = context.Units.CountsBySource();
         var fetch = new List<SourceItem>();
         var unchanged = new List<string>();
 
@@ -50,7 +50,7 @@ internal static class SyncDiff
             {
                 unchanged.Add(item.Id);
                 counters.SourcesSkipped++;
-                counters.Skipped += liveUnits.GetValueOrDefault(item.Id);
+                counters.Skipped += unitCounts.GetValueOrDefault(item.Id);
                 continue;
             }
             fetch.Add(item);
@@ -67,6 +67,6 @@ internal static class SyncDiff
 
         var listedIds = listed.Select(l => l.Id).ToHashSet(StringComparer.Ordinal);
         var gone = known.Keys.Where(id => !listedIds.Contains(id)).ToList();
-        return new SyncPlan(fetch, gone, liveUnits);
+        return new SyncPlan(fetch, gone, unitCounts);
     }
 }

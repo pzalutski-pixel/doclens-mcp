@@ -62,7 +62,7 @@ internal sealed class CorpusVectors : IDisposable
 
     /// <summary>The pieces waiting for a vector: every one with text when none is made because the model is unavailable.</summary>
     public int WaitingPieces(ICorpusContext corpus) =>
-        Unavailable != null ? corpus.Embeddings.CountLiveWithText() : _waiting.Sum(key => _unitsOf[key].Count);
+        Unavailable != null ? corpus.Embeddings.CountWithText() : _waiting.Sum(key => _unitsOf[key].Count);
 
     /// <summary>How many texts wait for a vector.</summary>
     public int WaitingTexts => _waiting.Count;
@@ -83,7 +83,7 @@ internal sealed class CorpusVectors : IDisposable
         if (version != _version)
         {
             var keyOf = new Dictionary<long, string>();
-            foreach (var (id, key) in corpus.Embeddings.LiveKeys())
+            foreach (var (id, key) in corpus.Embeddings.TextKeys())
                 keyOf[id] = key;
             foreach (var (id, key) in _keyOf)
             {

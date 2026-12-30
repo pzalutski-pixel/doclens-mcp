@@ -29,8 +29,8 @@ public sealed class SearchPageTests : IDisposable
 
     /// <summary>
     /// Twenty-five pieces match alike, so they rank by document. The first page holds the first 8 whole, each with its
-    /// key, document, heading path, lines, date, score and text, and the next 12 as pointers, each with its key, heading
-    /// path, lines and first sentence.
+    /// key, lines, the day its file was saved, the search that found it and its text, and the next 12 as pointers, each
+    /// with its key, lines and first sentence.
     /// </summary>
     [Fact]
     public async Task APage_IsEightPassagesWhole_ThenTwelvePointers_InRankingOrder()
@@ -45,22 +45,17 @@ public sealed class SearchPageTests : IDisposable
         Keys(data["passages"]!).Should().Equal(Enumerable.Range(1, 8).Select(Key));
         Keys(data["pointers"]!).Should().Equal(Enumerable.Range(9, 12).Select(Key));
         var passage = (JObject)data["passages"]![0]!;
-        passage.Properties().Select(p => p.Name).Should().Equal("key", "source", "heading", "lines", "date", "score", "text");
-        passage["source"]!.Value<string>().Should().Be("quokka/q01.md");
-        passage["heading"]!.Value<string>().Should().Be("Quokka 01");
+        passage.Properties().Select(p => p.Name).Should().Equal("key", "lines", "modified", "found", "text");
         (passage["lines"]!["first"]!.Value<int>(), passage["lines"]!["last"]!.Value<int>()).Should().Be((3, 3));
-        passage["date"]!.Value<string>().Should().Be(
-            Timestamps.Format(new DateTimeOffset(File.GetLastWriteTimeUtc(_corpus.SourcePath("quokka/q01.md")), TimeSpan.Zero)));
         passage["text"]!.Value<string>().Should().Be("The quokka rule 01 holds. It is kept.", "a passage is the piece verbatim");
         var pointer = (JObject)data["pointers"]![0]!;
-        pointer.Properties().Select(p => p.Name).Should().Equal("key", "heading", "lines", "lead", "cut");
-        pointer["heading"]!.Value<string>().Should().Be("Quokka 09");
+        pointer.Properties().Select(p => p.Name).Should().Equal("key", "lines", "lead", "cut");
         pointer["lead"]!.Value<string>().Should().Be("The quokka rule 09 holds.", "a pointer's lead is its piece's first sentence");
         pointer["cut"]!.Value<bool>().Should().BeFalse();
         data["notes"].Should().BeNull();
         meta["totalCount"]!.Value<int>().Should().Be(25);
         meta["returned"]!.Value<int>().Should().Be(20);
-        meta["nextCursor"]!.Value<string>().Should().MatchRegex("^20\\.[0-9a-f]{12}\\.[0-9a-f]{12}\\.[A-Za-z0-9_-]{134}$");
+        meta["nextCursor"]!.Value<string>().Should().MatchRegex("^20(\\.[0-9a-f]{12}){3}\\.[A-Za-z0-9_-]{134}$");
     }
 
     /// <summary>The cursor continues with the next passages and pointers: page after page, every piece once, in ranking order.</summary>
@@ -121,7 +116,8 @@ public sealed class SearchPageTests : IDisposable
     {
         var heading = string.Join(" / ", Enumerable.Repeat(new string('h', 200), 6));
         var entries = Enumerable.Range(1, 20)
-            .Select(n => new PageEntry($"deep.md#{heading}@{n}", "deep.md", heading, null, null, new LineRange(n, n), null, 0.01, $"Piece {n}."))
+            .Select(n => new SearchPassage($"deep.md#{heading}@{n}", null, null, new LineRange(n, n), new DocumentFacts(null, null, null),
+                new[] { "words" }, $"Piece {n}."))
             .ToList();
 
         var cut = SearchPage.Cut(entries, SearchPage.Room("deep", Array.Empty<string>(), SearchCursor.MostCharacters(20)));

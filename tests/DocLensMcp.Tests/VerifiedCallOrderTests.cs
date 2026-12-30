@@ -74,7 +74,7 @@ public sealed class VerifiedCallOrderTests : IDisposable
     {
         using var tools = new TestTools(_corpus.Config, () => TestCorpus.FixedNow);
         TestCorpus.Data(await tools.LoadCorpusAsync(_corpus.Root, null, CancellationToken.None));
-        var sources = tools.Corpus.Sources.CountLive();
+        var sources = tools.Corpus.Sources.Count();
         sources.Should().Be(4, "the handbook holds four documents");
 
         for (var call = 1; call <= 3; call++)

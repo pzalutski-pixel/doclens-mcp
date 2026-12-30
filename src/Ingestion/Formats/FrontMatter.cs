@@ -1,19 +1,19 @@
 namespace DocLensMcp.Ingestion;
 
 /// <summary>
-/// What a Markdown document's front matter states about it: its title, its status, its other scalar
-/// fields, and the line its text starts on. The block is found by its delimiters (the file's own first
+/// What a Markdown document's front matter states about it: its title, its status, its date as written, its other
+/// scalar fields, and the line its text starts on. The block is found by its delimiters (the file's own first
 /// line is <c>---</c> or <c>+++</c>, and the block closes with <c>---</c> or <c>...</c>, or
 /// <c>+++</c>) and read by its format's own parser: it is front matter when YAML reads it as a
 /// mapping, or TOML as a table, holding a key and a value, and content otherwise. A block longer than
 /// <see cref="MaxChars"/>, nested deeper than <see cref="MaxDepth"/>, or that its parser fails on is
 /// content with a warning. A repeated key keeps its first statement and is a warning, which says a
 /// value was kept only when one was; a key too long to be a label is left out with a warning.
-/// <c>title</c> and <c>status</c> match in any case. A block that could not be read is stated in
+/// <c>title</c>, <c>status</c> and <c>date</c> match in any case. A block that could not be read is stated in
 /// <see cref="Warnings"/>, never thrown.
 /// </summary>
-internal sealed record FrontMatter(int BodyLine, string? Title, string? Status, IReadOnlyDictionary<string, string> Metadata,
-    IReadOnlyList<string> Warnings)
+internal sealed record FrontMatter(int BodyLine, string? Title, string? Status, string? Date,
+    IReadOnlyDictionary<string, string> Metadata, IReadOnlyList<string> Warnings)
 {
     /// <summary>The most scalar fields kept; a document is text doclens did not write, and an answer is bounded.</summary>
     public const int MaxFields = 50;
@@ -93,7 +93,7 @@ internal sealed record FrontMatter(int BodyLine, string? Title, string? Status, 
 
     /// <summary>A block read as the document's text from its first line, with the warning that says why.</summary>
     private static FrontMatter AsText(string warning) =>
-        new(0, null, null, new Dictionary<string, string>(StringComparer.Ordinal), new[] { warning });
+        new(0, null, null, null, new Dictionary<string, string>(StringComparer.Ordinal), new[] { warning });
 
     /// <summary>What a block's entries keep: each key's first statement, the scalars an answer may quote, bounded.</summary>
     private static FrontMatter Kept(IReadOnlyList<FrontMatterEntry> entries, int bodyLine)
@@ -147,14 +147,12 @@ internal sealed record FrontMatter(int BodyLine, string? Title, string? Status, 
             warnings.Add($"{restated - MaxNamedLines} more front matter keys were stated again; each later statement is left out");
         if (tooMany)
             warnings.Add($"front matter holds more than {MaxFields} fields; the first {MaxFields} are kept");
-        return new FrontMatter(bodyLine, Quoted(roles, "title"), Quoted(roles, "status"), fields, warnings);
+        return new FrontMatter(bodyLine, Quoted(roles, "title"), Quoted(roles, "status"), Quoted(roles, "date"), fields, warnings);
     }
 
-    /// <summary>The role a key names whatever its case — the document's title or its status — or null for a field.</summary>
+    /// <summary>What a key names whatever its case: the document's title, its status or its date; null for any other field.</summary>
     private static string? Role(string key) =>
-        key.Equals("title", StringComparison.OrdinalIgnoreCase) ? "title"
-        : key.Equals("status", StringComparison.OrdinalIgnoreCase) ? "status"
-        : null;
+        new[] { "title", "status", "date" }.FirstOrDefault(role => key.Equals(role, StringComparison.OrdinalIgnoreCase));
 
     private static string? Quoted(Dictionary<string, string> roles, string role) =>
         roles.TryGetValue(role, out var value) && value.Length > 0 ? QuotedText.Of(value) : null;

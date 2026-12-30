@@ -19,13 +19,13 @@ internal sealed class GetOperation : ToolOperation
         new
         {
             name = "get",
-            description = "Resolve a key to its content: a source id for the whole document, 'source#Heading / Path' for one section or 'source#Heading / Path@2' for its second piece, as map and search name them, or 'source:120-140' for those lines of the file as written. Each answer gives the lines of the file it occupies and the file's date. tableHeader is the header row of the table a piece starts in.",
+            description = "Resolve a key to its content: a source id for the whole document, 'source#Heading / Path' for one section or 'source#Heading / Path@2' for its second piece, as map and search name them, or 'source:120-140' for those lines of the file as written. tableHeader is the header row of the table a piece starts in.",
             inputSchema = new
             {
                 type = "object",
                 properties = new
                 {
-                    key = new { type = "string", description = "docs/file.md | docs/file.md#Heading / Sub | docs/file.md#Heading / Sub@2 | docs/file.md#@1 (text before the first heading) | …@start-end | docs/file.md:120-140 (lines as written) | docs/file.md:120" },
+                    key = new { type = "string", description = "docs/file.md | docs/file.md#Heading / Sub | docs/file.md#Heading / Sub@2 | docs/file.md#@1 (text before the first heading) | docs/file.md:120-140 (lines as written) | docs/file.md:120" },
                     maxChars = new { type = "integer", description = "Cap on returned text (default 20000)" }
                 },
                 required = new[] { "key" }

@@ -88,17 +88,16 @@ public sealed class IdentifierBoundsTests : IDisposable
     {
         var heading = string.Join(" / ", Enumerable.Repeat(new string('h', 200), 12));
         var key = "docs/a.md#" + heading + "@1";
-        var passage = new SearchPassage(key, "docs/a.md", heading, null, new LineRange(3, 4), "2026-01-01T00:00:00.000Z", 1.0, null, "A passage.");
-        var pointer = new SearchPointer(key, heading, null, new LineRange(3, 4), "A passage.", false);
-        var document = new MapDocumentConcise("docs/a.md", new string('t', 300), null, 0);
+        var passage = new SearchPassage(key, null, null, new LineRange(3, 4), new DocumentFacts(null, null, "2026-01-01"), new[] { "words" }, "A passage.");
+        var pointer = new SearchPointer(key, null, new LineRange(3, 4), "A passage.", false);
+        var section = new MapHeading(heading, new LineRange(1, 4), 1, null);
+        var document = new MapDocumentConcise("docs/a.md", new string('t', 300), new DocumentFacts(null, null, null), 0);
 
         var documentWritten = JObject.Parse(JsonSerializer.Serialize(document, Json.WireOptions));
 
         foreach (var written in new[] { JObject.Parse(JsonSerializer.Serialize(passage, Json.WireOptions)), JObject.Parse(JsonSerializer.Serialize(pointer, Json.WireOptions)) })
-        {
             written["key"]!.Value<string>().Should().Be(key);
-            written["heading"]!.Value<string>().Should().Be(heading);
-        }
+        JObject.Parse(JsonSerializer.Serialize(section, Json.WireOptions))["heading"]!.Value<string>().Should().Be(heading);
         documentWritten["title"]!.Value<string>().Should().Be(new string('t', 200) + "…", "a label that is not an identifier is still cut at 200");
     }
 

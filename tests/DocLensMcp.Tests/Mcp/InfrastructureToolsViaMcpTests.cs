@@ -170,18 +170,6 @@ public class InfrastructureToolsViaMcpTests
     }
 
     [Fact]
-    public async Task Get_SpanKey_ReturnsTheExactSubstringOfTheUnit()
-    {
-        using var wire = new Wire();
-        await wire.LoadAsync();
-
-        var data = await wire.DataAsync("get", new { key = "docs/scheduler.md#Job Scheduler / Priorities@0-4" });
-        data["heading"]!.Value<string>().Should().Be("Job Scheduler / Priorities");
-        data["span"]!.Value<string>().Should().Be("Jobs", "characters 0..4 of the unit body");
-        data["text"]!.Value<string>().Should().Be("Jobs are scheduled strictly by priority; ties break by submission time.");
-    }
-
-    [Fact]
     public async Task Get_UnknownSource_IsASourceNotFoundToolError()
     {
         using var wire = new Wire();
@@ -256,6 +244,6 @@ public class InfrastructureToolsViaMcpTests
         counts["sourcesWithWarnings"]!.Value<int>().Should().Be(0);
 
         data["sync"]!["mode"]!.Value<string>().Should().Be("strict");
-        data["schemaVersion"]!.Value<int>().Should().Be(27);
+        data["schemaVersion"]!.Value<int>().Should().Be(28);
     }
 }

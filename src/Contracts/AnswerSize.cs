@@ -36,4 +36,14 @@ internal sealed record AnswerSize(int Tokens)
         }
         return length;
     }
+
+    /// <summary>
+    /// How many characters a field left out when it is null takes of an answer: its name, its punctuation, the comma
+    /// after it and <paramref name="value"/>, or none.
+    /// </summary>
+    public static int Field(string name, string? value) => value == null ? 0 : name.Length + 4 + Characters(value);
+
+    /// <summary>How many characters <paramref name="facts"/> take of an answer.</summary>
+    public static int Facts(DocumentFacts facts) =>
+        Field("status", facts.Status) + Field("date", facts.Date) + Field("modified", facts.Modified);
 }
