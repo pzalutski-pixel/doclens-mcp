@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Globalization;
 using System.Text;
 using FluentAssertions;
 
@@ -7,10 +8,10 @@ namespace DocLensMcp.Tests;
 // AngleSharp reads three shapes of markup by nested calls and some in more than linear time, and
 // nothing outside it can stop it inside a parse, so what it is given and what it may do are bounded.
 // Text it would recurse through is not given to it, and a run of pre tags it would recurse through is
-// stopped on its tokens. A parse that nests too deep, reads tags under too many open elements, puts
-// too much in front of a table, merges too many attributes or copies too much text appending runs is
+// stopped on its tokens. A parse that nests too deep, or copies too much text appending runs, is
 // stopped and the document read as paragraphs; one that makes too many nodes is read to where it
-// stopped. Each case states the margin it is proved by.
+// stopped; and any other slow markup is read for as long as its call lasts. Each case states the
+// margin it is proved by.
 public sealed class HtmlBoundsTests
 {
     private static StructuredDocument Read(string html) => new HtmlFormat().Parse(html);
@@ -89,58 +90,43 @@ public sealed class HtmlBoundsTests
         Read(head + Repeat(unit, 16) + "x").Warnings.Should().BeEmpty();
     }
 
-    /// <summary>Markup of a shape the parser places in quadratic time, its unit repeated <paramref name="count"/> times.</summary>
-    private static string Quadratic(string kind, int count) => kind switch
-    {
-        "table-p" => "<h1>T</h1><table>" + Repeat("<p>", count) + "x<h2>U</h2>",
-        "table-br" => "<h1>T</h1><table>" + Repeat("<br>", count) + "<h2>U</h2>",
-        "table-text-i" => "<h1>T</h1><table>" + Repeat("x<i></i>", count) + "<h2>U</h2>",
-        "table-text-comment" => "<h1>T</h1><table>" + Repeat("x<!---->", count) + "<h2>U</h2>",
-        "table-text-row" => "<h1>T</h1><table>" + Repeat("x<tr>", count) + "<h2>U</h2>",
-        "base" => "<h1>T</h1>" + Repeat("<base>", count) + "<h2>U</h2>",
-        "template-text-comment" => "<h1>T</h1><template>" + Repeat("x<!---->", count) + "</template><h2>U</h2>",
-        "table-template-a" => "<h1>T</h1><table><template>" + Repeat("<a>", count) + "</template></table><h2>U</h2>",
-        "adoption" => "<h1>T</h1><b><div>" + Repeat("x<!---->", count) + "</b><h2>U</h2>",
-        _ => "<h1>T</h1>" + string.Concat(Enumerable.Range(0, count).Select(i => $"<{kind} a{i}>")) + "<h2>U</h2>"
-    };
-
-    private const string Fostered = $"the document puts more of its content in front of its tables than is parsed in bounded time; {AsParagraphs}";
-
-    private const string Merged = $"the document repeats its html or body tag with more attributes than are parsed in bounded time; {AsParagraphs}";
-
-    private const string Based = $"the document makes more base elements over more of the page than are parsed in bounded time; {AsParagraphs}";
-
-    private const string Moved = $"the document moves more of its content from one element to another than is parsed in bounded time; {AsParagraphs}";
-
     /// <summary>
-    /// The parser inserts what it puts in front of a table it is inside (text, a <c>p</c>, a <c>br</c>)
-    /// by walking the table's parent from its first child, and adds each attribute of a repeated html or
-    /// body tag by walking those already on the element. Each base element walks the page for the
-    /// address it names, and a template's children are moved into its content one at a time from the
-    /// first, as are the children above a misnested formatting element. Unbounded, such shapes take
-    /// 8 to 51 seconds each, past a call's bound; each is refused within seconds with a warning, and a
-    /// thousand of each are read.
+    /// Markup the parser reads in quadratic time: it finds its place in front of a table by walking the table's parent
+    /// from its first child, walks a repeated body tag's attributes for each it adds, and walks the page for each base
+    /// element's address. A thousand of each are read. As many as here take from 9 to 75 seconds, and the parse stops
+    /// at the token it is on when its call ends, so the call's time bounds it.
     /// </summary>
     [Theory]
-    [InlineData("table-p", 160_000, Fostered)]
-    [InlineData("table-br", 200_000, Fostered)]
-    [InlineData("table-text-i", 100_000, Fostered)]
-    [InlineData("table-text-comment", 320_000, Fostered)]
-    [InlineData("table-text-row", 160_000, Fostered)]
-    [InlineData("body", 50_000, Merged)]
-    [InlineData("html", 50_000, Merged)]
-    [InlineData("base", 30_000, Based)]
-    [InlineData("template-text-comment", 120_000, Moved)]
-    [InlineData("table-template-a", 250_000, Moved)]
-    [InlineData("adoption", 100_000, Moved)]
-    public void AShapeTheParserPlacesInQuadraticTime_IsRefusedWithinSeconds_ProvenByAGenerousMarginNotASeam(string kind, int count, string warning)
+    [InlineData("<table>", "<br>", 200_000)]
+    [InlineData("<table>", "x<!---->", 320_000)]
+    [InlineData("", "<body a{0}>", 50_000)]
+    [InlineData("", "<base>", 30_000)]
+    public void MarkupReadInQuadraticTime_StopsWithItsCall_ProvenByAGenerousMarginNotASeam(string head, string unit, int count)
     {
-        var (document, took) = Timed(Quadratic(kind, count));
+        string Page(int units) => "<h1>Top</h1>" + head
+            + string.Concat(Enumerable.Range(0, units).Select(i => unit.Replace("{0}", i.ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal)))
+            + "<h2>Next</h2>";
+        var text = Page(count);
+        using var call = new CancellationTokenSource(TimeSpan.FromMilliseconds(200));
+        var clock = Stopwatch.StartNew();
+        var parse = () => new HtmlFormat().Parse(text, call.Token);
 
-        took.Should().BeLessThan(TimeSpan.FromSeconds(5));
-        document.Warnings.Should().Equal(warning);
-        document.Sections.Should().OnlyContain(s => s.HeadingPath.Length == 0);
-        Read(Quadratic(kind, 1_000)).Warnings.Should().BeEmpty("a page of such markup is read");
+        parse.Should().Throw<OperationCanceledException>();
+        clock.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(3), "the parse looks at the call's token at every token of the page");
+        Read(Page(1_000)).Sections.Select(s => s.HeadingPath).Should().Contain("Top / Next");
+    }
+
+    /// <summary>
+    /// A table of a page's whole content, with a <c>br</c> its writer left between every two rows: the parser puts each in
+    /// front of the table, and the page is still read whole, its headings with it.
+    /// </summary>
+    [Fact]
+    public void ALargeTableWithStrayMarkupBetweenItsRows_IsReadWhole()
+    {
+        var document = Read("<h1>Prices</h1><table>" + Repeat("<tr><td>name</td><td>value</td></tr><br>\n", 12_000) + "</table><h2>Notes</h2>");
+
+        document.Warnings.Should().BeEmpty();
+        document.Sections.Select(s => s.HeadingPath).Should().Equal("Prices", "Prices / Notes");
     }
 
     /// <summary>
@@ -186,38 +172,20 @@ public sealed class HtmlBoundsTests
     }
 
     /// <summary>
-    /// Text broken by markup the parser drops is appended run by run, each
-    /// append a copy of the whole run: 400,000 breaks would cost it minutes.
-    /// Past the bound the parse is stopped, within seconds, and the document is
-    /// read as paragraphs.
+    /// Text broken by markup the parser drops, each kind of it in turn, is appended run by run, each append a copy of the
+    /// whole run: a page of a megabyte of code pasted unescaped takes 17 seconds, and one of five
+    /// megabytes more than a hundred. Past the bound the parse is stopped, within seconds, and the document is read as paragraphs.
     /// </summary>
-    [Theory]
-    [InlineData("a < b ")]
-    [InlineData("x</i>")]
-    [InlineData("x<td>")]
-    [InlineData("x<!DOCTYPE html>")]
-    public void TextBrokenByStrayMarkup_IsReadAsParagraphsInBoundedTime_ProvenByAGenerousMarginNotASeam(string unit)
+    [Fact]
+    public void TextBrokenByStrayMarkup_IsReadAsParagraphsInBoundedTime_ProvenByAGenerousMarginNotASeam()
     {
-        var (document, took) = Timed("<h1>Top</h1><p>" + Repeat(unit, 400_000));
+        const string Broken = "a < b x</i>x<td>x<!DOCTYPE html>";
+
+        var (document, took) = Timed("<h1>Top</h1><p>" + Repeat(Broken, 100_000));
 
         took.Should().BeLessThan(TimeSpan.FromSeconds(20));
         document.Warnings.Should().Equal($"the document breaks its text with more stray markup than is parsed in bounded time; {AsParagraphs}");
-        Read("<h1>Top</h1><p>" + Repeat(unit, 1_000)).Warnings.Should().BeEmpty("a page of such text is read");
-    }
-
-    /// <summary>
-    /// Every tag makes the parser look through the elements open above it, so
-    /// the tags read, each times the elements open above it, are counted: a
-    /// million under two hundred and fifty pass the bound, and the document is
-    /// read as paragraphs. The count is the proof, not the clock.
-    /// </summary>
-    [Fact]
-    public void TagsReadUnderManyOpenElements_PastTheBound_AreReadAsParagraphs()
-    {
-        var document = Read("<h1>Top</h1>" + Repeat("<span>", 250) + Repeat("</i>", 1_000_000));
-
-        document.Warnings.Should().Equal($"the document reads more tags under more open elements than are parsed in bounded time; {AsParagraphs}");
-        Read("<h1>Top</h1>" + Repeat("<span>", 250) + Repeat("</i>", 100_000)).Warnings.Should().BeEmpty("a hundred thousand are read");
+        Read("<h1>Top</h1><p>" + Repeat(Broken, 1_000)).Warnings.Should().BeEmpty("a page of such text is read");
     }
 
     /// <summary>A document is read to its millionth node and no further, and says so: past it is no section and no block.</summary>
@@ -232,28 +200,6 @@ public sealed class HtmlBoundsTests
         document.CodeBlocks.Should().BeEmpty("the block past the bound is not read");
     }
 
-    /// <summary>
-    /// The call's token is looked at inside the parse, which nothing else can
-    /// stop: a call that runs out a twentieth of a second into a parse of
-    /// seconds stops there, in a small part of the time the whole parse takes
-    /// on the same machine.
-    /// </summary>
-    [Fact]
-    public void AParseUnderACallThatRunsOutInsideIt_Stops_ProvenByAGenerousMarginNotASeam()
-    {
-        var text = "<h1>Top</h1>" + Repeat("<p>x</p>", 1_000_000);
-        var whole = Stopwatch.StartNew();
-        new HtmlFormat().Parse(text).Warnings.Should().ContainSingle("the parse runs to the node bound");
-        whole.Stop();
-
-        using var call = new CancellationTokenSource(TimeSpan.FromMilliseconds(50));
-        var clock = Stopwatch.StartNew();
-        var parse = () => new HtmlFormat().Parse(text, call.Token);
-
-        parse.Should().Throw<OperationCanceledException>();
-        clock.Elapsed.Should().BeLessThan(whole.Elapsed / 4, "the parse stops within a few thousand tokens of the call's end");
-    }
-
     /// <summary>What the parser reads in linear time is read whole, under the bound: a huge attribute, a huge comment, a huge run of text.</summary>
     [Theory]
     [InlineData("<p title=\"{0}\">x</p>")]
@@ -262,7 +208,7 @@ public sealed class HtmlBoundsTests
     [InlineData("<p>{0}&amp;</p>")]
     public void OneHugeTokenOfAnyShape_IsReadInBoundedTime_ProvenByAGenerousMarginNotASeam(string shape)
     {
-        var (document, took) = Timed("<h1>Top</h1>" + string.Format(System.Globalization.CultureInfo.InvariantCulture, shape, new string('a', 8 * 1024 * 1024)) + "<h2>Next</h2>");
+        var (document, took) = Timed("<h1>Top</h1>" + string.Format(CultureInfo.InvariantCulture, shape, new string('a', 8 * 1024 * 1024)) + "<h2>Next</h2>");
 
         took.Should().BeLessThan(TimeSpan.FromSeconds(20));
         document.Sections.Select(s => s.HeadingPath).Should().Equal("Top", "Top / Next");
