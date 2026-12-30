@@ -9,11 +9,11 @@ internal sealed record ListOutcome(IReadOnlyList<UnitHit> Hits, string? Problem)
 /// The vector list of a search: the question embedded behind the model's query prompt, on the embedder's lane for
 /// questions, so it never waits behind a batch of documents, and compared by exact cosine with the vector of every
 /// piece's text, or of every piece of the scope asked, so a small folder is ranked as deep as the corpus. The nearest
-/// texts come first, each text's pieces in document order, up to <see cref="Depth"/> pieces.
-/// A piece whose text has no vector yet is not in it. With the model unavailable or no vector made yet the list is
-/// empty, and the answer's reasons already say why. With no embedder, because embeddings are off or the endpoint
-/// configured for them cannot be used, and with a question the model cannot embed, it is empty with the problem for
-/// the answer to state. It only reads.
+/// texts come first, each text's pieces in document order, up to <see cref="Depth"/> pieces. A piece whose text has no
+/// vector yet is not in it. With the model unavailable or no vector made yet the list is empty, and the answer's
+/// reasons already say why. With no embedder, because embeddings are off or the endpoint configured for them cannot be
+/// used, and with a question the model cannot embed, it is empty with the problem for the answer to state. It only
+/// reads.
 /// </summary>
 internal sealed class VectorList
 {

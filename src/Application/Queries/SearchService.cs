@@ -10,16 +10,17 @@ namespace DocLensMcp.Application.Queries;
 internal sealed record SearchOutcome(SearchResponse Response, int Total, int Returned, string? NextCursor, IReadOnlyList<string> Problems);
 
 /// <summary>
-/// Search over the pieces of a <see cref="Scope"/>, the corpus or a part of it: ranked lists merged by weighted reciprocal rank fusion, best first, the first of them
-/// reranked when a reranker is on, paged by a <see cref="SearchCursor"/> that marks the pieces shown, so a page goes on
-/// from the ranking as it is now without showing a piece twice, each page answered as <see cref="SearchPage"/>
-/// makes it: the best pieces whole, each with the lists that ranked it, then pointers to the next ones; a page that matched
-/// nothing says so. The lists are <see cref="Words"/>, FTS5 BM25 over the words as written, a match in each column weighted by
-/// <see cref="KeywordWeights"/>; <see cref="Spelling"/>, the same with each word the index does not hold replaced by the
-/// corpus words nearest it, empty when no word needed replacing; and <see cref="Meaning"/>, the <see cref="VectorList"/>,
-/// the pieces nearest the question by the embedding model's vectors, empty when there are none. Each list carries its
-/// weight in <see cref="SearchWeights"/>, and a list of weight 0 is not run. Ranking is not enumeration, so the answer is
-/// always best_effort.
+/// Search over the pieces of a <see cref="Scope"/>, the corpus or a part of it: ranked lists merged by weighted
+/// reciprocal rank fusion, best first, the first of them reranked when a reranker is on, paged by a
+/// <see cref="SearchCursor"/> that marks the pieces shown, so a page goes on from the ranking as it is now without
+/// showing a piece twice, each page answered as <see cref="SearchPage"/> makes it: the best pieces whole, each with the
+/// lists that ranked it, then pointers to the next ones; a page that matched nothing says so. The lists are
+/// <see cref="Words"/>, FTS5 BM25 over the words as written, a match in each column weighted by
+/// <see cref="KeywordWeights"/>; <see cref="Spelling"/>, the same with each word the index does not hold replaced by
+/// the corpus words nearest it, empty when no word needed replacing; and <see cref="Meaning"/>, the
+/// <see cref="VectorList"/>, the pieces nearest the question by the embedding model's vectors, empty when there are
+/// none. Each list carries its weight in <see cref="SearchWeights"/>, and a list of weight 0 is not run. Ranking is not
+/// enumeration, so the answer is always best_effort.
 /// </summary>
 internal sealed class SearchService
 {
@@ -55,11 +56,11 @@ internal sealed class SearchService
     public static int Depth(int pageSize) => Math.Max(100, pageSize);
 
     /// <summary>
-    /// One page of a search in <paramref name="scope"/> for <paramref name="words"/>, the words of <paramref name="query"/>, in an answer whose
-    /// envelope carries <paramref name="reasons"/> and the outcome's problems: the pieces of the ranking the search makes
-    /// now that the pages before, which <paramref name="cursor"/> marks, did not show. When the ranking moved since the
-    /// page before while the corpus's text did not, the page says so; null when both moved. The next page's cursor marks
-    /// the pieces this page shows as well.
+    /// One page of a search in <paramref name="scope"/> for <paramref name="words"/>, the words of
+    /// <paramref name="query"/>, in an answer whose envelope carries <paramref name="reasons"/> and the outcome's
+    /// problems: the pieces of the ranking the search makes now that the pages before, which <paramref name="cursor"/>
+    /// marks, did not show. When the ranking moved since the page before while the corpus's text did not, the page says
+    /// so; null when both moved. The next page's cursor marks the pieces this page shows as well.
     /// </summary>
     public async Task<SearchOutcome?> RunAsync(string query, IReadOnlyList<string> words, Scope scope, int pageSize, SearchCursor? cursor,
         IReadOnlyList<string> reasons, CancellationToken cancellationToken)

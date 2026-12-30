@@ -14,8 +14,7 @@ internal sealed record ResolvedContent(object? Data, string[] NextTools, DocLens
 /// <summary>
 /// Resolves a key to its content: a source id to the whole document; a source id with #heading path
 /// to that section, its pieces joined as the document joins them; a heading path with @position to
-/// that piece; a section or piece key with @start-end to that text and the span of it the key names; and
-/// a source id with :first-last to those lines of its file as written. The source id is the first that
+/// that piece; and a source id with :first-last to those lines of its file as written. The source id is the first that
 /// names a document of the key's readings, so a path may hold a # as a heading may: a line key that names
 /// no document is read whole as a source id, since a file's name may itself end in a colon and a number,
 /// and then the key is cut at each #, the longest source id first. A key whose position names no piece
@@ -62,7 +61,7 @@ internal sealed class ContentResolver
             return WholeDocument(source, units, cap);
         if (parsed.Position is { } position)
         {
-            if (OnePiece(source, units, parsed.HeadingPath, position, parsed, cap) is { } piece)
+            if (OnePiece(source, units, parsed.HeadingPath, position, cap) is { } piece)
                 return piece;
             if (HeadingMatcher.Match(units, parsed.Fragment!).Count > 0)
                 return OneSection(source, units, parsed.Fragment!, parsed, cap);
@@ -104,17 +103,17 @@ internal sealed class ContentResolver
                 : body.Length == 0 ? HeadingMatcher.HeadingLine(path)
                 : $"{HeadingMatcher.HeadingLine(path)}\n\n{body}";
         }));
-        var truncated = whole.Length > cap;
+        var (text, truncated) = Capped(whole, cap);
         var data = new GetDocumentResponse(
             Corpus.Keys.SourceId(source.Id), source.Title, source.Version, DocumentFacts.Of(source),
             SourceMetadataJson.Parse(source.Metadata),
             sections.Select(s => new DocumentSectionView(s[0].HeadingPath, s[0].SectionLines, s.Count, Joined(s).Length)).ToList(),
-            truncated ? whole[..cap] : whole, truncated, FailureOf(source));
+            text, truncated, FailureOf(source));
         return new ResolvedContent(data, new[] { "search", "map" }, null);
     }
 
     /// <summary>The piece at <paramref name="position"/> under the heading the key names, or null when there is none.</summary>
-    private ResolvedContent? OnePiece(SourceRow source, IReadOnlyList<UnitRow> units, string heading, int position, SourceKey parsed, int cap)
+    private ResolvedContent? OnePiece(SourceRow source, IReadOnlyList<UnitRow> units, string heading, int position, int cap)
     {
         var matches = HeadingMatcher.Match(units, heading);
         var paths = matches.Select(m => m.HeadingPath).Distinct(StringComparer.Ordinal).ToList();
@@ -124,11 +123,10 @@ internal sealed class ContentResolver
         var ambiguity = paths.Count > 1
             ? $"the heading '{QuotedText.Of(heading)}' names {paths.Count} heading paths of {Corpus.Keys.SourceId(source.Id)}; the piece under the first of them is shown"
             : null;
-        var (text, truncated) = Excerpt(piece.Text, parsed.SpanStart, parsed.SpanEnd, cap);
+        var (text, truncated) = Capped(piece.Text, cap);
         var data = new GetPieceResponse(
             Corpus.Keys.SourceId(source.Id), Corpus.Keys.PieceKey(source.Id, piece.HeadingPath, piece.Position), piece.HeadingPath,
-            piece.Lines, DocumentFacts.Of(source), SpanOf(piece.Text, parsed), piece.TableHeader, text, truncated,
-            paths.Count > 1 ? paths : null);
+            piece.Lines, DocumentFacts.Of(source), piece.TableHeader, text, truncated, paths.Count > 1 ? paths : null);
         return new ResolvedContent(data, new[] { "search", "get" }, null, ambiguity);
     }
 
@@ -144,12 +142,11 @@ internal sealed class ContentResolver
         var ambiguity = sections.Count > 1
             ? $"the heading '{QuotedText.Of(heading)}' names {sections.Count} sections of {Corpus.Keys.SourceId(source.Id)}; the first of them is shown"
             : null;
-        var joined = Joined(section);
-        var (text, truncated) = Excerpt(joined, parsed.SpanStart, parsed.SpanEnd, cap);
+        var (text, truncated) = Capped(Joined(section), cap);
         var path = section[0].HeadingPath;
         var data = new GetSectionResponse(
             Corpus.Keys.SourceId(source.Id), Corpus.Keys.SectionKey(source.Id, path), path, section[0].SectionLines,
-            DocumentFacts.Of(source), section[0].Position, section.Count, SpanOf(joined, parsed), text, truncated,
+            DocumentFacts.Of(source), section[0].Position, section.Count, text, truncated,
             sections.Count > 1 ? matches.Select(m => m.HeadingPath).Distinct(StringComparer.Ordinal).ToArray() : null);
         return new ResolvedContent(data, new[] { "search", "get" }, null, ambiguity);
     }
@@ -162,11 +159,6 @@ internal sealed class ContentResolver
             Context = HeadingsContext.Of(HeadingMatcher.HeadingsOf(units), _maxResults)
         });
 
-    /// <summary>The characters the key's span names in <paramref name="text"/>, or null when it names none or reaches past the end.</summary>
-    private static string? SpanOf(string text, SourceKey parsed) =>
-        parsed.SpanStart != null && parsed.SpanEnd != null && parsed.SpanEnd <= text.Length && parsed.SpanStart <= parsed.SpanEnd
-            ? text[parsed.SpanStart.Value..parsed.SpanEnd.Value] : null;
-
     /// <summary>Why the last sync could not read or parse the source, or null when it could.</summary>
     private static SourceFailureView? FailureOf(SourceRow source)
     {
@@ -176,15 +168,9 @@ internal sealed class ContentResolver
         return new SourceFailureView(stage, exception, message);
     }
 
-    // Whole text if it fits; otherwise a window around the span (or the head).
-    private static (string Text, bool Truncated) Excerpt(string text, int? spanStart, int? spanEnd, int cap)
-    {
-        if (text.Length <= cap)
-            return (text, false);
-        var center = spanStart != null && spanEnd != null ? (spanStart.Value + spanEnd.Value) / 2 : 0;
-        var start = Math.Max(0, Math.Min(center - cap / 2, text.Length - cap));
-        return (text.Substring(start, cap), true);
-    }
+    /// <summary>The text whole when it fits in <paramref name="cap"/> characters, or else its first ones, and whether it was cut.</summary>
+    private static (string Text, bool Truncated) Capped(string text, int cap) =>
+        text.Length <= cap ? (text, false) : (text[..cap], true);
 
     private static ResolvedContent Failed(string code, string message, string hint) =>
         new(null, Array.Empty<string>(), new DocLensError { Code = code, Message = message, Hint = hint });

@@ -3,7 +3,7 @@ using Newtonsoft.Json.Linq;
 
 namespace DocLensMcp.Tests;
 
-// get is the one resolver: a document, a heading path, a piece, a span, a range of lines.
+// get is the one resolver: a document, a heading path, a piece, a range of lines.
 // Every source key any other tool hands out must come back through it.
 public sealed class GetTests : IDisposable
 {
@@ -108,7 +108,6 @@ public sealed class GetTests : IDisposable
         bySuffix["lines"]!.ToString(Newtonsoft.Json.Formatting.None).Should().Be("{\"first\":14,\"last\":16}");
         bySuffix["firstPiece"]!.Value<int>().Should().Be(1);
         bySuffix["pieces"]!.Value<int>().Should().Be(1);
-        bySuffix["span"]!.Type.Should().Be(JTokenType.Null, "the key carried no span");
         bySuffix["ambiguous"]!.Type.Should().Be(JTokenType.Null);
 
         var byFullPath = await Get(service, "docs/scheduler.md#Job Scheduler / Retries");
@@ -116,19 +115,15 @@ public sealed class GetTests : IDisposable
         byFullPath["text"]!.Value<string>().Should().Be("A failed step is retried at most three times.");
     }
 
+    /// <summary>A heading may end in @ and two numbers, which are its own.</summary>
     [Fact]
-    public async Task SpanKey_QuotesTheExactCharactersAndIgnoresAnOutOfRangeSpan()
+    public async Task AHeadingThatEndsInAnAtAndARange_IsReadWhole()
     {
+        _corpus.WriteSource("docs/hours.md", "# Hours\n\n## Desk@9-17\n\nThe desk is staffed.\n");
         using var service = await _corpus.LoadedAsync();
 
-        var inRange = await Get(service, "docs/scheduler.md#Job Scheduler / Priorities@0-4");
-        inRange["span"]!.Value<string>().Should().Be("Jobs");
-        inRange["text"]!.Value<string>().Should().Be("Jobs are scheduled strictly by priority; ties break by submission time.");
-
-        // The Priorities unit is 71 chars; a span past its end yields no quote.
-        var beyond = await Get(service, "docs/scheduler.md#Job Scheduler / Priorities@0-4000");
-        beyond["span"]!.Type.Should().Be(JTokenType.Null);
-        beyond["text"]!.Value<string>().Should().Be("Jobs are scheduled strictly by priority; ties break by submission time.");
+        (await Get(service, "docs/hours.md#Hours / Desk@9-17"))["text"]!.Value<string>().Should().Be("The desk is staffed.");
+        (await Get(service, "docs/hours.md#Hours / Desk@9-17@1"))["key"]!.Value<string>().Should().Be("docs/hours.md#Hours / Desk@9-17@1");
     }
 
     [Fact]

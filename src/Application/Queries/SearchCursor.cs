@@ -7,14 +7,15 @@ using DocLensMcp.Storage;
 namespace DocLensMcp.Application.Queries;
 
 /// <summary>
-/// A search's cursor, <c>offset.scope.ranking.text.shown</c>: how many pieces the pages so far showed, the digest of the
-/// path of the scope they were searched in, whose cursor no other scope's search takes, the digest of the ranking the last of them was cut from, the digest of the corpus's text as it stood then, and a mark of each piece
-/// shown, the first five bytes of the SHA-256 of its key, in base64url. A ranking moves while no text changes, as pieces
-/// gain vectors in the background or the reranker finishes in one call and runs out of its time in the next, so a next
-/// page is cut from the ranking as it is now with the pieces already shown left out: none shows twice, and none the
-/// ranking holds is passed over. A ranking that moved as the text changed may hold an edited piece the pages before
-/// showed, so its cursor is refused, as <see cref="Cursor"/> refuses one of a list that changed. The marks grow five
-/// bytes a piece, so a cursor stays under 1,400 characters at the deepest ranking a page is cut from, 200 pieces.
+/// A search's cursor, <c>offset.scope.ranking.text.shown</c>: how many pieces the pages so far showed, the digest of
+/// the path they were searched in, since a cursor is no other path's, the digest of the ranking the last of them was
+/// cut from, the digest of the corpus's text as it stood then, and a mark of each piece shown, the first five bytes of
+/// the SHA-256 of its key, in base64url. A ranking moves while no text changes, as pieces gain vectors in the
+/// background or the reranker finishes in one call and runs out of its time in the next, so a next page is cut from the
+/// ranking as it is now with the pieces already shown left out: none shows twice, and none the ranking holds is passed
+/// over. A ranking that moved as the text changed may hold an edited piece the pages before showed, so its cursor is
+/// refused, as <see cref="Cursor"/> refuses one of a list that changed. The marks grow five bytes a piece, so a cursor
+/// stays under 1,400 characters at the deepest ranking a page is cut from, 200 pieces.
 /// </summary>
 internal sealed record SearchCursor
 {
@@ -75,9 +76,9 @@ internal sealed record SearchCursor
     public bool Shows(string key) => _marks.Contains(Packed(Mark(key)));
 
     /// <summary>
-    /// The cursor of the page after one of a search in <paramref name="scope"/> that showed <paramref name="shown"/>, the pieces after those of
-    /// <paramref name="from"/>, cut from <paramref name="ranking"/>, each a piece's key, while the corpus's text had the digest
-    /// <paramref name="text"/>.
+    /// The cursor of the page after one of a search in <paramref name="scope"/> that showed <paramref name="shown"/>, the
+    /// pieces after those of <paramref name="from"/>, cut from <paramref name="ranking"/>, each a piece's key, while the
+    /// corpus's text had the digest <paramref name="text"/>.
     /// </summary>
     public static string Next(Scope scope, SearchCursor? from, IReadOnlyList<string> shown, IReadOnlyList<string> ranking, string text)
     {

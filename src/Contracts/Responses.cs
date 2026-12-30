@@ -66,8 +66,8 @@ internal sealed record MapResponse(
 /// One piece a search found, given whole: its key for get, which names its document and heading path, the label of the
 /// numbered list item it is a piece of (omitted when it is none), the header row of the table it goes on with when that
 /// table was cut before it (omitted otherwise), which says what the columns of its rows are, the lines of its file it
-/// occupies (null when they cannot be traced), what is known of its document, the searches that ranked it, and its text as
-/// the document holds it.
+/// occupies (null when they cannot be traced), what is known of its document, the searches that ranked it, and its text
+/// as the document holds it.
 /// </summary>
 internal sealed record SearchPassage([property: Identifier] string Key, [property: Quoted, OmittedWhenNull] string? Label,
     [property: WholeText, OmittedWhenNull] string? TableHeader, LineRange? Lines, [property: Inlined] DocumentFacts Facts,
@@ -118,9 +118,9 @@ internal sealed record GetDocumentResponse(
     SourceFailureView? Failure);
 
 /// <summary>
-/// One piece by its key: its document, key and heading path, the lines of the file it occupies, what is known of
-/// its document, the span of it the key names, the header row of the table it goes on with when that table was cut before
-/// it (omitted otherwise), its text, and the heading paths a key's heading matched when it matched more than one.
+/// One piece by its key: its document, key and heading path, the lines of the file it occupies, what is known of its
+/// document, the header row of the table it goes on with when that table was cut before it (omitted otherwise), its
+/// text, and the heading paths a key's heading matched when it matched more than one.
 /// </summary>
 internal sealed record GetPieceResponse(
     [property: Identifier] string Source,
@@ -128,7 +128,6 @@ internal sealed record GetPieceResponse(
     [property: Identifier] string Heading,
     LineRange? Lines,
     [property: Inlined] DocumentFacts Facts,
-    string? Span,
     [property: WholeText, OmittedWhenNull] string? TableHeader,
     [property: WholeText] string Text,
     bool Truncated,
@@ -151,9 +150,8 @@ internal sealed record GetLinesResponse(
 /// <summary>
 /// One section by its key: its document, key and heading path, the lines of the file it occupies from its
 /// heading on, what is known of its document, its pieces (their keys are its key with @ and each position from
-/// <paramref name="FirstPiece"/> on, one for each of <paramref name="Pieces"/>), the span of it the key
-/// names, its text (its pieces joined as the document joins them), and the heading paths a key's heading
-/// matched when it matched more than one section.
+/// <paramref name="FirstPiece"/> on, one for each of <paramref name="Pieces"/>), its text (its pieces joined as the
+/// document joins them), and the heading paths a key's heading matched when it matched more than one section.
 /// </summary>
 internal sealed record GetSectionResponse(
     [property: Identifier] string Source,
@@ -163,7 +161,6 @@ internal sealed record GetSectionResponse(
     [property: Inlined] DocumentFacts Facts,
     int FirstPiece,
     int Pieces,
-    string? Span,
     [property: WholeText] string Text,
     bool Truncated,
     [property: Identifier] IReadOnlyList<string>? Ambiguous);

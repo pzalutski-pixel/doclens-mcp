@@ -7,12 +7,11 @@ namespace DocLensMcp.Domain;
 /// for a section, and <c>source-id#Heading / Sub@2</c> for a piece, the second piece under that heading
 /// path, counted from 1 in document order. Text before a document's first heading, and a document with
 /// no headings, has the empty path: <c>source-id#@1</c>. The source id is the connector's stable id (a
-/// forward-slash relative path for files). An optional trailing span, <c>@start-end</c>, is a character
-/// range inside the text the rest of the key names. <c>source-id:first-last</c>, or <c>source-id:line</c>,
+/// forward-slash relative path for files). <c>source-id:first-last</c>, or <c>source-id:line</c>,
 /// names lines of the file as written instead, counted from 1. <c>get</c> resolves every form, and since a path and a
 /// heading may each hold a #, it reads a key by <see cref="Readings"/> against the documents the corpus holds.
 /// </summary>
-internal sealed record SourceKey(string SourceId, string? HeadingPath, int? SpanStart, int? SpanEnd)
+internal sealed record SourceKey(string SourceId, string? HeadingPath)
 {
     /// <summary>The piece's position under its heading path, counted from 1; null for a key that names a section or a document.</summary>
     public int? Position { get; init; }
@@ -21,7 +20,7 @@ internal sealed record SourceKey(string SourceId, string? HeadingPath, int? Span
     public LineRange? Lines { get; init; }
 
     /// <summary>
-    /// The fragment as written, its span taken off, @ and position included: the heading path a key names
+    /// The fragment as written, @ and position included: the heading path a key names
     /// when its heading itself ends in @ and a number. Null for a key with no fragment.
     /// </summary>
     public string? Fragment { get; init; }
@@ -39,8 +38,6 @@ internal sealed record SourceKey(string SourceId, string? HeadingPath, int? Span
             key += "#" + HeadingPath;
         if (Position != null)
             key += "@" + Position.Value.ToString(CultureInfo.InvariantCulture);
-        if (SpanStart != null && SpanEnd != null)
-            key += $"@{SpanStart}-{SpanEnd}";
         return key;
     }
 
@@ -50,13 +47,13 @@ internal sealed record SourceKey(string SourceId, string? HeadingPath, int? Span
     /// </summary>
     public static SourceKey Parse(string key)
     {
-        var (text, start, end) = WithoutSpan(key);
+        var text = key.Trim();
         var hash = text.IndexOf('#');
-        if (hash < 0 && start == null && LineForm(text) is var (source, lines))
-            return new SourceKey(NormalizeSourceId(source), null, null, null) { Lines = lines };
+        if (hash < 0 && LineForm(text) is var (source, lines))
+            return new SourceKey(NormalizeSourceId(source), null) { Lines = lines };
         if (hash < 0)
-            return new SourceKey(NormalizeSourceId(text), null, start, end);
-        return AtFragment(NormalizeSourceId(text[..hash]), text[(hash + 1)..], start, end);
+            return new SourceKey(NormalizeSourceId(text), null);
+        return AtFragment(NormalizeSourceId(text[..hash]), text[(hash + 1)..]);
     }
 
     /// <summary>
@@ -69,34 +66,20 @@ internal sealed record SourceKey(string SourceId, string? HeadingPath, int? Span
     /// </summary>
     public static IEnumerable<SourceKey> Readings(string key, Func<string, string>? relativize = null)
     {
-        var (text, start, end) = WithoutSpan(key);
-        if (start == null && LineForm(text) is var (source, lines) && Normalized(source, relativize) is { } lined)
-            yield return new SourceKey(lined, null, null, null) { Lines = lines };
+        var text = key.Trim();
+        if (LineForm(text) is var (source, lines) && Normalized(source, relativize) is { } lined)
+            yield return new SourceKey(lined, null) { Lines = lines };
         if (Normalized(text, relativize) is { } whole)
-            yield return new SourceKey(whole, null, start, end);
+            yield return new SourceKey(whole, null);
         for (var hash = text.LastIndexOf('#'); hash >= 0; hash = hash == 0 ? -1 : text.LastIndexOf('#', hash - 1))
         {
             if (Normalized(text[..hash], relativize) is { } id)
-                yield return AtFragment(id, text[(hash + 1)..], start, end);
+                yield return AtFragment(id, text[(hash + 1)..]);
         }
-    }
-
-    /// <summary>The key trimmed and without its span, and the span: <c>@start-end</c> after the key's last @.</summary>
-    private static (string Text, int? Start, int? End) WithoutSpan(string key)
-    {
-        var text = key.Trim();
-        var at = text.LastIndexOf('@');
-        if (at > 0)
-        {
-            var range = text[(at + 1)..].Split('-');
-            if (range.Length == 2 && int.TryParse(range[0], out var s) && int.TryParse(range[1], out var e))
-                return (text[..at], s, e);
-        }
-        return (text, null, null);
     }
 
     /// <summary>The key of a section or a piece of <paramref name="sourceId"/>: the fragment after the #, a position after its last @.</summary>
-    private static SourceKey AtFragment(string sourceId, string fragment, int? start, int? end)
+    private static SourceKey AtFragment(string sourceId, string fragment)
     {
         var whole = fragment.Trim();
         int? position = null;
@@ -106,7 +89,7 @@ internal sealed record SourceKey(string SourceId, string? HeadingPath, int? Span
             position = n;
             fragment = fragment[..mark];
         }
-        return new SourceKey(sourceId, fragment.Trim(), start, end) { Position = position, Fragment = whole };
+        return new SourceKey(sourceId, fragment.Trim()) { Position = position, Fragment = whole };
     }
 
     /// <summary>
