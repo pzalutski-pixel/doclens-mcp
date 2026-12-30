@@ -45,13 +45,15 @@ internal static class Composition
     /// <summary>
     /// The eval command: the server's own composition for each configuration it scores, read from the DOCLENS_*
     /// <paramref name="settings"/> with the configuration's own in their place, on the system's clock and logging
-    /// nothing, each run's index in a new directory under <paramref name="workRoot"/>.
+    /// nothing, each run's index in a new directory under <paramref name="workRoot"/> unless the command names one to
+    /// keep, and the model files where the server under those settings reads them.
     /// </summary>
     public static EvalCommand Evaluation(Func<string, string?> settings, string workRoot)
     {
         var time = TimeProvider.System;
-        var runner = new EvalRunner(settings, workRoot, time,
-            configured => Compose(configured, connectorFactory: null, time, NullLog.Instance));
+        var models = DataDirectory.ModelsFolder(DataDirectory.Resolve(DocLensConfig.Read(settings).DataDir));
+        var runner = new EvalRunner(settings, workRoot, time, configured => Compose(configured, connectorFactory: null, time,
+            NullLog.Instance, providerSet: Providers(configured, time, NullLog.Instance, models).Providers));
         return new EvalCommand(runner, EvalConfigurations.All, settings);
     }
 
@@ -99,13 +101,15 @@ internal static class Composition
         new(new IConnectorFactory[] { new FileSystemConnectorFactory() });
 
     /// <summary>
-    /// The model providers the configuration names, over one HTTP client and one store of model files in the
-    /// data directory's models folder, or in DOCLENS_MODEL_DIR. Nothing is downloaded, loaded or created here.
+    /// The model providers the configuration names, over one HTTP client and one store of model files in
+    /// <paramref name="models"/>, the data directory's models folder unless given, or in DOCLENS_MODEL_DIR. Nothing is
+    /// downloaded, loaded or created here.
     /// </summary>
-    private static (ModelStore Store, ProviderSet Providers) Providers(DocLensConfig config, TimeProvider time, ILog log)
+    private static (ModelStore Store, ProviderSet Providers) Providers(DocLensConfig config, TimeProvider time, ILog log,
+        string? models = null)
     {
         var http = ModelDownload.Client();
-        var store = new ModelStore(config.ModelDir, DataDirectory.ModelsFolder(DataDirectory.Resolve(config.DataDir)),
+        var store = new ModelStore(config.ModelDir, models ?? DataDirectory.ModelsFolder(DataDirectory.Resolve(config.DataDir)),
             new ModelDownload(http, time));
         var runtime = new LlamaRuntime(store, config.EmbedThreads, log);
         var (embedder, embedderOff) = ProviderSet.Embedding(config, runtime, http, time, log);

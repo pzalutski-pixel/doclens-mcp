@@ -28,7 +28,7 @@ public sealed class CommandLineTests
         stderr.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Should().Equal(
             "usage: doclens (an MCP server over stdio, configured by DOCLENS_* environment variables) | "
             + "doclens eval <fixture-dir> [--corpus <folder>] [--baseline <file>] [--write-baseline <file>] "
-            + "[--configurations <file>] [--only <name,...>] [--json] | "
+            + "[--configurations <file>] [--only <name,...>] [--data <folder>] [--json] | "
             + "doclens models [--check]");
         Directory.EnumerateFileSystemEntries(corpus.DataDir).Should().BeEmpty("the refused command starts no server and opens no index");
     }

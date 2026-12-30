@@ -1,0 +1,191 @@
+{
+  "fixture": "rfcs",
+  "setups": [
+    {
+      "cut": "approximate tokens of four characters, at most 400 a piece",
+      "model": null,
+      "configurations": {
+        "keyword": {
+          "pageSize": 20,
+          "kinds": {
+            "question": {
+              "recall@8": 0.7031,
+              "recall@20": 0.8314,
+              "mrr": 0.5757,
+              "ndcg@10": 0.5639
+            },
+            "reworded": {
+              "recall@8": 0.3908,
+              "recall@20": 0.4994,
+              "mrr": 0.4423,
+              "ndcg@10": 0.3656
+            },
+            "misspelled": {
+              "recall@8": 0.5425,
+              "recall@20": 0.6661,
+              "mrr": 0.4717,
+              "ndcg@10": 0.4373
+            },
+            "overall": {
+              "recall@8": 0.5455,
+              "recall@20": 0.6656,
+              "mrr": 0.4966,
+              "ndcg@10": 0.4556
+            }
+          }
+        },
+        "fuzzy": {
+          "pageSize": 20,
+          "kinds": {
+            "question": {
+              "recall@8": 0.7031,
+              "recall@20": 0.8314,
+              "mrr": 0.5757,
+              "ndcg@10": 0.5639
+            },
+            "reworded": {
+              "recall@8": 0.3908,
+              "recall@20": 0.4994,
+              "mrr": 0.4423,
+              "ndcg@10": 0.3656
+            },
+            "misspelled": {
+              "recall@8": 0.5883,
+              "recall@20": 0.8008,
+              "mrr": 0.5461,
+              "ndcg@10": 0.5139
+            },
+            "overall": {
+              "recall@8": 0.5607,
+              "recall@20": 0.7106,
+              "mrr": 0.5214,
+              "ndcg@10": 0.4811
+            }
+          }
+        }
+      }
+    },
+    {
+      "cut": "the tokens of bge-small-en-v1.5 (995443edec02), at most 400 a piece within a window of 512",
+      "model": "bge-small-en-v1.5",
+      "configurations": {
+        "keyword": {
+          "pageSize": 20,
+          "kinds": {
+            "question": {
+              "recall@8": 0.66,
+              "recall@20": 0.8289,
+              "mrr": 0.5322,
+              "ndcg@10": 0.5223
+            },
+            "reworded": {
+              "recall@8": 0.3792,
+              "recall@20": 0.5181,
+              "mrr": 0.4193,
+              "ndcg@10": 0.3429
+            },
+            "misspelled": {
+              "recall@8": 0.5139,
+              "recall@20": 0.6511,
+              "mrr": 0.4474,
+              "ndcg@10": 0.4131
+            },
+            "overall": {
+              "recall@8": 0.5177,
+              "recall@20": 0.666,
+              "mrr": 0.4663,
+              "ndcg@10": 0.4261
+            }
+          }
+        },
+        "fuzzy": {
+          "pageSize": 20,
+          "kinds": {
+            "question": {
+              "recall@8": 0.66,
+              "recall@20": 0.8289,
+              "mrr": 0.5322,
+              "ndcg@10": 0.5223
+            },
+            "reworded": {
+              "recall@8": 0.3792,
+              "recall@20": 0.5181,
+              "mrr": 0.4193,
+              "ndcg@10": 0.3429
+            },
+            "misspelled": {
+              "recall@8": 0.5869,
+              "recall@20": 0.7811,
+              "mrr": 0.5191,
+              "ndcg@10": 0.4895
+            },
+            "overall": {
+              "recall@8": 0.542,
+              "recall@20": 0.7094,
+              "mrr": 0.4902,
+              "ndcg@10": 0.4516
+            }
+          }
+        },
+        "vector": {
+          "pageSize": 20,
+          "kinds": {
+            "question": {
+              "recall@8": 0.6464,
+              "recall@20": 0.7797,
+              "mrr": 0.527,
+              "ndcg@10": 0.5012
+            },
+            "reworded": {
+              "recall@8": 0.3975,
+              "recall@20": 0.5558,
+              "mrr": 0.3099,
+              "ndcg@10": 0.3013
+            },
+            "misspelled": {
+              "recall@8": 0.4631,
+              "recall@20": 0.6514,
+              "mrr": 0.3762,
+              "ndcg@10": 0.3587
+            },
+            "overall": {
+              "recall@8": 0.5023,
+              "recall@20": 0.6623,
+              "mrr": 0.4043,
+              "ndcg@10": 0.3871
+            }
+          }
+        },
+        "hybrid": {
+          "pageSize": 20,
+          "kinds": {
+            "question": {
+              "recall@8": 0.7322,
+              "recall@20": 0.8275,
+              "mrr": 0.5703,
+              "ndcg@10": 0.5686
+            },
+            "reworded": {
+              "recall@8": 0.4608,
+              "recall@20": 0.6572,
+              "mrr": 0.4398,
+              "ndcg@10": 0.3839
+            },
+            "misspelled": {
+              "recall@8": 0.6661,
+              "recall@20": 0.8289,
+              "mrr": 0.5462,
+              "ndcg@10": 0.5116
+            },
+            "overall": {
+              "recall@8": 0.6197,
+              "recall@20": 0.7712,
+              "mrr": 0.5187,
+              "ndcg@10": 0.488
+            }
+          }
+        }
+      }
+    }
+  ]
+}

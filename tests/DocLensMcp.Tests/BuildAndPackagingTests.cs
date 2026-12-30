@@ -307,7 +307,7 @@ public sealed class BuildAndPackagingTests
     }
 
     /// <summary>
-    /// The suite never loads llama.cpp: its tests use stand-in models. So every
+    /// The suite's Test step never loads llama.cpp: its tests use stand-in models. So every
     /// CI job that publishes a binary or installs the tool has it fetch the
     /// default model itself and run it once, and fails on "did not load"; the
     /// release does the same for the linux-x64 binary and the linux-x64 tool it
@@ -341,6 +341,30 @@ public sealed class BuildAndPackagingTests
             "the tool is installed from the packages this run made, and from no feed");
         release.Should().Contain("for BIN in ./publish/linux-x64/doclens \"$RUNNER_TEMP/tool/doclens\"; do");
         release.Should().Contain("if echo \"$out\" | grep -q 'did not load'; then echo \"::error::$BIN did not load llama.cpp\"; exit 1; fi");
+    }
+
+    /// <summary>
+    /// What a user runs is tested with the model a user runs. Every job that tests the source runs the tests
+    /// marked <see cref="ModelFactAttribute"/> once more with the model there, and fails when none passed, which is how
+    /// a skip or a filter that finds nothing shows; and one job scores every fixture with it, at the pinned actions.
+    /// </summary>
+    [Fact]
+    public void Ci_RunsTheModelTestsWithTheModel_AndScoresEveryFixtureWithIt()
+    {
+        var jobs = CiJobs();
+        var tested = jobs.Single(j => j.Name == "build-and-test").Lines;
+        var test = tested.IndexOf("- name: Test with the default embedding model");
+        test.Should().BeGreaterThan(tested.IndexOf("- name: Load the default embedding model in the published binary"),
+            "that step leaves the model where this one reads it");
+        var step = tested.Skip(test + 1).TakeWhile(l => !l.StartsWith("- name: ", StringComparison.Ordinal)).ToList();
+        step.Should().Contain($"{ModelFactAttribute.Variable}: ${{{{ runner.temp }}}}/doclens-data/models");
+        step.Should().Contain(l => l.Contains($"--filter 'FullyQualifiedName~{nameof(Mcp.RealModelTests)}'", StringComparison.Ordinal));
+        step.Should().Contain(l => l.StartsWith("echo \"$out\" | grep -Eq 'Passed: +[1-9]' || {", StringComparison.Ordinal));
+
+        var eval = jobs.Single(j => j.Name == "eval-with-model").Lines;
+        eval.Should().Contain("run: bash eval/run.sh");
+        eval.Where(l => l.StartsWith("uses: actions/cache@", StringComparison.Ordinal)).Should().HaveCount(2, "the model and the vectors")
+            .And.AllBe("uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0");
     }
 
     /// <summary>
