@@ -7,7 +7,7 @@ namespace DocLensMcp.Tests;
 /// <summary>
 /// A search given a path looks in that folder or document alone, in every list before it is cut, so a small folder still
 /// fills a page. The path is a source id or the folders one starts with, written any way a path is; one that names nothing
-/// is an error. The topic embedder ranks every piece for any question, nearest first, as a model does.
+/// is an error, and a key names its document. The topic embedder ranks every piece for any question, nearest first, as a model does.
 /// </summary>
 public sealed class SearchPathTests : IDisposable
 {
@@ -48,6 +48,31 @@ public sealed class SearchPathTests : IDisposable
             .Should().Equal("docs/a/deep/two.md", "docs/a/one.md");
     }
 
+    /// <summary>
+    /// A key get takes, given as a path, names its document, wherever the # of a name and of a heading stand; a folder or a
+    /// document whose own name holds the # is itself.
+    /// </summary>
+    [Theory]
+    [InlineData("docs/a.md#Note", "docs/a.md")]
+    [InlineData("docs/a.md#Note / Deep@2", "docs/a.md")]
+    [InlineData("docs/a.md:3-3", "docs/a.md")]
+    [InlineData("<corpus>/docs/a/one.md#Note@1", "docs/a/one.md")]
+    [InlineData("issue #7.md", "issue #7.md")]
+    [InlineData("issue #7.md#Note / C#", "issue #7.md")]
+    [InlineData("C#", "C#/five.md")]
+    [InlineData("C#/five.md#Note", "C#/five.md")]
+    public async Task AKey_NamesItsDocument(string path, string document)
+    {
+        _corpus.WriteSource("issue #7.md", "# Note\n\nThe apple of issue seven.\n");
+        _corpus.WriteSource("C#/five.md", "# Note\n\nThe apple in a folder.\n");
+        using var tools = await LoadedAsync();
+        path = path.Replace("<corpus>", _corpus.Root, StringComparison.Ordinal);
+
+        (await AskAsync(tools, path))["data"]!["passages"]!.Select(p => p["key"]!.Value<string>()).Should().Equal(document + "#Note@1");
+        var map = TestCorpus.Data(await tools.MapAsync(CancellationToken.None, path: path));
+        map["documents"]!.Select(d => d["source"]!.Value<string>()).Should().Equal(document);
+    }
+
     [Theory]
     [InlineData("docs/a.md", "docs/a.md")]
     [InlineData(@"docs\a\deep\two.md", "docs/a/deep/two.md")]
@@ -79,7 +104,6 @@ public sealed class SearchPathTests : IDisposable
     [InlineData("docs/a/one")]
     [InlineData("Docs/A")]
     [InlineData("docs/../docs/a")]
-    [InlineData("docs/a/one.md#Note")]
     [InlineData("/docs/a\0")]
     public async Task APathThatNamesNothing_IsAnError(string path)
     {

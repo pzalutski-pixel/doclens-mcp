@@ -8,8 +8,8 @@ internal sealed record ResolvedScope(Scope Scope, DocLensError? Error);
 
 /// <summary>
 /// Reads the path argument of a tool against the documents the open corpus holds: a folder or a document of it, or the
-/// whole corpus when no path is given. A path that names neither is an error that gives the folders and documents closest
-/// to it, made here for every tool that takes one.
+/// whole corpus when no path is given. A key names its document. A path that names none of these is an error that gives the
+/// folders and documents closest to it, made here for every tool that takes one.
 /// </summary>
 internal sealed class ScopeResolver
 {
@@ -26,6 +26,7 @@ internal sealed class ScopeResolver
     public ResolvedScope Resolve(string? path) =>
         Scope.Of(path ?? "", Corpus.Keys.Relativize) is { } scope && (scope.IsCorpus || Corpus.Sources.AnyIn(scope))
             ? new ResolvedScope(scope, null)
+            : KeyedSource.Find(path ?? "", Corpus) is var (_, source) ? new ResolvedScope(new Scope(source.Id), null)
             : new ResolvedScope(Scope.Corpus, Unknown(path ?? ""));
 
     private DocLensError Unknown(string path)
@@ -37,7 +38,10 @@ internal sealed class ScopeResolver
             Code = ErrorCodes.SourceNotFound,
             Message = $"No folder or document '{QuotedText.Of(path)}' in the corpus",
             Hint = "path is a source id as map lists it, or the folders one starts with, such as docs/design; leave it out for the whole corpus.",
-            Context = ClosestIds.To(Scope.Of(path, Corpus.Keys.Relativize)?.Path ?? path, foldersToo, Corpus.Keys)
+            // What a key names is before its first #, unless that is in the name itself.
+            Context = new[] { path.Split('#')[0], path }.Distinct(StringComparer.Ordinal)
+                .Select(asked => ClosestIds.To(Scope.Of(asked, Corpus.Keys.Relativize)?.Path ?? asked, foldersToo, Corpus.Keys))
+                .FirstOrDefault(closest => closest != null)
         };
     }
 

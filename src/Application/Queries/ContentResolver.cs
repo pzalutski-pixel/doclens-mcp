@@ -40,22 +40,21 @@ internal sealed class ContentResolver
 
     public async Task<ResolvedContent> ResolveAsync(string key, int cap, CancellationToken cancellationToken)
     {
-        SourceKey parsed;
-        SourceRow? source;
-        try
+        const string Ids = "Source ids are forward-slash paths relative to the corpus root, as listed by map.";
+        if (KeyedSource.Find(key, Corpus) is not var (parsed, source))
         {
-            (parsed, source) = Read(key);
+            try
+            {
+                var missing = SourceKey.Parse(key).SourceId;
+                return Failed(ErrorCodes.SourceNotFound, $"No source '{QuotedText.Of(missing)}' in the corpus", Ids,
+                    ClosestIds.To(missing, Corpus.Sources.Ids(), Corpus.Keys));
+            }
+            catch (ArgumentException ex)
+            {
+                // An id the corpus could not hold is a bad argument, not a missing source.
+                return Failed(ErrorCodes.InvalidParameter, ex.Message, Ids);
+            }
         }
-        catch (ArgumentException ex)
-        {
-            // An id the corpus could not hold is a bad argument, not a missing source.
-            return Failed(ErrorCodes.InvalidParameter, ex.Message,
-                "Source ids are forward-slash paths relative to the corpus root, as listed by map.");
-        }
-        if (source == null)
-            return Failed(ErrorCodes.SourceNotFound, $"No source '{QuotedText.Of(parsed.SourceId)}' in the corpus",
-                "Source ids are forward-slash paths relative to the corpus root, as listed by map.",
-                ClosestIds.To(parsed.SourceId, Corpus.Sources.Ids(), Corpus.Keys));
         if (parsed.Lines is { } lines)
             return await LineReader.ReadAsync(_corpus.Current ?? throw new CorpusNotLoadedException(), source, lines, cap, cancellationToken);
 
@@ -72,22 +71,6 @@ internal sealed class ContentResolver
                 return NotFound($"No piece @{position} under the heading '{QuotedText.Of(parsed.HeadingPath)}' in {QuotedText.Of(parsed.SourceId)}", sections);
         }
         return OneSection(source, sections, parsed.HeadingPath, parsed, cap);
-    }
-
-    /// <summary>
-    /// The first reading of <paramref name="key"/> whose source id names a document, with that document; or, when
-    /// none does, the key as <see cref="SourceKey.Parse"/> reads it, whose source id the missing source is reported by. A
-    /// source id written as a full path inside the corpus is read as its relative id.
-    /// </summary>
-    private (SourceKey Key, SourceRow? Source) Read(string key)
-    {
-        var keys = Corpus.Keys;
-        foreach (var reading in SourceKey.Readings(key, keys.Relativize))
-        {
-            if (Corpus.Sources.Find(reading.SourceId) is { } source)
-                return (reading, source);
-        }
-        return (SourceKey.Parse(key), null);
     }
 
     private ResolvedContent WholeDocument(SourceRow source, IReadOnlyList<DocumentSection> sections, int cap)
