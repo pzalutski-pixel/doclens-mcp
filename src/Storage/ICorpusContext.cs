@@ -7,7 +7,7 @@ namespace DocLensMcp.Storage;
 /// </summary>
 internal interface ICorpusContext
 {
-    /// <summary>The stable id this corpus is indexed under; the index file is named for it.</summary>
+    /// <summary>The stable id of this corpus, which names its folder in the data directory.</summary>
     string CorpusId { get; }
 
     /// <summary>Where the documents came from: a directory on this machine.</summary>
@@ -19,7 +19,7 @@ internal interface ICorpusContext
 
     MetaRepository Meta { get; }
 
-    /// <summary>The pieces as the embedding worker reads them, and its leases.</summary>
+    /// <summary>The pieces as the embedding worker reads them.</summary>
     EmbeddingRepository Embeddings { get; }
 
     /// <summary>What takes the text a sync deleted or replaced out of the index's files.</summary>

@@ -5,7 +5,7 @@ using Microsoft.Data.Sqlite;
 namespace DocLensMcp.Tests;
 
 // The index is a cache of the sources, and a cache is rebuilt, never repaired. An index of another
-// schema version is discarded and built again with one Information line saying why, and then
+// schema version is emptied and built again with one warning saying why, and then
 // answers as a fresh build does.
 public sealed class IndexRebuildTests : IDisposable
 {
@@ -13,8 +13,7 @@ public sealed class IndexRebuildTests : IDisposable
 
     public void Dispose() => _handbook.Dispose();
 
-    private string IndexFile => DataDirectory.IndexFile(DataDirectory.Resolve(_handbook.DataDir),
-        DataDirectory.CorpusIdFor(Path.GetFullPath(_handbook.Root)), BuildIdentity.Current, PieceSizing.Approximate.Cut);
+    private string IndexFile => _handbook.IndexFile();
 
     private static readonly Regex _timestamp = new(@"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?Z", RegexOptions.Compiled);
 
@@ -58,8 +57,8 @@ public sealed class IndexRebuildTests : IDisposable
         answers.Should().Be(await AnswersAsync(fresh), "a rebuilt index answers as a fresh build does");
         reopened.Store.Scalar<long>("SELECT count(*) FROM sqlite_master WHERE name = 'undeclared'").Should().Be(0,
             "a rebuild keeps nothing of the index it discarded");
-        log.Lines.Where(l => l.StartsWith("Information: index: ", StringComparison.Ordinal)).Should().Equal(
-            $"Information: index: {IndexFile.Replace('\\', '/')} was discarded and is rebuilt from the sources: "
+        log.Lines.Where(l => l.StartsWith("Warning: index: ", StringComparison.Ordinal)).Should().Equal(
+            $"Warning: index: {IndexFile.Replace('\\', '/')} cannot be used and is built again from the documents: "
             + $"it was built at schema version {version} and this doclens builds version {CorpusSchema.Version}");
     }
 
@@ -75,7 +74,7 @@ public sealed class IndexRebuildTests : IDisposable
         using var reopened = await LoadAsync(log: log);
 
         reopened.LastSyncReport!.SourcesSkipped.Should().Be(4, "no source was read again");
-        log.Lines.Should().NotContain(l => l.StartsWith("Information: index: ", StringComparison.Ordinal));
+        log.Lines.Should().NotContain(l => l.Contains(": index: ", StringComparison.Ordinal));
     }
 
     /// <summary>The index an older build would have left at <paramref name="version"/>: the planted rows, stamped with that version.</summary>

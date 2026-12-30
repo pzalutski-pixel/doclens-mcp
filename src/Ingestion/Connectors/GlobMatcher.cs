@@ -41,6 +41,21 @@ internal static class GlobMatcher
         return false;
     }
 
+    /// <summary>
+    /// The patterns as one text, the same for every spelling of one set of them: each once, in a fixed order, and without case
+    /// where they match without it. No pattern holds the comma they are joined by, which separates them in a setting.
+    /// </summary>
+    public static string SetOf(IReadOnlyList<string> patterns) =>
+        string.Join(',', patterns.Select(Folded).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal));
+
+    private static string Folded(string pattern)
+    {
+        var segments = pattern.Split('/');
+        FoldExtension(segments);
+        var folded = string.Join('/', segments);
+        return _comparison == StringComparison.OrdinalIgnoreCase ? folded.ToUpperInvariant() : folded;
+    }
+
     public static bool Matches(string pattern, string path)
     {
         var patternSegments = pattern.Split('/');

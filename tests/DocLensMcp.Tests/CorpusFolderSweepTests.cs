@@ -13,11 +13,7 @@ public sealed class CorpusFolderSweepTests : IDisposable
 
     public void Dispose() => _handbook.Dispose();
 
-    private string DataDir => DataDirectory.Resolve(_handbook.DataDir);
-
-    private string CorpusId => DataDirectory.CorpusIdFor(Path.GetFullPath(_handbook.Root));
-
-    private string Folder => DataDirectory.CorpusFolder(DataDir, CorpusId);
+    private string Folder => _handbook.Folder;
 
     /// <summary>A build of doclens over the handbook, loaded.</summary>
     private async Task<TestTools> LoadAsync(string build)
@@ -29,7 +25,7 @@ public sealed class CorpusFolderSweepTests : IDisposable
 
     /// <summary>The handbook's folder swept as a server of the test build, cutting approximately with no embedding profile, opens it.</summary>
     private IReadOnlyList<SweptFile> Sweep() =>
-        CorpusFolderSweep.Sweep(Folder, _handbook.Config.Build, PieceSizing.Approximate.Cut, null, TestCorpus.FixedNow);
+        CorpusFolderSweep.Sweep(Folder, Path.GetFileName(_handbook.IndexFile()), null, TestCorpus.FixedNow);
 
     private static SqliteConnection Open(string path)
     {
@@ -107,8 +103,8 @@ public sealed class CorpusFolderSweepTests : IDisposable
     [Fact]
     public async Task ALoad_KeepsAnIndexNamedDatabaseHoldingOtherTables_AndLeavesNoLockBesideIt()
     {
-        var stale = PlantIndex("index.build-bbbbbbbbbbbb.db", 30);
-        var photos = PlantPhotos("index.build-0123456789ab.db", 30);
+        var stale = PlantIndex("index.bbbbbbbbbbbb.db", 30);
+        var photos = PlantPhotos("index.0123456789ab.db", 30);
 
         using (await LoadAsync("1.0.0/aaaa"))
         {
@@ -130,15 +126,15 @@ public sealed class CorpusFolderSweepTests : IDisposable
     [Fact]
     public void TheSweep_TouchesNothingItCannotProve_NotALockBesideIt_NorAWalDatabasesSidecars()
     {
-        var photos = PlantPhotos("index.build-aaaaaaaaaaaa.db", 30);
+        var photos = PlantPhotos("index.aaaaaaaaaaaa.db", 30);
         var userLock = photos + IndexLock.Suffix;
         File.WriteAllText(userLock, "the user's own");
         Aged(userLock, 30);
-        PlantWalNotes("index.build-cccccccccccc.db");
+        PlantWalNotes("index.cccccccccccc.db");
         PlantWalNotes("vectors-aaaaaaaaaaaa-v0.db");
         var before = Directory.EnumerateFiles(Folder).Order(StringComparer.Ordinal).ToDictionary(f => f, Fingerprint);
-        before.Keys.Select(Path.GetFileName).Should().Equal("index.build-aaaaaaaaaaaa.db", "index.build-aaaaaaaaaaaa.db.lock",
-            "index.build-cccccccccccc.db", "vectors-aaaaaaaaaaaa-v0.db");
+        before.Keys.Select(Path.GetFileName).Should().Equal("index.aaaaaaaaaaaa.db", "index.aaaaaaaaaaaa.db.lock",
+            "index.cccccccccccc.db", "vectors-aaaaaaaaaaaa-v0.db");
 
         Sweep().Should().BeEmpty();
 
@@ -154,7 +150,7 @@ public sealed class CorpusFolderSweepTests : IDisposable
     [Fact]
     public async Task AnIndexAServerHasOpen_IsHeldAgainstTheSweep()
     {
-        var index = DataDirectory.IndexFile(DataDir, CorpusId, "1.0.0/aaaa", PieceSizing.Approximate.Cut);
+        var index = _handbook.IndexFile(_handbook.Config with { Build = "1.0.0/aaaa" });
         using (var first = await LoadAsync("1.0.0/aaaa"))
         {
             using (var second = await LoadAsync("1.0.0/aaaa"))
@@ -179,7 +175,7 @@ public sealed class CorpusFolderSweepTests : IDisposable
     [Fact]
     public async Task AnIndexOfAnotherBuildThatAServerHolds_StaysThroughALoad_AndGoesOnceLetGo()
     {
-        var stale = PlantIndex("index.build-bbbbbbbbbbbb.db", 30);
+        var stale = PlantIndex("index.bbbbbbbbbbbb.db", 30);
         using (IndexLock.Keep(stale, TimeProvider.System, CancellationToken.None))
         {
             using (await LoadAsync("1.0.0/aaaa"))

@@ -170,11 +170,8 @@ public class UnitRepositoryTests : RepositoryTestBase
 public class MetaRepositoryTests : RepositoryTestBase
 {
     [Fact]
-    public void LoadCorpus_RecordsWhatWasOpened()
+    public void LoadCorpus_RecordsWhenItWasVerified()
     {
-        Open.Meta.CorpusPath.Should().Be(Corpus.Root.Replace('\\', '/'));
-        Open.Meta.Connector.Should().Be("filesystem");
         Open.Meta.LastVerifiedAt.Should().Be("2026-09-18T12:00:00.000Z");
-        Open.Meta.CorpusId.Should().Be(Open.CorpusId);
     }
 }

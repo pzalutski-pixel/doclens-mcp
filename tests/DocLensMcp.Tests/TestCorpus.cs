@@ -91,6 +91,19 @@ internal sealed class TestCorpus : IDisposable
     /// <summary>The directory that holds the corpus and, for an eval fixture, its gold.</summary>
     public string FixtureDir => _tempBase;
 
+    /// <summary>The corpus's own folder in the data directory.</summary>
+    public string Folder => DataDirectory.CorpusFolder(DataDir, DataDirectory.CorpusIdFor(Root));
+
+    /// <summary>
+    /// The index of a server set as <paramref name="config"/> says, this copy's own settings when not given, its pieces cut
+    /// approximately unless <paramref name="cut"/> says how.
+    /// </summary>
+    public string IndexFile(DocLensConfig? config = null, string? cut = null)
+    {
+        var location = CorpusLocation.Resolve(Root, null, DataDir).Location!;
+        return Path.Combine(location.Folder, location.Index(config ?? Config, cut ?? PieceSizing.Approximate.Cut).FileName);
+    }
+
     public string SourcePath(string sourceId) => Path.Combine(Root, sourceId.Replace('/', Path.DirectorySeparatorChar));
 
     public TestTools NewTools(Func<string, ISourceConnector>? connectorFactory = null, Func<DateTimeOffset>? clock = null) =>

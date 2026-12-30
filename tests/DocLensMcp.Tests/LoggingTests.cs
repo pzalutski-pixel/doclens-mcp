@@ -228,13 +228,12 @@ public sealed class LoggingTests : IDisposable
     }
 
     /// <summary>
-    /// Storage may depend on Domain alone, so CorpusStore states why it discarded an index and the
-    /// catalog that opened it writes it: an index is a cache, rebuilt rather than repaired, and the
-    /// one line that says so names the file and the reason. Without it, nobody would know their index
-    /// had been rebuilt.
+    /// An index's name says all that decides what it holds, so a file that is not that index was damaged
+    /// or changed by something else. It is a cache, built again rather than repaired, and one warning
+    /// names the file and the reason. Without it, nobody would know why the load read every document.
     /// </summary>
     [Fact]
-    public async Task ARebuiltIndex_IsOneInformationLineFromTheCatalog()
+    public async Task AnIndexBuiltAgain_IsOneWarning()
     {
         using (var first = new TestTools(_corpus.Config, () => TestCorpus.FixedNow))
         {
@@ -242,8 +241,7 @@ public sealed class LoggingTests : IDisposable
         }
         Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
 
-        var file = DataDirectory.IndexFile(DataDirectory.Resolve(_corpus.Config.DataDir),
-            DataDirectory.CorpusIdFor(Path.GetFullPath(_corpus.Root)), _corpus.Config.Build, PieceSizing.Approximate.Cut);
+        var file = _corpus.IndexFile();
         using (var raw = new Microsoft.Data.Sqlite.SqliteConnection(
                    new Microsoft.Data.Sqlite.SqliteConnectionStringBuilder { DataSource = file, Pooling = false }.ConnectionString))
         {
@@ -258,11 +256,9 @@ public sealed class LoggingTests : IDisposable
         using var tools = new TestTools(_corpus.Config, () => TestCorpus.FixedNow, log: log);
         await tools.LoadCorpusAsync(_corpus.Root, null, CancellationToken.None);
 
-        log.Lines.Should().ContainSingle(l => l.StartsWith("Information: index: ", StringComparison.Ordinal))
-            .Which.Should().Be($"Information: index: {file.Replace('\\', '/')} was discarded and is rebuilt from the sources: "
+        log.Lines.Should().ContainSingle(l => l.StartsWith("Warning: ", StringComparison.Ordinal))
+            .Which.Should().Be($"Warning: index: {file.Replace('\\', '/')} cannot be used and is built again from the documents: "
                 + "it is missing table(s) units");
-        log.Lines.Should().NotContain(l => l.StartsWith("Warning: ", StringComparison.Ordinal),
-            "a cache that is rebuilt is not something anybody has to act on");
     }
 
     // ---- the ingestion pipeline: one line per changed source, one summary ---

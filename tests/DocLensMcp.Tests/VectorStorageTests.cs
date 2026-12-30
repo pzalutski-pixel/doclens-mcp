@@ -47,11 +47,11 @@ public sealed class VectorStorageTests : IDisposable
         var file = DataDirectory.VectorCacheFile(DataDir, "notes-0123abcd", ModelProfiles.BgeSmall.Identity);
 
         Path.GetDirectoryName(file).Should().Be(DataDirectory.CorpusFolder(DataDir, "notes-0123abcd"));
-        Path.GetFileName(file).Should().Be($"vectors-{ModelProfiles.BgeSmall.Identity[..12]}-v1.db");
+        Path.GetFileName(file).Should().Be($"vectors-{ModelProfiles.BgeSmall.Identity[..12]}-v2.db");
         DataDirectory.VectorCacheFormat(Path.GetFileName(file)).Should().BeTrue();
         DataDirectory.VectorCacheFormat("vectors-0123456789ab-v0.db").Should().BeFalse();
-        DataDirectory.VectorCacheFormat("index.build-0123456789ab.db").Should().BeNull();
-        DataDirectory.VectorCacheFormat("vectors-NOTHEXNOTHEX-v1.db").Should().BeNull();
+        DataDirectory.VectorCacheFormat("index.0123456789ab.db").Should().BeNull();
+        DataDirectory.VectorCacheFormat("vectors-NOTHEXNOTHEX-v2.db").Should().BeNull();
         DataDirectory.VectorCacheFormat("vectors-0123456789ab.db").Should().BeNull();
     }
 
@@ -59,7 +59,7 @@ public sealed class VectorStorageTests : IDisposable
     [Fact]
     public void ACache_KeepsVectorsByKey_AndResetsAFileOfAnotherProfile()
     {
-        var file = Path.Combine(DataDir, "vectors-aaaaaaaaaaaa-v1.db");
+        var file = Path.Combine(DataDir, "vectors-aaaaaaaaaaaa-v2.db");
         var said = new List<string>();
         using (var cache = new VectorCache(file, "profile-a", said.Add))
         {
@@ -78,7 +78,7 @@ public sealed class VectorStorageTests : IDisposable
     [Fact]
     public void APrune_KeepsWhatIsUsed_AndDeletesWhatIsNot()
     {
-        using var cache = new VectorCache(Path.Combine(DataDir, "vectors-aaaaaaaaaaaa-v1.db"), "profile-a", _ => { });
+        using var cache = new VectorCache(Path.Combine(DataDir, "vectors-aaaaaaaaaaaa-v2.db"), "profile-a", _ => { });
         cache.Keep(new[] { ("old-used", Unit(1, 0)), ("old-unused", Unit(0, 1)) }, "2026-08-01T00:00:00.000Z");
 
         cache.Prune(new[] { "old-used" }, "2026-09-18T12:00:00.000Z", "2026-09-04T12:00:00.000Z").Should().Be(1);
@@ -108,10 +108,10 @@ public sealed class VectorStorageTests : IDisposable
         var folder = DataDirectory.CorpusFolder(DataDir, CorpusId);
         var inUse = PlantCache(folder, DataDirectory.VectorCacheFileName(embedder.Identity), 20, embedder.Identity);
         var otherFormat = PlantCache(folder, "vectors-bbbbbbbbbbbb-v0.db", 15);
-        var dropped = PlantCache(folder, "vectors-aaaaaaaaaaaa-v1.db", 15);
-        var recent = PlantCache(folder, "vectors-cccccccccccc-v1.db", 13);
-        var anotherCorpus = PlantCache(DataDirectory.CorpusFolder(DataDir, "gone-22222222"), "vectors-aaaaaaaaaaaa-v1.db", 30);
-        var inTheRoot = PlantCache(DataDir, "vectors-aaaaaaaaaaaa-v1.db", 30);
+        var dropped = PlantCache(folder, "vectors-aaaaaaaaaaaa-v2.db", 15);
+        var recent = PlantCache(folder, "vectors-cccccccccccc-v2.db", 13);
+        var anotherCorpus = PlantCache(DataDirectory.CorpusFolder(DataDir, "gone-22222222"), "vectors-aaaaaaaaaaaa-v2.db", 30);
+        var inTheRoot = PlantCache(DataDir, "vectors-aaaaaaaaaaaa-v2.db", 30);
         var log = new FakeLog();
 
         using (var tools = FakeEmbedder.Tools(_handbook.Config, embedder, log: log))

@@ -150,8 +150,8 @@ internal static class Composition
         // The record the server keeps in its corpus's folder, the one server per corpus each client keeps, and the watch for
         // a stop request and for the process that started the server.
         var guard = new ServerGuard(processTable ?? new ProcessTable(), time, config, log);
-        var catalog = new CorpusCatalog(corpus, sync, turn, embeddings, providers, guard, factory, connectors.WhatACorpusPathMayBe, formats,
-            statistics, new IndexMetaStamp(corpus), time, config, log);
+        var opener = new CorpusOpener(providers, factory, connectors.WhatACorpusPathMayBe, formats, time, config, log);
+        var catalog = new CorpusCatalog(corpus, opener, sync, turn, embeddings, guard, statistics, time, config, log);
         // Search merges its keyword lists with the vector list and reranks within its time box on the one clock.
         var search = new SearchService(corpus, config.Search, config.Keyword, new VectorList(corpus, providers),
             new SearchRerank(corpus, providers, time));

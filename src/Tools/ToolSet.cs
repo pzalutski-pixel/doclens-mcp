@@ -43,9 +43,15 @@ internal sealed class ToolSet : IDisposable
     /// <summary>Whether the startup auto-load is still running, so a call that ran out of time waiting can say why.</summary>
     public bool LoadingAtStart => _catalog.LoadingAtStart;
 
+    /// <summary>Why no corpus is open and what to do, once a load the server made by itself has failed; null before.</summary>
+    public DocLensError? NotLoaded => _catalog.NotLoaded;
+
+    /// <summary>Whether a call has met damage in the open corpus's index, which <see cref="CatchUpAsync"/> builds again.</summary>
+    public bool IndexDamaged => _catalog.IndexDamaged;
+
     /// <summary>
-    /// Before a call that verifies the corpus, under its budget: opens the corpus again with its embedding model when the
-    /// model's file has arrived since it was opened without it.
+    /// Before a call that verifies the corpus, under its budget: opens the corpus again when its index was found damaged since
+    /// it was opened, or with its embedding model when the model's file has arrived since it was opened without it.
     /// </summary>
     public Task CatchUpAsync(CallBudget budget) => _catalog.CatchUpAsync(budget);
 

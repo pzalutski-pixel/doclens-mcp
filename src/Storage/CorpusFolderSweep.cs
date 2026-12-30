@@ -7,21 +7,20 @@ namespace DocLensMcp.Storage;
 internal sealed record SweptFile(string Path, string What);
 
 /// <summary>
-/// What a server deletes from the folder of the corpus it opens, so indexes per build and cut and vector caches per profile
+/// What a server deletes from the folder of the corpus it opens, so indexes per identity and vector caches per profile
 /// cannot pile up, and never a file it cannot prove is that corpus's and unused. No file outside the folder is listed, read
 /// or deleted, so a server never touches another corpus's files. A name proves nothing: a file named as an index or a
 /// vector cache is proved doclens's by reads that write nothing (its SQLite header, then a read-only immutable open finding its tables and
 /// <c>meta</c> stamp) before its lock is taken.
 ///
-/// An index of another build, or of this build with its pieces cut another way, goes, with its log, shared memory and lock,
-/// once no write has touched it for <see cref="Unused"/> and the sweep can take its <see cref="IndexLock"/> alone; the index
-/// of this build and cut always stays. A
-/// vector cache of another format, or of a model profile other than the one configured, goes once unwritten for
+/// Any index but the one this server opens (one of another build of doclens, of pieces cut another way, or of other settings
+/// for which files are documents) goes, with its log, shared memory and lock, once no write has touched it for
+/// <see cref="Unused"/> and the sweep can take its <see cref="IndexLock"/> alone. A vector cache of another format, or of a model profile other than the one configured, goes once unwritten for
 /// <see cref="Unused"/>; the configured profile's cache always stays. The caller logs what was deleted.
 /// </summary>
 internal static class CorpusFolderSweep
 {
-    /// <summary>How long an index of another build or cut, or a cache of another format or profile, may sit unused before it goes.</summary>
+    /// <summary>How long an index of another identity, or a cache of another format or profile, may sit unused before it goes.</summary>
     public static readonly TimeSpan Unused = TimeSpan.FromDays(14);
 
     /// <summary>The files SQLite keeps beside a database, which go with it.</summary>
@@ -31,16 +30,14 @@ internal static class CorpusFolderSweep
     private static readonly byte[] _header = "SQLite format 3\0"u8.ToArray();
 
     /// <summary>
-    /// Sweeps <paramref name="folder"/>, one corpus's folder, as opened by <paramref name="build"/> cutting pieces as
-    /// <paramref name="cut"/> says, with the model profile whose identity is <paramref name="profile"/>, or none.
+    /// Sweeps <paramref name="folder"/>, one corpus's folder, as opened with the index named <paramref name="mine"/> and the
+    /// model profile whose identity is <paramref name="profile"/>, or none.
     /// </summary>
-    public static IReadOnlyList<SweptFile> Sweep(string folder, string build, string cut, string? profile, DateTimeOffset now)
+    public static IReadOnlyList<SweptFile> Sweep(string folder, string mine, string? profile, DateTimeOffset now)
     {
         if (!Directory.Exists(folder))
             return Array.Empty<SweptFile>();
         var before = (now - Unused).UtcDateTime;
-        var mine = DataDirectory.IndexFileName(build, cut);
-        var thisBuild = DataDirectory.BuildIndexPrefix(build) + DataDirectory.CutSegment;
         var inUse = profile == null ? null : DataDirectory.VectorCacheFileName(profile);
         var files = new DirectoryInfo(folder).EnumerateFiles("*.db").Where(f => f.Extension == ".db" && LastWritten(f) < before).ToList();
         var swept = new List<SweptFile>();
@@ -52,8 +49,7 @@ internal static class CorpusFolderSweep
                 ? "a vector cache of a model profile this corpus is not opened with"
                 : "a vector cache of another format, which no build of this format reads"));
         }
-        var indexes = files.Where(f => f.Name != mine
-                                       && f.Name.StartsWith(DataDirectory.IndexStem + DataDirectory.BuildSegment, StringComparison.Ordinal));
+        var indexes = files.Where(f => f.Name != mine && f.Name.StartsWith(DataDirectory.IndexStem, StringComparison.Ordinal));
         foreach (var file in indexes.Where(f => HoldsADocLensIndex(f.FullName)))
         {
             using var alone = IndexLock.TakeAlone(file.FullName);
@@ -62,9 +58,7 @@ internal static class CorpusFolderSweep
             file.Refresh();
             if (LastWritten(file) < before && TryDelete(file.FullName))
             {
-                swept.Add(new SweptFile(file.FullName, file.Name.StartsWith(thisBuild, StringComparison.Ordinal)
-                    ? "an index of this build of doclens whose pieces are cut another way"
-                    : "an index of another build of doclens"));
+                swept.Add(new SweptFile(file.FullName, "an index of another build of doclens or of other settings"));
                 alone.ReleaseAndDelete();
             }
         }

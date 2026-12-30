@@ -7,7 +7,7 @@ namespace DocLensMcp.Tests;
 // A load and a sync that leaves a piece without one start a run; it takes the corpus turn to choose and lease a batch,
 // lets it go while the model embeds, and takes it again to store. Vectors are kept in a cache beside the index by the
 // profile and the text they were made from, so an index rebuilt for any reason embeds nothing already embedded, and a
-// lease in the index keeps two servers on one corpus from embedding the same text.
+// lease in the cache keeps two servers on one corpus, whatever index each has, from embedding the same text.
 public sealed class EmbeddingWorkerTests : IDisposable
 {
     private readonly TestCorpus _corpus = TestCorpus.Copy();
@@ -122,9 +122,9 @@ public sealed class EmbeddingWorkerTests : IDisposable
         first.Texts.Should().HaveCount(8);
         second.Batches.Should().Be(0, "every text was embedded before, and the cache keeps it whatever index asks");
         (await Vectors(rebuilt))["embedded"]!.Value<int>().Should().Be(8);
-        var folder = DataDirectory.CorpusFolder(_corpus.DataDir, DataDirectory.CorpusIdFor(Path.GetFullPath(_corpus.Root)));
+        var folder = _corpus.Folder;
         Directory.GetFiles(folder, "*.db").Select(Path.GetFileName).Should().HaveCount(3)
-            .And.ContainSingle(name => name == "vectors-f00df00df00d-v1.db");
+            .And.ContainSingle(name => name == "vectors-f00df00df00d-v2.db");
     }
 
     /// <summary>Another profile embeds every text again, into a cache of its own, and the first profile's stays as it was.</summary>
@@ -147,9 +147,9 @@ public sealed class EmbeddingWorkerTests : IDisposable
         first.Texts.Should().HaveCount(8);
         other.Texts.Should().HaveCount(8, "no vector of the first profile is the second's");
         again.Batches.Should().Be(0, "the first profile's cache still holds every one of its vectors");
-        var folder = DataDirectory.CorpusFolder(_corpus.DataDir, DataDirectory.CorpusIdFor(Path.GetFullPath(_corpus.Root)));
+        var folder = _corpus.Folder;
         Directory.GetFiles(folder, "vectors-*.db").Select(Path.GetFileName).Order(StringComparer.Ordinal).Should()
-            .Equal("vectors-aaaaaaaaaaaa-v1.db", "vectors-bbbbbbbbbbbb-v1.db");
+            .Equal("vectors-aaaaaaaaaaaa-v2.db", "vectors-bbbbbbbbbbbb-v2.db");
     }
 
     /// <summary>
@@ -261,6 +261,60 @@ public sealed class EmbeddingWorkerTests : IDisposable
         (await Vectors(second))["embedded"]!.Value<int>().Should().Be(20);
     }
 
+    /// <summary>
+    /// Three servers of one folder, each set to list other files of it and so with an index of its own, share the vectors: at
+    /// once and after edits, each text is embedded once, by one of them, and each server holds every vector its pieces need.
+    /// </summary>
+    [Fact]
+    public async Task ServersThatListOtherFiles_EmbedEachTextOnceBetweenThem()
+    {
+        WriteNotes();
+        var embedders = Enumerable.Range(0, 3).Select(_ => new FakeEmbedder { Gate = new SemaphoreSlim(0) }).ToList();
+        var configs = new[]
+        {
+            _corpus.Config, _corpus.Config with { ExcludeGlobs = new[] { "docs/**" } }, _corpus.Config with { IncludeGlobs = new[] { "**/*.md" }, ExcludeGlobs = new[] { "notes/n1*" } }
+        };
+        var servers = new List<TestTools>();
+        try
+        {
+            for (var i = 0; i < 3; i++)
+            {
+                servers.Add(await LoadedAsync(embedders[i], configs[i]));
+                var embedder = embedders[i];
+                // The third finds the last four texts; each batch is held until every server has leased what it could.
+                await Eventually(() => embedder.Batches == 1, "the server leased a batch of its own");
+            }
+            servers.Select(s => s.Corpus.Index.FilePath).Should().OnlyHaveUniqueItems();
+            foreach (var embedder in embedders)
+                embedder.Gate!.Release(100);
+            await SettledWithEveryVectorAsync(servers);
+            embedders.SelectMany(e => e.Texts).Should().HaveCount(20).And.OnlyHaveUniqueItems();
+
+            for (var edit = 1; edit <= 5; edit++)
+            {
+                _corpus.WriteSource("notes/n01.md", $"Note 1 now says the queue drains in {edit * 100} minutes.\n");
+                foreach (var server in servers)
+                    TestCorpus.Data(await server.MapAsync(CancellationToken.None).WaitAsync(_bound));
+                await SettledWithEveryVectorAsync(servers);
+            }
+            embedders.SelectMany(e => e.Texts).Should().HaveCount(25).And.OnlyHaveUniqueItems();
+        }
+        finally
+        {
+            servers.ForEach(s => s.Dispose());
+            embedders.ForEach(e => e.Gate!.Dispose());
+        }
+    }
+
+    private static async Task SettledWithEveryVectorAsync(IReadOnlyList<TestTools> servers)
+    {
+        foreach (var server in servers)
+        {
+            await Settled(server);
+            (await Vectors(server))["waiting"]!.Value<int>().Should().Be(0);
+        }
+    }
+
     /// <summary>A text another holder's live lease covers is left to it; one whose lease expired is taken over.</summary>
     [Fact]
     public async Task ALiveLeaseIsLeftToItsHolder_AndAnExpiredOneIsTakenOver()
@@ -270,10 +324,14 @@ public sealed class EmbeddingWorkerTests : IDisposable
         {
             TestCorpus.Data(await off.LoadCorpusAsync(_corpus.Root, null, CancellationToken.None));
             keys = off.Corpus.Embeddings.TextKeys().Select(k => k.Key).Order(StringComparer.Ordinal).ToArray();
-            Lease(off, keys[0], TestCorpus.FixedNow.AddMinutes(-1));
-            Lease(off, keys[1], TestCorpus.FixedNow.AddHours(1));
         }
         var embedder = new FakeEmbedder();
+        using (var cache = new VectorCache(Path.Combine(_corpus.Folder, DataDirectory.VectorCacheFileName(embedder.Identity)), embedder.Identity, _ => { }))
+        {
+            var now = Timestamps.Format(TestCorpus.FixedNow.AddHours(-1));
+            cache.Claim(new[] { (keys[0], 8) }, "another server", now, Timestamps.Format(TestCorpus.FixedNow.AddMinutes(-1)));
+            cache.Claim(new[] { (keys[1], 8) }, "another server", now, Timestamps.Format(TestCorpus.FixedNow.AddHours(1)));
+        }
         using var tools = await LoadedAsync(embedder);
 
         await Eventually(() => embedder.Texts.Count == 7, "every text but the one leased elsewhere was embedded");
@@ -289,9 +347,5 @@ public sealed class EmbeddingWorkerTests : IDisposable
         vectors["waiting"]!.Value<int>().Should().Be(1, "the live lease's holder is embedding it");
         tools.Corpus.Vectors.Index!.Contains(keys[0]).Should().BeTrue("an expired lease is anyone's to take over");
         tools.Corpus.Vectors.Index.Contains(keys[1]).Should().BeFalse();
-
-        static void Lease(TestTools tools, string key, DateTimeOffset until) =>
-            tools.Store.Execute("INSERT INTO embedding_leases(profile, key, holder, expires_at) VALUES ($p, $k, 'emb_another_server', $u)",
-                ("$p", "f00df00df00d0001"), ("$k", key), ("$u", Timestamps.Format(until)));
     }
 }

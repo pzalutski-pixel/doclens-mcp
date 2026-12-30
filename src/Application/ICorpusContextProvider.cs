@@ -19,6 +19,6 @@ internal interface ICorpusContextProvider
     /// </summary>
     ICorpusContext Require();
 
-    /// <summary>Why the startup auto-load left no corpus open; null when it loaded one, or when none was configured.</summary>
+    /// <summary>Why a load the server made by itself, as at startup, left no corpus open; null when none failed.</summary>
     string? AutoLoadProblem { get; }
 }

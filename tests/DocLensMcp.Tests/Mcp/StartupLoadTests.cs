@@ -121,7 +121,7 @@ public sealed class StartupLoadTests : IDisposable
             await OneServerPerClientTests.InitializeAsync(first);
             await first.CloseAsync();
         }
-        var index = Directory.GetFiles(OneServerPerClientTests.Folder(handbook), "index.build-*.db").Should().ContainSingle().Subject;
+        var index = Directory.GetFiles(OneServerPerClientTests.Folder(handbook), "index.*.db").Should().ContainSingle().Subject;
         using var writer = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = index, Pooling = false }.ConnectionString);
         writer.Open();
         var holding = writer.BeginTransaction(deferred: false);

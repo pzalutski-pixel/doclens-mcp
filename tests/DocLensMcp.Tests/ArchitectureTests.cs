@@ -370,15 +370,16 @@ public partial class ArchitectureTests
         // PRAGMA and the DDL are storage decisions too, and Storage is where they are made: the store opens the index
         // and the schema declares it; the vector cache opens and declares its own file.
         SourceTree.InLayer("Storage").Where(f => SqlKeywordsIn(f).Contains("PRAGMA")).Select(f => f.Name)
-            .Should().BeEquivalentTo("CorpusStore.cs", "VectorCache.cs");
+            .Should().BeEquivalentTo("CorpusStore.cs", "VectorCacheStore.cs");
         SourceTree.InLayer("Storage").Where(f => SqlKeywordsIn(f).Contains("CREATE")).Select(f => f.Name)
-            .Should().BeEquivalentTo("CorpusSchema.cs", "VectorCache.cs");
+            .Should().BeEquivalentTo("CorpusSchema.cs", "VectorCacheStore.cs");
 
         // The rule is only meaningful while Storage does hold the queries.
         var storageSql = SourceTree.InLayer("Storage").Count(f => SqlKeywordsIn(f).Contains("SELECT"));
-        storageSql.Should().Be(6, "exactly these files under src/Storage hold a SELECT: the three "
+        storageSql.Should().Be(8, "exactly these files under src/Storage hold a SELECT: the three "
             + "repositories that query a table group (Source, Unit, Embedding), CorpusStore, which probes sqlite_master "
-            + "and reads meta, VectorCache, which reads its own file's stamp, and CorpusFolderSweep, which reads a file's "
+            + "and reads meta, VectorCache, which reads its leases, VectorCacheStore, which reads its file's stamp, DamagedDatabase, "
+            + "which reads a file's schema before it empties the file, and CorpusFolderSweep, which reads a file's "
             + "schema stamp before it deletes an index or a vector cache in a corpus's folder; the schema is CREATE statements only, since an index "
             + "is rebuilt, never migrated. Adding or removing a repository is a deliberate edit of this number, not a silent drift");
     }

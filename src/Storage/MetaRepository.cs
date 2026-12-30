@@ -10,24 +10,6 @@ internal sealed class MetaRepository : Repository
 {
     public MetaRepository(CorpusStore store) : base(store) { }
 
-    public string? CorpusId
-    {
-        get => Store.GetMeta("corpus_id");
-        set => Store.SetMeta("corpus_id", value);
-    }
-
-    public string? CorpusPath
-    {
-        get => Store.GetMeta("corpus_path");
-        set => Store.SetMeta("corpus_path", value);
-    }
-
-    public string? Connector
-    {
-        get => Store.GetMeta("connector");
-        set => Store.SetMeta("connector", value);
-    }
-
     public string? LastVerifiedAt
     {
         get => Store.GetMeta("last_verified_at");

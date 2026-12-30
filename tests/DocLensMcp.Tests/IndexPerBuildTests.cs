@@ -11,10 +11,6 @@ public sealed class IndexPerBuildTests : IDisposable
 
     public void Dispose() => _handbook.Dispose();
 
-    private string DataDir => DataDirectory.Resolve(_handbook.DataDir);
-
-    private string CorpusId => DataDirectory.CorpusIdFor(Path.GetFullPath(_handbook.Root));
-
     private async Task<TestTools> LoadAsync(string build, FakeLog? log = null)
     {
         var tools = new TestTools(_handbook.Config with { Build = build }, () => TestCorpus.FixedNow, log: log);
@@ -41,10 +37,8 @@ public sealed class IndexPerBuildTests : IDisposable
             again.Corpus.Index.FilePath.Should().Be(first);
 
         second.Should().NotBe(first);
-        Path.GetFileName(first).Should().Be(
-            $"index.build-{DataDirectory.BuildTag("1.0.0/aaaa")}.cut-{ContentHash.Of(PieceSizing.Approximate.Cut)[..12]}.db");
         Path.GetDirectoryName(second).Should().Be(Path.GetDirectoryName(first), "both builds' indexes lie in the corpus's one folder");
-        log.Lines.Should().NotContain(l => l.Contains("was discarded", StringComparison.Ordinal), "no build discards another's index");
+        log.Lines.Should().NotContain(l => l.Contains("is built again", StringComparison.Ordinal), "no build empties another's index");
     }
 
     /// <summary>
@@ -55,7 +49,7 @@ public sealed class IndexPerBuildTests : IDisposable
     [Fact]
     public async Task ALoad_DeletesTheCorpussIndexesOfOtherBuildsUntouchedFor14Days_OneLineEach()
     {
-        var folder = DataDirectory.CorpusFolder(DataDir, CorpusId);
+        var folder = _handbook.Folder;
         Directory.CreateDirectory(folder);
         string Aged(string path, int daysAgo)
         {
@@ -74,13 +68,13 @@ public sealed class IndexPerBuildTests : IDisposable
             }
             return Aged(Path.Combine(folder, name), daysAgo);
         }
-        var stale = Index("index.build-dddddddddddd.db", 20);
-        var staleWal = Plant("index.build-dddddddddddd.db-wal", 20);
-        var older = Index("index.build-aaaaaaaaaaaa.db", 15);
-        var recent = Index("index.build-bbbbbbbbbbbb.db", 1);
-        var mine = Index(DataDirectory.IndexFileName("1.0.0/aaaa", PieceSizing.Approximate.Cut), 30);
+        var stale = Index("index.dddddddddddd.db", 20);
+        var staleWal = Plant("index.dddddddddddd.db-wal", 20);
+        var older = Index("index.aaaaaaaaaaaa.db", 15);
+        var recent = Index("index.bbbbbbbbbbbb.db", 1);
+        var mine = Index(Path.GetFileName(_handbook.IndexFile(_handbook.Config with { Build = "1.0.0/aaaa" })), 30);
         var notOurs = Plant("notes.db", 30);
-        var namedOnly = Plant("index.build-cccccccccccc.db", 30);
+        var namedOnly = Plant("index.cccccccccccc.db", 30);
         var log = new FakeLog();
 
         using (await LoadAsync("1.0.0/aaaa", log))

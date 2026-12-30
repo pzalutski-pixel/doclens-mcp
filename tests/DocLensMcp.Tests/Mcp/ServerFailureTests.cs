@@ -225,4 +225,39 @@ public class ServerFailureTests
             "no corpus is loaded",
             $"auto-load failed: Corpus directory not found: {missing}");
     }
+
+    /// <summary>
+    /// What a user can write in DOCLENS_CORPUS_PATH that is no directory: every tool that needs a corpus says what is wrong
+    /// with it and what to do, as the agent sees neither the setting nor the log.
+    /// </summary>
+    [Theory]
+    [InlineData("gone", "Corpus directory not found: {base}/gone", "A corpus is a directory.")]
+    [InlineData("corpus/docs/history.md", "The corpus path is a file, not a directory: {base}/corpus/docs/history.md", "Name the folder the file is in")]
+    [InlineData("~/docs", "Corpus directory not found: ", "Only a shell reads '~' as the home folder")]
+    [InlineData("docs-nowhere", "Corpus directory not found: ", "'docs-nowhere' is relative, and was looked for in the folder the server was started in")]
+    [InlineData("https://docs.example.com/x", "No connector reads https://docs.example.com/x.", "A corpus is a directory.")]
+    [InlineData("file:///srv/docs", "not a 'file' URL: file:///srv/docs.", "A corpus is a directory.")]
+    public async Task WhyNoCorpusIsLoaded_IsInEveryToolsAnswer(string written, string what, string whatToDo)
+    {
+        using var corpus = TestCorpus.Copy();
+        var parent = Path.GetDirectoryName(corpus.Root)!;
+        var path = written is "gone" or "corpus/docs/history.md" ? Path.Combine(parent, written.Replace('/', Path.DirectorySeparatorChar)) : written;
+        var config = corpus.Config with { CorpusPath = path };
+        using var tools = new TestTools(config, () => TestCorpus.FixedNow);
+        var ops = new McpHarnessOps(Composition.ServerForTests(config, tools: tools.ToolSet, log: NullLog.Instance));
+        await tools.ToolSet.AutoLoadAsync(CancellationToken.None);
+
+        foreach (var (tool, arguments) in new (string, object)[] { ("map", new { }), ("search", new { query = "broker" }), ("get", new { key = "a.md" }) })
+        {
+            var error = (await ops.CallToolAsync(tool, arguments))["error"]!;
+            error["code"]!.Value<string>().Should().Be(ErrorCodes.CorpusNotLoaded);
+            error["message"]!.Value<string>()!.Replace('\\', '/').Should().StartWith("No corpus is loaded: ")
+                .And.Contain(what.Replace("{base}", parent.Replace('\\', '/'), StringComparison.Ordinal));
+            error["hint"]!.Value<string>().Should().Contain(whatToDo).And.Contain($"DOCLENS_CORPUS_PATH is '{QuotedText.Of(path)}'")
+                .And.Contain("restart the server").And.Contain("load_corpus");
+        }
+
+        (await ops.CallToolAsync("load_corpus", new { corpusPath = corpus.Root }))["success"]!.Value<bool>().Should().BeTrue();
+        (await ops.CallToolAsync("map"))["success"]!.Value<bool>().Should().BeTrue("a corpus is loaded now, whatever stopped the first");
+    }
 }

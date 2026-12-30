@@ -6,9 +6,9 @@ namespace DocLensMcp.Storage;
 
 /// <summary>
 /// The corpus index: one SQLite file in WAL mode, opened once per session, with thin helpers over Microsoft.Data.Sqlite.
-/// It is a cache of the sources, so a file of another schema or another doclens build is rebuilt rather than
-/// migrated. Every write path runs in an immediate transaction, so concurrent sessions serialize on SQLite's
-/// own lock and the busy timeout.
+/// It is a cache of the sources, so a file that is damaged or is no index of this identity is refused, for
+/// <see cref="CorpusIndex"/> to have it built again, never repaired or migrated. Every write path runs in an immediate
+/// transaction, so concurrent sessions serialize on SQLite's own lock and the busy timeout.
 /// </summary>
 internal sealed class CorpusStore : IDisposable
 {
@@ -16,25 +16,22 @@ internal sealed class CorpusStore : IDisposable
 
     public string FilePath { get; }
 
-    /// <summary>The build of doclens this store is opened by, which is the build every index it keeps is stamped with.</summary>
-    private readonly string _build;
-
     // The driver handle never leaves this class: every caller goes through
     // Execute/Query/Scalar or an immediate transaction.
     private SqliteConnection Connection { get; }
 
-    private CorpusStore(string filePath, SqliteConnection connection, string build)
+    private CorpusStore(string filePath, SqliteConnection connection)
     {
         FilePath = filePath;
         Connection = connection;
-        _build = build;
     }
 
     /// <summary>
-    /// Opens the index at <paramref name="filePath"/> for <paramref name="build"/> of doclens. An index another build made
-    /// is discarded and built again, because how a document reads depends on the parsers, and a build can vouch only for its own.
+    /// Opens the index at <paramref name="filePath"/>, which holds what <paramref name="identity"/> says, building one in an
+    /// empty file. A file that is damaged, now or as <paramref name="known"/> says it was found to be, or that is no such
+    /// index, is refused with <see cref="UnusableFileException"/>; with <paramref name="anew"/> it is emptied and built again.
     /// </summary>
-    public static CorpusStore Open(string filePath, string build)
+    public static CorpusStore Open(string filePath, string identity, IndexDamage? known = null, bool anew = false)
     {
         // The index file always lives inside the data directory, so it has a parent.
         Directory.CreateDirectory(Path.GetDirectoryName(filePath)!);
@@ -45,7 +42,7 @@ internal sealed class CorpusStore : IDisposable
             DefaultTimeout = BusyTimeoutSeconds,
             Pooling = false
         };
-        var store = new CorpusStore(filePath, new SqliteConnection(csb.ConnectionString), build);
+        var store = new CorpusStore(filePath, new SqliteConnection(csb.ConnectionString));
         try
         {
             // Opened inside the try, so a connection that fails to open, or meets a file SQLite cannot use, is released.
@@ -54,142 +51,98 @@ internal sealed class CorpusStore : IDisposable
             // retry around commands; what SQLite decides itself (a commit waiting on a reader, the last connection's
             // checkpoint) consults the busy handler.
             store.Execute($"PRAGMA busy_timeout={BusyTimeoutSeconds * 1000}");
+            if (anew)
+                DamagedDatabase.Empty(store.Connection);
             store.Execute("PRAGMA journal_mode=WAL");
             store.Execute("PRAGMA synchronous=NORMAL");
             // A deleted row is overwritten where it lay, and SQLite's working copies of rows stay in memory, so no text is
             // left behind in the file or in a temporary file outside the corpus's folder.
             store.Execute("PRAGMA secure_delete=ON");
             store.Execute("PRAGMA temp_store=MEMORY");
-            // Off while the schema is decided: a discarded index drops parent tables before their children.
-            store.Execute("PRAGMA foreign_keys=OFF");
-            store.RebuiltBecause = store.EnsureSchema();
             store.Execute("PRAGMA foreign_keys=ON");
+            store.EnsureSchema(identity, known, anew);
         }
-        catch
+        catch (Exception ex)
         {
             // The caller never receives the store, so nothing else can close the connection it opened.
             store.Dispose();
+            if (ex is SqliteException damaged && DamagedDatabase.Is(damaged))
+                throw new UnusableFileException(ex.Message, ex);
             throw;
         }
         return store;
     }
 
     /// <summary>
-    /// Why the file this store opened was discarded and built again, or null when it was already a current index of this
-    /// build or had never been one. Storage may depend only on Domain, so it states the reason and the catalog logs it.
+    /// The damage a statement of this connection met, or null. A file is damaged for good, so once one is noted the index is
+    /// opened again, and built again, before it answers anything else.
     /// </summary>
-    public string? RebuiltBecause { get; private set; }
+    public IndexDamage? Damage { get; private set; }
+
+    /// <summary>Which build of its file this connection opened.</summary>
+    private string _generation = "";
 
     /// <summary>
-    /// The rebuild rule: an index is the current schema made by this build, or it is emptied and built again from
-    /// <see cref="CorpusSchema.Statements"/>. An empty file is simply built; one stamped with any other schema version or
-    /// build, or with none, or missing a declared table, is emptied first. Returns why the file was discarded, or null.
-    ///
-    /// The check and the build share one immediate transaction, so two processes opening one fresh file build it once.
-    /// Foreign keys must be off, since parent tables are dropped before their children.
+    /// Builds an empty file, and refuses one that is no index of <paramref name="identity"/> at the current schema, or is
+    /// still the one <paramref name="known"/> was found in. The check and the build share one immediate transaction, so two
+    /// processes opening one fresh file build it once. What a file emptied for this (<paramref name="anew"/>) held counts as
+    /// deleted text, for the load to erase.
     /// </summary>
-    private string? EnsureSchema()
+    private void EnsureSchema(string identity, IndexDamage? known, bool anew)
     {
         using var tx = BeginImmediate();
         var held = Query("SELECT type, name FROM sqlite_master WHERE name NOT LIKE 'sqlite_%'", r => (Type: r.GetString(0), Name: r.GetString(1)));
-        var tables = held.Where(h => h.Type == "table").Select(h => h.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var stamp = tables.Contains("meta") ? GetMeta(SchemaVersionKey) : null;
-        var builtBy = tables.Contains("meta") ? GetMeta(BuildKey) : null;
-        var missing = CorpusSchema.DeclaredTables().Where(t => !tables.Contains(t)).ToList();
-        var current = CorpusSchema.Version.ToString(CultureInfo.InvariantCulture);
-        string? why = null;
-        if (held.Count > 0)
+        if (held.Count == 0)
         {
-            if (stamp != current)
-                why = $"it was built at schema version {stamp ?? "(none)"} and this doclens builds version {current}";
-            else if (missing.Count > 0)
-                why = $"it is missing table(s) {string.Join(", ", missing)}";
-            else if (builtBy != _build)
-                why = $"it was built by doclens {builtBy ?? "(an unstamped build)"} and this is doclens {_build}";
+            BuildSchema(identity);
+            if (anew)
+                TextErasure.MarkDue(this);
         }
-        if (why == null && held.Count > 0)
-            return null;
-        if (why != null)
-            Rebuild();
-        else
-            BuildSchema();
+        else if (WhyNot(held.Where(h => h.Type == "table").Select(h => h.Name).ToHashSet(StringComparer.OrdinalIgnoreCase), identity) is { } why)
+        {
+            throw new UnusableFileException(why);
+        }
+        _generation = GetMeta(GenerationKey) ?? "";
+        if (_generation == known?.Generation)
+            throw new UnusableFileException(known.Why);
         tx.Commit();
-        return why;
+    }
+
+    /// <summary>Why a file holding <paramref name="tables"/> is no index of <paramref name="identity"/> at the current schema, or null.</summary>
+    private string? WhyNot(HashSet<string> tables, string identity)
+    {
+        var current = CorpusSchema.Version.ToString(CultureInfo.InvariantCulture);
+        var (version, stamp) = tables.Contains("meta") ? GetMeta(SchemaVersionKey, IdentityKey) : (null, null);
+        if (version != current)
+            return $"it was built at schema version {version ?? "(none)"} and this doclens builds version {current}";
+        var missing = CorpusSchema.DeclaredTables().Where(t => !tables.Contains(t)).ToList();
+        if (missing.Count > 0)
+            return $"it is missing table(s) {string.Join(", ", missing)}";
+        return stamp == identity ? null : "it is stamped as another index than its name says";
     }
 
     /// <summary>
-    /// Builds the schema into an empty file and stamps it with the schema version, this build and a new generation. A
-    /// connection that read the file before it was emptied sees the generation change, so a count of writes it kept, which
-    /// starts again from nothing, is never taken for the same index (<see cref="MetaRepository.TextVersion"/>).
+    /// Builds the schema into an empty file and stamps it with the schema version, what it is an index of and a new
+    /// generation. A connection that read the file before it was emptied sees the generation change, so a count of writes it
+    /// kept, which starts again from nothing, is never taken for the same index (<see cref="MetaRepository.TextVersion"/>).
     /// </summary>
-    private void BuildSchema()
+    private void BuildSchema(string identity)
     {
         foreach (var statement in CorpusSchema.SplitStatements(CorpusSchema.Statements))
             Execute(statement);
         SetMeta(SchemaVersionKey, CorpusSchema.Version.ToString(CultureInfo.InvariantCulture));
-        SetMeta(BuildKey, _build);
+        SetMeta(IdentityKey, identity);
         SetMeta(GenerationKey, Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(8)));
     }
 
-    /// <summary>Empties the file and builds the schema again, the text it held counted as deleted, for the load to erase.</summary>
-    private void Rebuild()
-    {
-        DropEverything();
-        BuildSchema();
-        TextErasure.MarkDue(this);
-    }
-
-    /// <summary>
-    /// The cut rule: an index holds pieces cut one way, which <paramref name="cut"/> names, so an index whose pieces were cut
-    /// another way (by another model's tokens, or by none) is emptied and built again, and an index with no cut recorded
-    /// records this one. <see cref="RebuiltBecause"/> then says why, unless the schema rule had already rebuilt it.
-    /// </summary>
-    public void EnsureCut(string cut)
-    {
-        var held = GetMeta(CutKey);
-        if (held == cut)
-            return;
-        if (held != null)
-        {
-            // Off outside the transaction, where SQLite reads the pragma: parent tables are dropped before their children.
-            Execute("PRAGMA foreign_keys=OFF");
-            using (var tx = BeginImmediate())
-            {
-                Rebuild();
-                SetMeta(CutKey, cut);
-                tx.Commit();
-            }
-            Execute("PRAGMA foreign_keys=ON");
-            RebuiltBecause ??= $"its pieces were cut by {held}, and this load cuts them by {cut}";
-            return;
-        }
-        SetMeta(CutKey, cut);
-    }
-
-    /// <summary>The schema version an index is built at; the store's own meta key, as the build is.</summary>
+    /// <summary>The schema version an index is built at; the store's own meta key, as its identity is.</summary>
     private const string SchemaVersionKey = "schema_version";
 
-    /// <summary>The build of doclens that built an index.</summary>
-    private const string BuildKey = "build";
-
-    /// <summary>How the pieces of an index were cut: the token counter and the sizes it cut them to.</summary>
-    private const string CutKey = "cut";
+    /// <summary>Everything that decides what the index holds (<see cref="IndexIdentity.Stamp"/>), of which its file's name is a tag.</summary>
+    private const string IdentityKey = "identity";
 
     /// <summary>Which build of its schema the file holds: new each time the file is built or emptied and built again.</summary>
     public const string GenerationKey = "generation";
-
-    /// <summary>Every view, trigger and table the file holds, virtual tables first so their own shadow tables go with them.</summary>
-    private void DropEverything()
-    {
-        static string Quoted(string name) => "\"" + name.Replace("\"", "\"\"", StringComparison.Ordinal) + "\"";
-        foreach (var (type, name) in Query("SELECT type, name FROM sqlite_master WHERE type IN ('view', 'trigger') AND name NOT LIKE 'sqlite_%'",
-                     r => (r.GetString(0), r.GetString(1))))
-            Execute($"DROP {type.ToUpperInvariant()} IF EXISTS {Quoted(name)}");
-        foreach (var name in Query("SELECT name FROM sqlite_master WHERE type = 'table' AND sql LIKE '%VIRTUAL TABLE%'", r => r.GetString(0)))
-            Execute($"DROP TABLE IF EXISTS {Quoted(name)}");
-        foreach (var name in Query("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'", r => r.GetString(0)))
-            Execute($"DROP TABLE IF EXISTS {Quoted(name)}");
-    }
 
     /// <summary>The write statements this connection keeps prepared.</summary>
     private readonly PreparedWrites _prepared = new();
@@ -197,9 +150,9 @@ internal sealed class CorpusStore : IDisposable
     /// <summary>The transaction this connection last began; a prepared statement runs in it while it is open.</summary>
     private SqliteTransaction? _transaction;
 
-    public SqliteTransaction BeginImmediate() => _transaction = Connection.BeginTransaction(deferred: false);
+    public SqliteTransaction BeginImmediate() => Noting(() => _transaction = Connection.BeginTransaction(deferred: false));
 
-    public int Execute(string sql, params (string Name, object? Value)[] args)
+    public int Execute(string sql, params (string Name, object? Value)[] args) => Noting(() =>
     {
         if (_prepared.For(Connection, sql) is not { } cmd)
         {
@@ -211,6 +164,20 @@ internal sealed class CorpusStore : IDisposable
         foreach (var (name, value) in args)
             cmd.Parameters.AddWithValue(name, value ?? DBNull.Value);
         return cmd.ExecuteNonQuery();
+    });
+
+    /// <summary>Runs one use of the connection, noting the damage SQLite says it met before the exception goes on.</summary>
+    private T Noting<T>(Func<T> use)
+    {
+        try
+        {
+            return use();
+        }
+        catch (SqliteException ex) when (DamagedDatabase.Is(ex))
+        {
+            Damage ??= new IndexDamage(_generation, ex.Message);
+            throw;
+        }
     }
 
     /// <summary>The id of the row this connection last inserted.</summary>
@@ -236,32 +203,29 @@ internal sealed class CorpusStore : IDisposable
         }
     }
 
-    public T? Scalar<T>(string sql, params (string Name, object? Value)[] args)
+    public T? Scalar<T>(string sql, params (string Name, object? Value)[] args) => Read(sql, args, reader =>
     {
-        using var cmd = Command(sql, args);
-        using var reader = cmd.ExecuteReader();
         var value = reader.Read() ? reader.GetValue(0) : null;
-        if (value == null || value is DBNull)
-            return default;
-        return (T)Convert.ChangeType(value, typeof(T), CultureInfo.InvariantCulture);
-    }
+        return value == null || value is DBNull ? default : (T)Convert.ChangeType(value, typeof(T), CultureInfo.InvariantCulture);
+    });
 
-    public List<T> Query<T>(string sql, Func<SqliteDataReader, T> map, params (string Name, object? Value)[] args)
+    public List<T> Query<T>(string sql, Func<SqliteDataReader, T> map, params (string Name, object? Value)[] args) => Read(sql, args, reader =>
     {
-        using var cmd = Command(sql, args);
-        using var reader = cmd.ExecuteReader();
         var list = new List<T>();
         while (reader.Read())
             list.Add(map(reader));
         return list;
-    }
+    });
 
-    public T? QueryOne<T>(string sql, Func<SqliteDataReader, T> map, params (string Name, object? Value)[] args) where T : class
+    public T? QueryOne<T>(string sql, Func<SqliteDataReader, T> map, params (string Name, object? Value)[] args) where T : class =>
+        Read(sql, args, reader => reader.Read() ? map(reader) : null);
+
+    private T Read<T>(string sql, (string Name, object? Value)[] args, Func<SqliteDataReader, T> read) => Noting(() =>
     {
         using var cmd = Command(sql, args);
         using var reader = cmd.ExecuteReader();
-        return reader.Read() ? map(reader) : null;
-    }
+        return read(reader);
+    });
 
     public string? GetMeta(string key) =>
         Scalar<string>("SELECT value FROM meta WHERE key = $k", ("$k", key));
