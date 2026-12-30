@@ -1,17 +1,19 @@
 namespace DocLensMcp.Ingestion;
 
 /// <summary>
-/// One section's text cut into spans no larger than the size limit, each by the first rule that fits. The section's
-/// blocks are its list items, each whole, and the paragraphs of the text around them; consecutive blocks are joined
-/// while they fit, except that an item that holds at least the limit over <see cref="AloneShare"/> is a span of its own,
-/// joined to nothing. A paragraph still too large is cut into its sentences and code blocks (<see cref="SentenceBreaks"/>), joined
-/// the same way; an item still too large into its own blocks, the paragraphs of its text and the items nested in it, by
-/// the same rules; a code block still too large into its lines, joined the same way; and a sentence or line still too
-/// large at the limit, at the last whitespace before it where there is one. So an item is cut only when it alone is
-/// larger than the limit. Every rule joins from the section's start, so an edit changes the span it falls in and at most
-/// the spans after it. The whitespace at a cut lies between two spans, in neither.
-/// No question about a span reads it further than its answer needs (<see cref="Over"/>), so cutting costs a few times
-/// the text cut, however large one paragraph is, and the call's token is checked before every count.
+/// One section's text cut into spans no larger than the size limit, each by the first rule that fits. The section is a run
+/// of list items, each whole, and the paragraphs of the text around them, a paragraph with the code blocks and tables that
+/// lie in it; consecutive ones are joined while they fit, except that an item that holds at least the limit over
+/// <see cref="AloneShare"/> is a span of its own, joined to nothing. A paragraph still too large is cut into its sentences
+/// and its blocks, joined the same way. A block still too large is cut by what it is (<see cref="Cut(BlockNode)"/>): an item
+/// or a table's row into the paragraphs of its text and the items nested in it, by the same rules, a table between its rows,
+/// a code block between its lines; and a sentence or line still too large at the limit, at the last whitespace before it
+/// where there is one. So a block is cut only when it alone is larger than the limit. Every rule joins from the section's
+/// start, so an edit changes the span it falls in and at most the spans after it. The whitespace at a cut lies between two
+/// spans, in neither. A span that goes on with a table cut before it carries the table's header.
+/// How many blocks one span joins is found in a few counts (<see cref="LastJoined"/>), each no longer than its answer needs
+/// (<see cref="SpanTokens"/>), so cutting costs a few times the text cut, however large one paragraph is and however many
+/// blocks a section has.
 /// </summary>
 internal sealed class PieceCascade
 {
@@ -23,66 +25,76 @@ internal sealed class PieceCascade
     public const int AloneShare = 4;
 
     /// <summary>
-    /// How many characters a token is first taken to cover when a span is asked whether it holds more than a count: a
-    /// start of the span this many characters a token long is counted first. Prose runs to four or five characters a
-    /// token, so a span that holds more usually shows it in that first start.
+    /// What the limit is divided by for the most tokens of a table's header its later pieces carry. A first row larger than
+    /// that is a row of text rather than the names of columns, and every piece would repeat it.
     /// </summary>
-    private const int CharsPerToken = 8;
+    public const int HeaderShare = 2;
 
     private readonly string _text;
-    private readonly CodeRegions _code;
-    private readonly ListRegions _lists;
-    private readonly ITokenCounter _counter;
-    private readonly int _maxTokens;
-    private readonly CancellationToken _cancellationToken;
-    private readonly List<(int Start, int End)> _spans = new();
+    private readonly SpanTokens _tokens;
+    private readonly Func<string?, int> _limit;
+    private readonly List<PieceSpan> _spans = new();
+    private int _maxTokens;
 
-    private PieceCascade(string text, CodeRegions code, ListRegions lists, ITokenCounter counter, int maxTokens,
-        CancellationToken cancellationToken)
+    /// <summary>The table being cut whose header the spans after its first carry, or null outside one.</summary>
+    private OpenTable? _table;
+
+    private PieceCascade(string text, SpanTokens tokens, Func<string?, int> limit)
     {
         _text = text;
-        _code = code;
-        _lists = lists;
-        _counter = counter;
-        _maxTokens = maxTokens;
-        _cancellationToken = cancellationToken;
+        _tokens = tokens;
+        _limit = limit;
+        _maxTokens = limit(null);
     }
 
-    /// <summary>The spans of the text from <paramref name="start"/> to <paramref name="end"/>, in order; none when it is empty.</summary>
-    public static List<(int Start, int End)> Cut(string text, int start, int end, CodeRegions code, ListRegions lists, ITokenCounter counter,
-        int maxTokens, CancellationToken cancellationToken)
+    /// <summary>
+    /// The spans of the text from <paramref name="start"/> to <paramref name="end"/>, in order; none when it is empty.
+    /// <paramref name="blocks"/> are the document's, and <paramref name="limit"/> gives the most tokens a span may hold
+    /// beside the table header it carries, or beside none.
+    /// </summary>
+    public static List<PieceSpan> Cut(string text, int start, int end, IReadOnlyList<BlockNode> blocks, ITokenCounter counter,
+        Func<string?, int> limit, CancellationToken cancellationToken)
     {
-        var cascade = new PieceCascade(text, code, lists, counter, maxTokens, cancellationToken);
-        cascade.Blocks(start, end, depth: 0);
+        var cascade = new PieceCascade(text, new SpanTokens(text, counter, cancellationToken), limit);
+        cascade.Blocks(start, end, blocks);
         return cascade._spans;
     }
 
-    /// <summary>
-    /// A block: a span joined to its neighbours while they fit and cut by <paramref name="Finer"/> when it alone does
-    /// not fit, or, when <paramref name="Alone"/>, joined to none.
-    /// </summary>
-    private readonly record struct Atom(int Start, int End, Action<int, int> Finer, bool Alone);
+    /// <summary>A table being cut: where it starts, its header, and the table it is nested in whose header is carried where its own is not.</summary>
+    private sealed record OpenTable(int Start, string Header, OpenTable? Outer);
 
     /// <summary>
-    /// The blocks from <paramref name="start"/> to <paramref name="end"/>, joined: the outermost items there nested at least
-    /// <paramref name="depth"/> deep, each to its end or the span's, and the paragraphs of the text between them.
+    /// A span joined to its neighbours while they fit and cut by <paramref name="Finer"/> when it alone does not fit, or,
+    /// when <paramref name="Alone"/>, joined to none.
     /// </summary>
-    private void Blocks(int start, int end, int depth)
+    private readonly record struct Atom(int Start, int End, Action Finer, bool Alone = false);
+
+    /// <summary>
+    /// The text from <paramref name="start"/> to <paramref name="end"/>, whose blocks are among <paramref name="blocks"/>, cut
+    /// at its items and rows and at the paragraphs between them.
+    /// </summary>
+    private void Blocks(int start, int end, IReadOnlyList<BlockNode> blocks)
     {
         var atoms = new List<Atom>();
         var at = start;
+        // The code blocks and tables since the last item, each part of the paragraph it lies in.
+        var inText = new List<BlockNode>();
         // An item is alone when it holds at least this many tokens, that is, more than one fewer.
         var alone = (_maxTokens + AloneShare - 1) / AloneShare;
-        foreach (var index in _lists.Outermost(start, end, depth))
+        foreach (var block in BlockTree.Within(blocks, start, end))
         {
-            var item = _lists[index];
-            Paragraphs(at, item.CharStart, atoms);
-            var stop = Math.Min(item.CharEnd, end);
-            var inner = item.Depth + 1;
-            atoms.Add(new Atom(item.CharStart, stop, (s, e) => Blocks(s, e, inner), Over(item.CharStart, stop, alone - 1) >= 0));
-            at = stop;
+            if (block.Kind is BlockKind.Code or BlockKind.Table)
+            {
+                inText.Add(block);
+                continue;
+            }
+            Paragraphs(at, block.Start, inText, atoms);
+            inText.Clear();
+            atoms.Add(new Atom(block.Start, block.End, () => Cut(block),
+                block.Kind == BlockKind.Item && _tokens.Exceed(block.Start, block.End, alone - 1)));
+            at = block.End;
         }
-        Paragraphs(at, end, atoms);
+        Paragraphs(at, end, inText, atoms);
         Join(atoms);
     }
 
@@ -90,9 +102,9 @@ internal sealed class PieceCascade
     /// The paragraphs from <paramref name="start"/> to <paramref name="end"/>, each without the line feeds before it, which
     /// end the item before it, or the whitespace after it, which indents the item after it.
     /// </summary>
-    private void Paragraphs(int start, int end, List<Atom> atoms)
+    private void Paragraphs(int start, int end, List<BlockNode> blocks, List<Atom> atoms)
     {
-        foreach (var (from, to) in ParagraphGrouper.Paragraphs(_text, start, end, _code))
+        foreach (var (from, to, held) in ParagraphGrouper.Paragraphs(_text, start, end, blocks))
         {
             var (first, last) = (from, to);
             while (first < last && _text[first] == '\n')
@@ -100,45 +112,95 @@ internal sealed class PieceCascade
             while (last > first && char.IsWhiteSpace(_text[last - 1]))
                 last--;
             if (first < last)
-                atoms.Add(new Atom(first, last, Sentences, Alone: false));
+                atoms.Add(new Atom(first, last, () => Sentences(first, last, held)));
         }
     }
 
-    private void Sentences(int start, int end) => Join(SentenceBreaks.Sentences(_text, start, end, _code), CodeOrLimit);
-
-    private void CodeOrLimit(int start, int end)
+    /// <summary>A paragraph from <paramref name="start"/> to <paramref name="end"/> cut at its sentences and at the blocks that lie in it.</summary>
+    private void Sentences(int start, int end, List<BlockNode> blocks)
     {
-        if (_code.Holds(start, end))
-            Join(SentenceBreaks.Lines(_text, start, end), Limit);
-        else
-            Limit(start, end);
+        var atoms = new List<Atom>();
+        var at = start;
+        foreach (var block in blocks)
+        {
+            atoms.AddRange(Prose(at, block.Start));
+            atoms.Add(new Atom(block.Start, block.End, () => Cut(block)));
+            at = block.End;
+        }
+        atoms.AddRange(Prose(at, end));
+        Join(atoms);
     }
 
-    private void Join(List<(int Start, int End)> atoms, Action<int, int> finer) =>
-        Join(atoms.ConvertAll(a => new Atom(a.Start, a.End, finer, Alone: false)));
+    private IEnumerable<Atom> Prose(int start, int end) => AtTheLimit(SentenceBreaks.Sentences(_text, start, end));
+
+    private IEnumerable<Atom> AtTheLimit(IEnumerable<(int Start, int End)> spans) =>
+        spans.Select(s => new Atom(s.Start, s.End, () => Limit(s.Start, s.End)));
+
+    /// <summary>A block too large for one span, cut by what it is.</summary>
+    private void Cut(BlockNode block)
+    {
+        if (block.Kind == BlockKind.Code)
+        {
+            Join(AtTheLimit(SentenceBreaks.Lines(_text, block.Start, block.End)).ToList());
+            return;
+        }
+        var (table, maxTokens) = (_table, _maxTokens);
+        if (block.Block.Header is { } header && _tokens.Count(header) <= maxTokens / HeaderShare)
+            (_table, _maxTokens) = (new OpenTable(block.Start, header, table), Math.Min(maxTokens, _limit(header)));
+        Blocks(block.Start, block.End, block.Inner);
+        (_table, _maxTokens) = (table, maxTokens);
+    }
 
     /// <summary>The atoms joined while they fit, from the first on; an atom too large alone is cut by its finer rule.</summary>
     private void Join(List<Atom> atoms)
     {
-        var (from, to) = (-1, -1);
-        var takesMore = false;
-        foreach (var atom in atoms)
+        // Where the run of atoms that may be joined, from the current one on, ends.
+        var run = 0;
+        for (var i = 0; i < atoms.Count; i++)
         {
-            if (from >= 0 && takesMore && !atom.Alone && Fits(from, atom.End))
+            if (_tokens.Exceed(atoms[i].Start, atoms[i].End, _maxTokens))
             {
-                to = atom.End;
+                atoms[i].Finer();
                 continue;
             }
-            if (from >= 0)
-                _spans.Add((from, to));
-            (from, to) = (-1, -1);
-            if (Fits(atom.Start, atom.End))
-                (from, to, takesMore) = (atom.Start, atom.End, !atom.Alone);
-            else
-                atom.Finer(atom.Start, atom.End);
+            if (i >= run)
+            {
+                run = i + 1;
+                while (!atoms[i].Alone && run < atoms.Count && !atoms[run].Alone)
+                    run++;
+            }
+            var last = LastJoined(atoms, i, run);
+            Add(atoms[i].Start, atoms[last].End);
+            i = last;
         }
-        if (from >= 0)
-            _spans.Add((from, to));
+    }
+
+    /// <summary>
+    /// The last of the atoms before <paramref name="run"/> that fits one span with the atom at <paramref name="first"/> and
+    /// all between them. A longer span holds no fewer tokens, so it is found by steps that double until a span does not fit
+    /// and then by halving what is left, rather than by counting the span again for each atom in it.
+    /// </summary>
+    private int LastJoined(List<Atom> atoms, int first, int run)
+    {
+        var (fits, over, step) = (first, run, 1);
+        while (fits + 1 < over)
+        {
+            var at = step > 0 ? Math.Min(fits + step, over - 1) : fits + (over - fits) / 2;
+            if (_tokens.Exceed(atoms[first].Start, atoms[at].End, _maxTokens))
+                (over, step) = (at, 0);
+            else
+                (fits, step) = (at, step * 2);
+        }
+        return fits;
+    }
+
+    /// <summary>A span found, with the header of the innermost table it goes on with that has one.</summary>
+    private void Add(int start, int end)
+    {
+        var table = _table;
+        while (table != null && start <= table.Start)
+            table = table.Outer;
+        _spans.Add(new PieceSpan(start, end, table?.Header));
     }
 
     /// <summary>
@@ -150,10 +212,10 @@ internal sealed class PieceCascade
         var at = start;
         while (at < end)
         {
-            var cut = Longest(at, end);
+            var cut = _tokens.Longest(at, end, _maxTokens);
             if (cut >= end)
             {
-                _spans.Add((at, end));
+                Add(at, end);
                 return;
             }
             var space = cut;
@@ -164,85 +226,10 @@ internal sealed class PieceCascade
                 stop--;
             if (stop == at)
                 (stop, space) = (cut, cut);
-            _spans.Add((at, stop));
+            Add(at, stop);
             at = space;
             while (at < end && char.IsWhiteSpace(_text[at]))
                 at++;
         }
-    }
-
-    /// <summary>
-    /// Where the longest span from <paramref name="at"/> that fits ends: <paramref name="end"/> when the whole of it
-    /// fits, else before <paramref name="end"/>; one character at the least, so every cut moves on, and never between
-    /// the halves of a surrogate pair. It is a binary search over the rest of the text in which every place at or past
-    /// one already known to hold too much (<see cref="Over"/>) holds too much without being counted, so only places
-    /// within a few times the span found are counted.
-    /// </summary>
-    private int Longest(int at, int end)
-    {
-        var over = Over(at, end, _maxTokens);
-        var (lo, hi) = (at + 1, end - 1);
-        if (over < 0 || lo >= end)
-            return end;
-        if (FitsBefore(at, lo, over))
-        {
-            while (lo < hi)
-            {
-                var mid = lo + (hi - lo + 1) / 2;
-                if (FitsBefore(at, mid, over))
-                    lo = mid;
-                else
-                    hi = mid - 1;
-            }
-        }
-        return char.IsLowSurrogate(_text[lo]) && lo - 1 > at ? lo - 1 : lo;
-    }
-
-    /// <summary>Whether the span from <paramref name="at"/> to <paramref name="stop"/> fits, where every span from <paramref name="at"/> to <paramref name="over"/> or further does not.</summary>
-    private bool FitsBefore(int at, int stop, int over) => stop < over && Count(at, stop) <= _maxTokens;
-
-    private bool Fits(int start, int end) => Over(start, end, _maxTokens) < 0;
-
-    /// <summary>
-    /// Where a start of the span from <paramref name="start"/> to <paramref name="end"/> that holds more than
-    /// <paramref name="tokens"/> ends, or -1 when the whole span holds no more. A start that ends just before a
-    /// whitespace holds no more tokens than the whole span does, since a tokenizer reads each word on its own, so the span
-    /// is read no further than the first such start that holds more: starts of <see cref="CharsPerToken"/> characters a
-    /// token, each four times as long as the one before, ending before the last whitespace in their reach where there is
-    /// one, and then the whole span. What is counted is a few times the start that answers.
-    /// </summary>
-    private int Over(int start, int end, int tokens)
-    {
-        for (var reach = (long)(tokens + 1) * CharsPerToken; start + reach < end; reach *= 4)
-        {
-            var stop = BeforeSpace(start, (int)(start + reach));
-            if (Count(start, stop) > tokens)
-                return stop;
-        }
-        return Count(start, end) > tokens ? end : -1;
-    }
-
-    /// <summary>
-    /// The last place after <paramref name="start"/> and at most <paramref name="limit"/> where a run of whitespace
-    /// begins, or <paramref name="limit"/> itself when there is none, never between the halves of a surrogate pair.
-    /// </summary>
-    private int BeforeSpace(int start, int limit)
-    {
-        for (var at = limit; at > start; at--)
-        {
-            if (!char.IsWhiteSpace(_text[at]))
-                continue;
-            while (at - 1 > start && char.IsWhiteSpace(_text[at - 1]))
-                at--;
-            return at;
-        }
-        return char.IsLowSurrogate(_text[limit]) && limit - 1 > start ? limit - 1 : limit;
-    }
-
-    /// <summary>The tokens of the span from <paramref name="start"/> to <paramref name="end"/>, once the call's token has been checked.</summary>
-    private int Count(int start, int end)
-    {
-        _cancellationToken.ThrowIfCancellationRequested();
-        return _counter.Count(_text.AsSpan(start, end - start));
     }
 }

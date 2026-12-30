@@ -59,7 +59,7 @@ public sealed class SetextHeadingTests
         var document = Read("# Doc\n\n```\nnot a heading\n---\n```\n");
 
         Paths(document).Should().Equal("Doc");
-        document.CodeBlocks.Single().Content.Should().Be("not a heading\n---");
+        document.Code().Should().Equal("```\nnot a heading\n---\n```");
     }
 
     [Fact]

@@ -3,27 +3,23 @@ namespace DocLensMcp.Ingestion;
 /// <summary>
 /// What a document is once a format has read it, and the only shape the
 /// pipeline ever sees: a title the document states about itself, its sections
-/// in document order, the code blocks it holds (each Markdown fence and HTML
-/// <c>pre</c>, with its language and where it lies; the pipeline stores none of
-/// them, since a section's text carries each block as written, but never cuts a
-/// piece inside one it need not), its list items (where pieces are cut, as at
-/// paragraphs), the normalized text the spans index into, and
-/// where each line of that text came from in the file. A format produces one of
-/// these; nothing downstream knows whether it came from Markdown, plain text or HTML.
+/// in document order, its blocks (list items, code blocks and tables, each where
+/// it lies in the text), which say where pieces are cut, the normalized text the
+/// spans index into, and where each line of that text came from in the file. A
+/// format produces one of these; nothing downstream knows whether it came from
+/// Markdown, plain text or HTML.
 /// </summary>
 internal sealed record StructuredDocument(
     string? Title,
     IReadOnlyList<Section> Sections,
-    IReadOnlyList<CodeBlock> CodeBlocks,
     string NormalizedText,
     // What the format could not read out of this document. A format never throws on content, so
     // this is how it says there was more it could not see: the pipeline stores these against the
     // source, and every answer over that corpus carries the reason.
     IReadOnlyList<string> Warnings)
 {
-    public StructuredDocument(string? title, IReadOnlyList<Section> sections,
-        IReadOnlyList<CodeBlock> codeBlocks, string normalizedText)
-        : this(title, sections, codeBlocks, normalizedText, Array.Empty<string>()) { }
+    public StructuredDocument(string? title, IReadOnlyList<Section> sections, string normalizedText)
+        : this(title, sections, normalizedText, Array.Empty<string>()) { }
 
     /// <summary>
     /// The status the document states about itself, a Markdown front matter's <c>status</c>, which its
@@ -38,18 +34,11 @@ internal sealed record StructuredDocument(
     public SourceLines? Lines { get; init; }
 
     /// <summary>
-    /// The items of the lists the document holds (Markdown's numbered and bulleted items, HTML's <c>li</c>), in document
-    /// order, an item before the items nested in it; empty when it holds none or the format has no lists.
+    /// The blocks of the text that are more than paragraphs, in document order, each before the ones nested in it; empty
+    /// when it holds none or the format reads none.
     /// </summary>
-    public IReadOnlyList<ListItem> ListItems { get; init; } = Array.Empty<ListItem>();
+    public IReadOnlyList<DocumentBlock> Blocks { get; init; } = Array.Empty<DocumentBlock>();
 }
-
-/// <summary>
-/// One item of a list: the span of the normalized text it occupies, from its marker (from the start of the marker's line
-/// when more than indentation comes before the marker there) to the end of its last line, how deep it is nested (0 for
-/// an item in no other item) and its number in a numbered list, or null in a bulleted one.
-/// </summary>
-internal sealed record ListItem(int CharStart, int CharEnd, int Depth, int? Number);
 
 /// <summary>
 /// One addressable part of a document: the heading path that names it and the
@@ -136,22 +125,3 @@ internal sealed record Section(string HeadingPath, string Text, int CharStart, i
         return string.Join(PathSeparator, headings.Take(Identifiers.MaxHeadingDepth));
     }
 }
-
-/// <summary>
-/// One code block, with the language tag the author wrote and the section it
-/// sits in. <paramref name="Content"/> is the block's content as its format
-/// reads it — a Markdown fence in a list item or a block quote has its
-/// container's markers and indentation taken off — and
-/// <paramref name="CharStart"/> to <paramref name="CharEnd"/> are the lines of
-/// the text it was read from, starting on the line after the opening fence.
-/// <paramref name="Closed"/> is false for a fence the document opens
-/// and never closes: the text after it is not a block the author finished.
-/// A format that has no such notion leaves it true.
-/// </summary>
-internal sealed record CodeBlock(
-    string Language,
-    string Content,
-    string HeadingPath,
-    int CharStart,
-    int CharEnd,
-    bool Closed = true);

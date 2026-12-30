@@ -88,8 +88,8 @@ internal sealed class DocumentParser
     }
 
     /// <summary>
-    /// Cuts a document to <see cref="Section.MaxSections"/> sections, dropping the code blocks and list
-    /// items past the last one kept and adding a warning that says where it stops. Formats that read headings
+    /// Cuts a document to <see cref="Section.MaxSections"/> sections, dropping the blocks
+    /// past the last one kept and adding a warning that says where it stops. Formats that read headings
     /// stop at the cap themselves; this covers any that do not.
     /// </summary>
     private static StructuredDocument AtMostTheCap(StructuredDocument document)
@@ -100,8 +100,7 @@ internal sealed class DocumentParser
         return document with
         {
             Sections = document.Sections.Take(Section.MaxSections).ToList(),
-            CodeBlocks = document.CodeBlocks.Where(b => b.CharStart < end).ToList(),
-            ListItems = document.ListItems.Where(i => i.CharStart < end).ToList(),
+            Blocks = document.Blocks.Where(b => b.Start < end).ToList(),
             Warnings = document.Warnings.Append(Section.Capped($"at character {end}")).ToList()
         };
     }

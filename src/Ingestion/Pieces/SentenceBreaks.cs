@@ -1,31 +1,15 @@
 namespace DocLensMcp.Ingestion;
 
 /// <summary>
-/// The finer cuts of a paragraph too large for one piece. Its sentences, each ending at a full stop,
+/// The finer cuts of a paragraph too large for one piece: its sentences, each ending at a full stop,
 /// question or exclamation mark (and any closing quotes or brackets after it) followed by whitespace, or
 /// at a CJK full stop, question or exclamation mark; a number that opens a line, as in an ordered list
-/// item, ends none. A code block in the paragraph stands on its own between the sentences around it, and
-/// its own cuts are its lines.
+/// item, ends none. A code block's own cuts are its lines.
 /// </summary>
 internal static class SentenceBreaks
 {
     /// <summary>What may close a sentence after its mark: quotes and brackets.</summary>
     private const string Closers = "\"')]”’»";
-
-    /// <summary>The sentences and code blocks from <paramref name="start"/> to <paramref name="end"/>, in order, each trimmed of whitespace.</summary>
-    public static List<(int Start, int End)> Sentences(string text, int start, int end, CodeRegions code)
-    {
-        var atoms = new List<(int Start, int End)>();
-        var at = start;
-        foreach (var (blockStart, blockEnd) in code.Within(start, end))
-        {
-            Prose(text, at, blockStart, atoms);
-            atoms.Add((blockStart, blockEnd));
-            at = blockEnd;
-        }
-        Prose(text, at, end, atoms);
-        return atoms;
-    }
 
     /// <summary>The lines of a code block from <paramref name="start"/> to <paramref name="end"/> that hold anything, each with its indentation.</summary>
     public static List<(int Start, int End)> Lines(string text, int start, int end)
@@ -42,15 +26,17 @@ internal static class SentenceBreaks
         return lines;
     }
 
-    private static void Prose(string text, int start, int end, List<(int Start, int End)> atoms)
+    /// <summary>The sentences from <paramref name="start"/> to <paramref name="end"/>, in order, each trimmed of whitespace.</summary>
+    public static List<(int Start, int End)> Sentences(string text, int start, int end)
     {
+        var sentences = new List<(int Start, int End)>();
         var from = Skip(text, start, end);
         for (var i = from; i < end; i++)
         {
             var after = SentenceEnd(text, i, end);
             if (after < 0)
                 continue;
-            atoms.Add((from, after));
+            sentences.Add((from, after));
             from = Skip(text, after, end);
             i = from - 1;
         }
@@ -58,7 +44,8 @@ internal static class SentenceBreaks
         while (to > from && char.IsWhiteSpace(text[to - 1]))
             to--;
         if (to > from)
-            atoms.Add((from, to));
+            sentences.Add((from, to));
+        return sentences;
     }
 
     /// <summary>Where the sentence whose mark is at <paramref name="i"/> ends, before the text's end; -1 when none ends there.</summary>

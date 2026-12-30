@@ -25,8 +25,15 @@ public sealed class ListCuttingTests
     /// <summary>A section's pieces, each after the whitespace that separated it from the one before, read back as the section.</summary>
     private static string Joined(IEnumerable<Piece> pieces) => string.Concat(pieces.Select(p => p.Place.Joint + p.Text));
 
-    private static (string Text, int Depth, int? Number)[] Items(StructuredDocument document) =>
-        document.ListItems.Select(i => (document.NormalizedText[i.CharStart..i.CharEnd], i.Depth, i.Number)).ToArray();
+    /// <summary>The document's items, each with how many others it is nested in and its number.</summary>
+    private static (string Text, int Depth, int? Number)[] Items(StructuredDocument document)
+    {
+        IEnumerable<(string, int, int?)> Nested(IEnumerable<BlockNode> blocks, int depth) => blocks.SelectMany(b =>
+            b.Kind == BlockKind.Item
+                ? Nested(b.Inner, depth + 1).Prepend((document.NormalizedText[b.Start..b.End], depth, b.Block.Number))
+                : Nested(b.Inner, depth));
+        return Nested(BlockTree.Of(document.Blocks), 0).ToArray();
+    }
 
     /// <summary>
     /// Eight items of two sentences, seven tokens each: five fit in forty tokens and six do not, so the first piece ends
@@ -143,9 +150,9 @@ public sealed class ListCuttingTests
         var indented = new MarkdownFormat().Parse("Text.\n\n    1. one\n    2. two\n");
         var pre = new HtmlFormat().Parse("<pre><ol><li>one</li><li>two</li></ol></pre>");
 
-        fenced.ListItems.Should().BeEmpty();
-        indented.ListItems.Should().BeEmpty("an indented code block holds no items");
-        pre.ListItems.Should().BeEmpty("a pre has no structure inside");
+        Items(fenced).Should().BeEmpty();
+        Items(indented).Should().BeEmpty("an indented code block holds no items");
+        Items(pre).Should().BeEmpty("a pre has no structure inside");
         var pieces = Cut(fenced, PieceCutter.DefaultMaxTokens);
         Texts(pieces).Should().Equal(fence);
         Labels(pieces).Should().Equal(new string?[] { null });

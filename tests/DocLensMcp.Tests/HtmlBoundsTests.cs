@@ -156,7 +156,7 @@ public sealed class HtmlBoundsTests
 
         document.Warnings.Should().BeEmpty();
         document.Sections.Select(s => s.HeadingPath).Should().Equal("Code", "Code / After");
-        document.CodeBlocks.Should().ContainSingle().Which.Content.Split('\n').Should().HaveCount(10_000);
+        document.Code().Should().ContainSingle().Which.Split('\n').Should().HaveCount(10_002, "a fence stands on a line of its own at either end");
     }
 
     /// <summary>
@@ -182,7 +182,7 @@ public sealed class HtmlBoundsTests
         took.Should().BeLessThan(TimeSpan.FromSeconds(5));
         document.Warnings.Should().Equal($"the document nests its elements more than 256 deep; {AsParagraphs}");
         document.Sections.Should().OnlyContain(s => s.HeadingPath.Length == 0);
-        document.CodeBlocks.Should().BeEmpty();
+        document.Code().Should().BeEmpty();
     }
 
     /// <summary>
@@ -229,7 +229,7 @@ public sealed class HtmlBoundsTests
 
         document.Warnings.Should().ContainSingle().Which.Should().MatchRegex(@"^the document makes more than 1000000 nodes; it is read to offset \d+ and no further$");
         document.Sections.Select(s => s.HeadingPath).Should().Equal("Top");
-        document.CodeBlocks.Should().BeEmpty("the block past the bound is not read");
+        document.Code().Should().BeEmpty("the block past the bound is not read");
     }
 
     /// <summary>

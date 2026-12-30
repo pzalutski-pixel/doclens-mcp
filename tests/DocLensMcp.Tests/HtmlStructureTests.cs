@@ -23,7 +23,7 @@ public sealed class HtmlStructureTests
         var document = Read($"<h1>Live</h1><textarea><h2>In textarea</h2>{_block}</textarea><p>after</p>");
 
         Paths(document).Should().Equal("Live");
-        document.CodeBlocks.Should().BeEmpty("a pre inside a textarea is the textarea's text");
+        document.Code().Should().BeEmpty("a pre inside a textarea is the textarea's text");
         document.Sections.Single().Text.Should().Contain("<h2>In textarea</h2>", "the textarea's text is read as the page shows it");
     }
 
@@ -44,7 +44,7 @@ public sealed class HtmlStructureTests
         var document = Read($"<h1>Live</h1><{element}><h2>Inside</h2>{_block}{close}<p>after</p>");
 
         Paths(document).Should().Equal("Live");
-        document.CodeBlocks.Should().BeEmpty();
+        document.Code().Should().BeEmpty();
     }
 
     /// <summary>A title, an xmp or a plaintext is text the page shows; a script, a style, a noscript (scripting on) or a template is none.</summary>
@@ -73,9 +73,7 @@ public sealed class HtmlStructureTests
         var document = Read($"<h1>Live</h1><pre><code class=\"language-json\">{Json}\n<h2>Inside pre</h2>\n</code></pre><p>after</p>");
 
         Paths(document).Should().Equal("Live");
-        var block = document.CodeBlocks.Should().ContainSingle().Subject;
-        block.Language.Should().Be("json");
-        block.Content.Should().Be(Json + "\nInside pre", "nothing inside a pre is structure: its content is its text");
+        document.Code().Should().Equal(new[] { $"```json\n{Json}\nInside pre\n```" }, "nothing inside a pre is structure: its content is its text");
     }
 
     /// <summary>A pre inside a pre is the outer one's text, and no text is dropped.</summary>
@@ -84,9 +82,7 @@ public sealed class HtmlStructureTests
     {
         var document = Read($"<h1>Live</h1><pre><code class=\"language-text\">outer <pre><code class=\"language-json\">{Json}</code></pre> tail</code></pre><p>after</p>");
 
-        var block = document.CodeBlocks.Should().ContainSingle().Subject;
-        block.Language.Should().Be("text");
-        block.Content.Should().Be($"outer {Json} tail");
+        document.Code().Should().Equal($"```text\nouter {Json} tail\n```");
         document.Sections.Single().Text.Should().Be($"```text\nouter {Json} tail\n```\n\nafter");
     }
 
@@ -99,15 +95,13 @@ public sealed class HtmlStructureTests
     [Fact]
     public void TheCodeElementsOfOnePre_AreOneBlock_InTheLanguageTheFirstNames()
     {
-        var two = Read("<h1>Live</h1><pre><code class=\"language-json\">{ \"n\": \"a\" }</code>\n<code>{ \"n\": \"b\" }</code></pre>");
-        var block = two.CodeBlocks.Should().ContainSingle().Subject;
-        block.Language.Should().Be("json");
-        block.Content.Should().Be("{ \"n\": \"a\" }\n{ \"n\": \"b\" }");
+        Read("<h1>Live</h1><pre><code class=\"language-json\">{ \"n\": \"a\" }</code>\n<code>{ \"n\": \"b\" }</code></pre>")
+            .Code().Should().Equal("```json\n{ \"n\": \"a\" }\n{ \"n\": \"b\" }\n```");
 
         Read($"<h1>Live</h1><pre><code class=\"language-json\">{Json}</code><code class=\"language-text\"></code></pre>")
-            .CodeBlocks.Should().ContainSingle().Which.Language.Should().Be("json");
+            .Code().Should().Equal($"```json\n{Json}\n```");
         Read("<h1>git-add</h1><pre class=\"content\"><code>git</code> <code>add</code> [<code>-v</code>]</pre>")
-            .CodeBlocks.Should().ContainSingle().Which.Content.Should().Be("git add [-v]");
+            .Code().Should().Equal("```\ngit add [-v]\n```");
     }
 
     /// <summary>A block's language is named by its code element or, when that names none, by its pre, as language-x or lang-x.</summary>
@@ -118,7 +112,7 @@ public sealed class HtmlStructureTests
     [InlineData("<pre class=\"language-text\"><code class=\"language-json\">", "</code></pre>")]
     public void ABlocksLanguage_IsNamedByItsCodeOrItsPre(string open, string close)
     {
-        Read($"<h1>Live</h1>{open}{Json}{close}").CodeBlocks.Should().ContainSingle().Which.Language.Should().Be("json");
+        Read($"<h1>Live</h1>{open}{Json}{close}").Code().Should().Equal($"```json\n{Json}\n```");
     }
 
     /// <summary>A heading opened inside a heading closes it, as the parsing algorithm does: neither heading is lost.</summary>
@@ -149,7 +143,7 @@ public sealed class HtmlStructureTests
 
         Paths(document).Should().Equal("Live");
         document.Sections.Single().Text.Should().Be("kept\n\nafter");
-        document.CodeBlocks.Should().BeEmpty();
+        document.Code().Should().BeEmpty();
     }
 
     /// <summary>CDATA is text only inside SVG or MathML, and markup there is that text; in HTML it is a comment the page never shows.</summary>
@@ -158,7 +152,7 @@ public sealed class HtmlStructureTests
     {
         var svg = Read($"<h1>Live</h1><svg><![CDATA[<h2>In CDATA</h2>{_block}]]></svg><p>after</p>");
         Paths(svg).Should().Equal("Live");
-        svg.CodeBlocks.Should().BeEmpty();
+        svg.Code().Should().BeEmpty();
 
         Read("<h1>Live</h1><p><![CDATA[hidden]]>shown</p>").Sections.Single().Text.Should().Be("shown");
     }

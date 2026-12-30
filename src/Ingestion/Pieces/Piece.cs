@@ -7,3 +7,9 @@ namespace DocLensMcp.Ingestion;
 /// occupies.
 /// </summary>
 internal sealed record Piece(string HeadingPath, string Text, UnitPlace Place);
+
+/// <summary>
+/// The span of the normalized text one piece holds, and the header of the table it goes on with when that table was cut
+/// before it, or null.
+/// </summary>
+internal readonly record struct PieceSpan(int Start, int End, string? TableHeader);

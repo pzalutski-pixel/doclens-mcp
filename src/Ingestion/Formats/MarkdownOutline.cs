@@ -1,8 +1,7 @@
 namespace DocLensMcp.Ingestion;
 
 /// <summary>
-/// The sections, code blocks and list items of a Markdown document, built as its headings, fences and items are met in
-/// document order. A section is the text from the line after its heading to the line before the next,
+/// The sections of a Markdown document, built as its headings are met in document order. A section is the text from the line after its heading to the line before the next,
 /// blank lines at either end left out, at its offsets in the whole text, with where its heading starts;
 /// the text before the first heading is a section with an empty path and no heading when it holds anything. A heading too long to be an address
 /// is text of the section it sits in, with a warning, and a document is read to
@@ -27,11 +26,6 @@ internal sealed class MarkdownOutline
     }
 
     public List<Section> Sections { get; } = new();
-
-    public List<CodeBlock> Blocks { get; } = new();
-
-    /// <summary>The list items, in document order, an item before the items nested in it.</summary>
-    public List<ListItem> Items { get; } = new();
 
     /// <summary>
     /// The text of the document's first non-empty level-1 heading that addresses a section and sits in
@@ -74,10 +68,6 @@ internal sealed class MarkdownOutline
         _bodyLine = last + 1;
         return true;
     }
-
-    /// <summary>A fenced code block, in the section open where it sits.</summary>
-    public void Fence(string language, string content, int start, int end, bool closed) =>
-        Blocks.Add(new CodeBlock(language, content, _path, start, end, closed));
 
     /// <summary>The section open, ending before line <paramref name="end"/>.</summary>
     public void Flush(int end)

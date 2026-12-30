@@ -88,7 +88,7 @@ public sealed class IdentifierBoundsTests : IDisposable
     {
         var heading = string.Join(" / ", Enumerable.Repeat(new string('h', 200), 12));
         var key = "docs/a.md#" + heading + "@1";
-        var passage = new SearchPassage(key, "docs/a.md", heading, null, new LineRange(3, 4), "2026-01-01T00:00:00.000Z", 1.0, "A passage.");
+        var passage = new SearchPassage(key, "docs/a.md", heading, null, new LineRange(3, 4), "2026-01-01T00:00:00.000Z", 1.0, null, "A passage.");
         var pointer = new SearchPointer(key, heading, null, new LineRange(3, 4), "A passage.", false);
         var document = new MapDocumentConcise("docs/a.md", new string('t', 300), null, 0);
 

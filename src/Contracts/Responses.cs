@@ -52,11 +52,13 @@ internal sealed record MapResponse(
 /// <summary>
 /// One piece a search found, given whole: its key for get, its document, its heading path, the label of the numbered
 /// list item it is a piece of (omitted when it is none), the lines of its file it occupies (null when they cannot be
-/// traced), its file's date (null when the source gives none), its score, and its text as the document holds it.
+/// traced), its file's date (null when the source gives none), its score, the header row of the table it goes on with
+/// when that table was cut before it (omitted otherwise), which says what the columns of its rows are, and its text as the
+/// document holds it.
 /// </summary>
 internal sealed record SearchPassage([property: Identifier] string Key, [property: Identifier] string Source,
     [property: Identifier] string Heading, [property: Quoted, OmittedWhenNull] string? Label, LineRange? Lines, string? Date,
-    double Score, [property: WholeText] string Text);
+    double Score, [property: WholeText, OmittedWhenNull] string? TableHeader, [property: WholeText] string Text);
 
 /// <summary>
 /// One piece a search found after its passages, in one line: its key for get, its heading path, the label of the
@@ -106,8 +108,8 @@ internal sealed record GetDocumentResponse(
 
 /// <summary>
 /// One piece by its key: its document, key and heading path, the lines of the file it occupies, the file's
-/// date, the span of it the key names, its text, and the heading paths a key's heading matched when it
-/// matched more than one.
+/// date, the span of it the key names, the header row of the table it goes on with when that table was cut before
+/// it (omitted otherwise), its text, and the heading paths a key's heading matched when it matched more than one.
 /// </summary>
 internal sealed record GetPieceResponse(
     [property: Identifier] string Source,
@@ -116,6 +118,7 @@ internal sealed record GetPieceResponse(
     LineRange? Lines,
     string? Date,
     string? Span,
+    [property: WholeText, OmittedWhenNull] string? TableHeader,
     [property: WholeText] string Text,
     bool Truncated,
     [property: Identifier] IReadOnlyList<string>? Ambiguous);

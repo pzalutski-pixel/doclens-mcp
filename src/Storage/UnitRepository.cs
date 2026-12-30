@@ -136,13 +136,13 @@ internal sealed class UnitRepository : Repository
         Store.Query(
             """
             SELECT u.id, u.source_id, u.heading_path, u.position, u.first_line, u.last_line, s.signal_time,
-                bm25(units_fts, 0.0, $wtext, $wtitle, $wheading) AS score, u.label
+                bm25(units_fts, 0.0, $wtext, $wtitle, $wheading) AS score, u.label, u.table_header
             FROM units_fts f JOIN units u ON u.id = f.id JOIN sources s ON s.id = u.source_id
             WHERE units_fts MATCH $q AND u.state != 'removed'
             ORDER BY score, u.source_id, u.ordinal LIMIT $k
             """,
             r => new UnitHit(r.GetString(0), r.GetString(1), r.GetString(2), r.GetInt32(3), RowReaders.Lines(r, 4), r.GetString(6),
-                r.GetDouble(7), RowReaders.Text(r, 8)),
+                r.GetDouble(7), RowReaders.Text(r, 8), RowReaders.Text(r, 9)),
             ("$q", ftsQuery), ("$k", limit), ("$wtext", weights.Text), ("$wtitle", weights.Title), ("$wheading", weights.Heading));
 
     /// <summary>
@@ -156,13 +156,13 @@ internal sealed class UnitRepository : Repository
         var names = ids.Select((_, i) => $"$i{i}").ToList();
         return Store.Query(
             $"""
-            SELECT u.id, u.source_id, u.heading_path, u.position, u.first_line, u.last_line, s.signal_time, u.label
+            SELECT u.id, u.source_id, u.heading_path, u.position, u.first_line, u.last_line, s.signal_time, u.label, u.table_header
             FROM units u JOIN sources s ON s.id = u.source_id
             WHERE u.id IN ({string.Join(", ", names)}) AND u.state != 'removed'
             ORDER BY u.source_id, u.ordinal
             """,
             r => new UnitHit(r.GetString(0), r.GetString(1), r.GetString(2), r.GetInt32(3), RowReaders.Lines(r, 4), r.GetString(6), 0,
-                RowReaders.Text(r, 7)),
+                RowReaders.Text(r, 7), RowReaders.Text(r, 8)),
             ids.Select((id, i) => (names[i], (object?)id)).ToArray());
     }
 
@@ -198,12 +198,13 @@ internal sealed class UnitRepository : Repository
 
     /// <summary>The columns a piece's place is written to, the parameters that write them, and the assignments that rewrite them.</summary>
     private const string PlaceColumns =
-        "ordinal, section, position, joint, char_start, char_end, first_line, last_line, section_first, section_last, label";
+        "ordinal, section, position, joint, char_start, char_end, first_line, last_line, section_first, section_last, label, table_header";
 
-    private const string PlaceValues = "$ord, $sec, $pos, $joint, $cs, $ce, $fl, $ll, $sf, $sl, $label";
+    private const string PlaceValues = "$ord, $sec, $pos, $joint, $cs, $ce, $fl, $ll, $sf, $sl, $label, $theader";
 
     private const string PlaceSet = "ordinal = $ord, section = $sec, position = $pos, joint = $joint, char_start = $cs, char_end = $ce, "
-        + "first_line = $fl, last_line = $ll, section_first = $sf, section_last = $sl, label = $label";
+        + "first_line = $fl, last_line = $ll, section_first = $sf, section_last = $sl, label = $label, "
+        + "table_header = $theader";
 
     /// <summary><paramref name="args"/> with the parameters of <paramref name="place"/> after them.</summary>
     private static (string Name, object? Value)[] Place(UnitPlace place, params (string Name, object? Value)[] args) =>
@@ -211,19 +212,20 @@ internal sealed class UnitRepository : Repository
         {
             ("$ord", place.Ordinal), ("$sec", place.SectionOrdinal), ("$pos", place.Position), ("$joint", place.Joint),
             ("$cs", place.CharStart), ("$ce", place.CharEnd), ("$fl", place.Lines?.First), ("$ll", place.Lines?.Last),
-            ("$sf", place.SectionLines?.First), ("$sl", place.SectionLines?.Last), ("$label", place.Label)
+            ("$sf", place.SectionLines?.First), ("$sl", place.SectionLines?.Last), ("$label", place.Label), ("$theader", place.TableHeader)
         }).ToArray();
 
     /// <summary>
-    /// A piece's full-text row: its text, its document's title and its heading path, as their rows hold them now. The
-    /// empty piece that keeps a section without text addressable holds no title or heading either, so it is no search
+    /// A piece's full-text row: its text, its document's title and its heading path, as their rows hold them now. A piece
+    /// that goes on with a table is found by the table's header as the piece that starts the table is, so its header is
+    /// indexed with its text. The empty piece that keeps a section without text addressable holds no title or heading either, so it is no search
     /// result: the pieces under that heading carry both.
     /// </summary>
     private void InsertFts(string id)
     {
         Store.Execute("""
             INSERT INTO units_fts(rowid, id, text, title, heading_path)
-            SELECT u.rowid, u.id, u.text, iif(u.text = '', '', s.title), iif(u.text = '', '', u.heading_path)
+            SELECT u.rowid, u.id, concat_ws(char(10), u.table_header, u.text), iif(u.text = '', '', s.title), iif(u.text = '', '', u.heading_path)
             FROM units u JOIN sources s ON s.id = u.source_id WHERE u.id = $id
             """, ("$id", id));
         _meta.CountTextWrite();

@@ -3,19 +3,6 @@ using AngleSharp.Dom;
 
 namespace DocLensMcp.Ingestion;
 
-/// <summary>What kind of block <see cref="HtmlBlocks"/> found.</summary>
-internal enum HtmlBlockKind { Heading, Paragraph, Code }
-
-/// <summary>
-/// One block of an HTML document, in document order, with the markup already
-/// gone: a heading and its level, a run of prose, or a code block and the
-/// language it was given, with the lines of the file each line of its text
-/// holds text from (<see cref="SourceLines"/>' marks for none and untraced).
-/// The walk produces these and the format lays them out; neither needs the
-/// other's half.
-/// </summary>
-internal sealed record HtmlBlock(HtmlBlockKind Kind, int Level, string Text, string Language, IReadOnlyList<(int First, int Last)> Lines);
-
 /// <summary>
 /// The blocks of a parsed HTML document, read by one walk of its tree in document order that never
 /// recurses however deep the tree. <c>h1</c>–<c>h6</c> are headings; a <c>pre</c> is one code block
@@ -23,9 +10,11 @@ internal sealed record HtmlBlock(HtmlBlockKind Kind, int Level, string Text, str
 /// and its language the first one a <c>code</c> in it names by class (<c>language-x</c> or
 /// <c>lang-x</c>), or else the pre's own. Inside a heading, a heading or a pre is the heading's text.
 /// Scripts, styles, noscripts and template content are not read; every other text is, as the page
-/// shows it (a textarea's, a title's), and a list item is a bullet or its number on a line of its own, and, outside a
-/// heading, an <see cref="HtmlItem"/>. Every text read is
-/// traced to the file's lines by an <see cref="HtmlSourceCursor"/>, told of each element as it is met.
+/// shows it (a textarea's, a title's); a list item is a bullet or its number on a line of its own, a
+/// definition list's term, with its definitions on lines under it, is an item without a bullet, and a table's row is a run
+/// of its own, its cells parted by bars, as a pipe table's are. Outside a heading each item, pre, table and row is an
+/// <see cref="HtmlPart"/>. Every text read is traced to the file's lines by an <see cref="HtmlSourceCursor"/>, told of each
+/// element as it is met.
 /// </summary>
 internal sealed class HtmlBlocks
 {
@@ -33,7 +22,7 @@ internal sealed class HtmlBlocks
 
     /// <summary>Elements whose end finishes a run of prose.</summary>
     private static readonly HashSet<string> _breaks = new(StringComparer.OrdinalIgnoreCase)
-    { "p", "div", "ul", "ol", "table", "blockquote", "tr", "section", "article", "header", "footer" };
+    { "p", "div", "blockquote", "section", "article", "header", "footer", "caption" };
 
     private readonly TracedText _prose = new();
     private readonly TracedText _held = new();
@@ -43,25 +32,27 @@ internal sealed class HtmlBlocks
     // The lists being read, innermost last: whether each numbers its items and how many it has
     // produced. An ordered list read as bullets would lose which step a sentence belongs to.
     private readonly List<(bool Numbered, int Count)> _lists = new();
-    // The items being read, innermost last, null for one inside a heading; and the starts (false) and ends (true) of
-    // items counted in lines of the prose not yet a block.
-    private readonly List<HtmlItem?> _openItems = new();
-    private readonly List<(HtmlItem Item, bool End)> _inProse = new();
+    // The definition lists being read, innermost last: what the item being read in each has come to.
+    private readonly List<Definition> _definitions = new();
+    private readonly HtmlOpenParts _parts = new();
     private IElement? _heading;
     private int _level;
     private IElement? _pre;
     private string? _language;
+    // Whether a paragraph of the cell being read has ended: the cell's next text is a paragraph of its own, and the next cell is not.
+    private bool _paragraphEnded;
 
     private HtmlBlocks(HtmlSourceCursor cursor)
     {
         _cursor = cursor;
     }
 
+    /// <summary>How far an item of a definition list is read: it may have several terms, and then several definitions.</summary>
+    private enum Definition { None, Term, Defined }
+
     private List<HtmlBlock> Blocks { get; } = new();
 
-    private List<HtmlItem> Items { get; } = new();
-
-    /// <summary>The document's blocks and list items, checking the call's token every <see cref="Section.ReadsPerCheck"/> nodes.</summary>
+    /// <summary>The document's blocks and parts, checking the call's token every <see cref="Section.ReadsPerCheck"/> nodes.</summary>
     public static HtmlContent Of(IDocument document, HtmlSourceCursor cursor, CancellationToken cancellationToken)
     {
         var blocks = new HtmlBlocks(cursor);
@@ -97,7 +88,7 @@ internal sealed class HtmlBlocks
             }
         }
         blocks.FlushProse();
-        return new HtmlContent(blocks.Blocks, blocks.Items.Where(i => i.LastBlock >= i.FirstBlock).ToList());
+        return new HtmlContent(blocks.Blocks, blocks._parts.Read());
     }
 
     private void Text(string text)
@@ -108,7 +99,11 @@ internal sealed class HtmlBlocks
         else if (_heading != null)
             _held.Append(text, lines);
         else
+        {
+            if (_paragraphEnded && !string.IsNullOrWhiteSpace(text))
+                FlushProse();
             _prose.Append(text, lines);
+        }
     }
 
     private void Enter(IElement element)
@@ -130,10 +125,12 @@ internal sealed class HtmlBlocks
             FlushProse();
             _held.Clear();
             (_heading, _level) = (element, level);
+            _parts.Heading(open: true);
         }
         else if (Is(name, "pre"))
         {
             FlushProse();
+            Open(BlockKind.Code);
             (_pre, _language) = (element, null);
             _code.Clear();
         }
@@ -143,6 +140,22 @@ internal sealed class HtmlBlocks
             _lists.Add((Is(name, "ol"), 0));
         else if (Is(name, "li"))
             Bullet();
+        else if (Is(name, "dl"))
+            _definitions.Add(Definition.None);
+        else if (_definitions.Count > 0 && (Is(name, "dt") || Is(name, "dd")))
+            Define(Is(name, "dt"));
+        else if (Is(name, "table") || Is(name, "tr"))
+        {
+            FlushProse();
+            Open(Is(name, "tr") ? BlockKind.Row : BlockKind.Table);
+        }
+        else if ((Is(name, "td") || Is(name, "th")) && _parts.Row is { } row)
+        {
+            if (row.Count++ > 0)
+                _prose.NextCell();
+            row.HoldsData |= Is(name, "td");
+            _paragraphEnded = false;
+        }
     }
 
     private void Exit(IElement element)
@@ -153,6 +166,7 @@ internal sealed class HtmlBlocks
             {
                 var (code, lines, _) = _code.Trimmed(lineFeedsOnly: true);
                 Blocks.Add(new HtmlBlock(HtmlBlockKind.Code, 0, code, _language ?? LanguageOf(_pre) ?? "", lines));
+                Close();
                 _code.Clear();
                 _pre = null;
             }
@@ -164,21 +178,39 @@ internal sealed class HtmlBlocks
             Blocks.Add(new HtmlBlock(HtmlBlockKind.Heading, _level, heading, "", lines));
             _held.Clear();
             _heading = null;
+            _parts.Heading(open: false);
             return;
         }
         var name = element.LocalName;
         if (Is(name, "li"))
-            EndItem();
+            Close();
+        else if (Is(name, "table") || Is(name, "tr"))
+        {
+            FlushProse();
+            Close()?.CountIn(Is(element.ParentElement?.LocalName ?? "", "thead"));
+        }
         else if (Is(name, "ol") || Is(name, "ul"))
         {
             if (_lists.Count > 0)
                 _lists.RemoveAt(_lists.Count - 1);
             FlushProse();
         }
-        else if (Is(name, "td") || Is(name, "th"))
+        else if (Is(name, "dl"))
+        {
+            FlushProse();
+            if (_definitions[^1] != Definition.None)
+                Close();
+            _definitions.RemoveAt(_definitions.Count - 1);
+        }
+        else if (_heading != null && (Is(name, "td") || Is(name, "th")))
             Append(" ");
         else if (_breaks.Contains(name))
-            FlushProse();
+        {
+            if (_parts.Row != null)
+                _paragraphEnded = true;
+            else
+                FlushProse();
+        }
     }
 
     /// <summary>A mark the walk writes itself, into the heading or the prose being read.</summary>
@@ -192,68 +224,53 @@ internal sealed class HtmlBlocks
 
     /// <summary>
     /// A list item: a bullet, or its number in a numbered list, on a line of its own; a nested list keeps a count of its
-    /// own. Outside a heading the item is one of the document's items, from the line its bullet starts.
+    /// own. It is one of the document's parts from the line its bullet starts.
     /// </summary>
     private void Bullet()
     {
+        if (_paragraphEnded)
+            FlushProse();
         if (_prose.Length > 0)
             Append("\n");
-        var numbered = _lists.Count > 0 && _lists[^1].Numbered;
         int? number = null;
-        if (numbered)
+        if (_lists.Count > 0 && _lists[^1].Numbered)
         {
-            var count = _lists[^1].Count + 1;
-            _lists[^1] = (true, count);
-            number = count;
+            number = _lists[^1].Count + 1;
+            _lists[^1] = (true, number.Value);
         }
-        HtmlItem? item = null;
-        if (_heading == null)
-        {
-            item = new HtmlItem { FirstBlock = Blocks.Count, FirstLine = _prose.Line, Depth = _openItems.Count(i => i != null), Number = number };
-            Items.Add(item);
-            _inProse.Add((item, false));
-        }
-        _openItems.Add(item);
+        Open(BlockKind.Item, number);
         Append(number is { } n ? n.ToString(CultureInfo.InvariantCulture) + ". " : "- ");
     }
 
-    /// <summary>The end of the innermost item: the last line of the prose that holds text, or else the end of the last block.</summary>
-    private void EndItem()
+    /// <summary>A term or a definition of a definition list: an item starts at a term after a definition, or at the list's first of either.</summary>
+    private void Define(bool term)
     {
-        if (_openItems.Count == 0)
-            return;
-        var item = _openItems[^1];
-        _openItems.RemoveAt(_openItems.Count - 1);
-        if (item == null)
-            return;
-        if (_prose.LastTextLine >= 0)
+        var read = _definitions[^1];
+        _definitions[^1] = term ? Definition.Term : Definition.Defined;
+        if (read != Definition.None && (!term || read == Definition.Term))
         {
-            (item.LastBlock, item.LastLine) = (Blocks.Count, _prose.LastTextLine);
-            _inProse.Add((item, true));
+            if (!_prose.AtLineStart)
+                Append("\n");
+            return;
         }
-        else
-        {
-            (item.LastBlock, item.LastLine) = (Blocks.Count - 1, HtmlItem.ToTheEnd);
-        }
+        FlushProse();
+        if (read != Definition.None)
+            Close();
+        Open(BlockKind.Item);
     }
+
+    private void Open(BlockKind kind, int? number = null) => _parts.Open(kind, number, Blocks.Count, _prose.Line);
+
+    private HtmlPart? Close() => _parts.Close(Blocks.Count, _prose.LastTextLine);
 
     private void FlushProse()
     {
         var (text, lines, skipped) = _prose.Trimmed(lineFeedsOnly: false);
-        _prose.Clear();
-        if (text.Length > 0)
-        {
-            // The items' lines were counted in the prose as written; the block's text starts past the lines trimmed off.
-            foreach (var (item, end) in _inProse)
-            {
-                if (end)
-                    item.LastLine -= skipped;
-                else
-                    item.FirstLine -= skipped;
-            }
+        if (!_prose.IsBlank)
             Blocks.Add(new HtmlBlock(HtmlBlockKind.Paragraph, 0, text, "", lines));
-        }
-        _inProse.Clear();
+        _prose.Clear();
+        _paragraphEnded = false;
+        _parts.ProseEnded(skipped);
     }
 
     /// <summary>The language an element's class names as <c>language-x</c> or <c>lang-x</c>, or null when it names none.</summary>

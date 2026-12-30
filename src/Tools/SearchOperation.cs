@@ -26,7 +26,7 @@ internal sealed class SearchOperation : ToolOperation
         new
         {
             name = "search",
-            description = "Ranked keyword, fuzzy and vector search of the corpus: up to 8 passages, each piece whole and verbatim with key, source, heading, label, lines, file date and score, then one-line pointers (key, heading, label, lines, first sentence). All within about 4,000 tokens; notes say when passages became pointers, the page ended early or nothing matched. Always best_effort. get reads a pointer by its key.",
+            description = "Ranked keyword, fuzzy and vector search of the corpus: up to 8 passages, each piece whole and verbatim with key, source, heading, label, lines, file date and score, then one-line pointers (key, heading, label, lines, first sentence). tableHeader is the header row of the table a passage starts in. About 4,000 tokens; notes say what was left out. Always best_effort. get reads a pointer by its key.",
             inputSchema = new
             {
                 type = "object",

@@ -7,7 +7,7 @@ namespace DocLensMcp.Ingestion;
 /// its own paragraph is the document's title — that is what a title looks like
 /// in a text file — and anything else has none, so the document is called by its
 /// file name, as a Markdown or HTML document with no title of its own is. Plain
-/// text holds no code blocks.
+/// text holds no blocks but paragraphs.
 /// </summary>
 internal sealed class PlainTextFormat : IDocumentFormat
 {
@@ -26,7 +26,7 @@ internal sealed class PlainTextFormat : IDocumentFormat
         cancellationToken.ThrowIfCancellationRequested();
         var origins = new List<int>();
         var normalized = TextNormalizer.Normalize(text, origins);
-        return new StructuredDocument(TitleOf(normalized), Section.Whole(normalized, 0, normalized.Length), Array.Empty<CodeBlock>(), normalized)
+        return new StructuredDocument(TitleOf(normalized), Section.Whole(normalized, 0, normalized.Length), normalized)
         {
             Lines = SourceLines.OneToOne(new TextLines(normalized), origins)
         };

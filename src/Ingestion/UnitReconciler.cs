@@ -7,7 +7,8 @@ namespace DocLensMcp.Ingestion;
 /// (heading path and position under it) is that unit, its text changed or not; a piece under a heading
 /// path where the document lost a unit revives that unit, one that held the piece's text first; any other
 /// is a new unit; a live unit no piece's key matches is removed. A renamed heading is therefore pieces removed and added, exactly as in
-/// an index built from the document as it is now. A unit whose text is unchanged is rewritten only when
+/// an index built from the document as it is now. A unit whose text or table header changed is written again whole; one
+/// with neither changed is rewritten only when
 /// its place moved (its order, offsets or lines) or the text it is embedded from did, as a new title moves it.
 /// </summary>
 internal sealed class UnitReconciler
@@ -47,11 +48,11 @@ internal sealed class UnitReconciler
                 cancellationToken.ThrowIfCancellationRequested();
             var piece = pieces[i];
             var bodyHash = ContentHash.Of(piece.Text);
-            var embedKey = EmbeddedText.Key(title, piece.HeadingPath, piece.Text);
+            var embedKey = EmbeddedText.Key(title, piece.HeadingPath, piece.Place.TableHeader, piece.Text);
 
             if (liveByKey.TryGetValue((piece.HeadingPath, piece.Place.Position), out var same) && unmatched.Remove(same.Id))
             {
-                if (same.BodyHash == bodyHash)
+                if (same.BodyHash == bodyHash && same.TableHeader == piece.Place.TableHeader)
                 {
                     c.Skipped++;
                     if (same.Place != piece.Place || same.EmbedKey != embedKey)

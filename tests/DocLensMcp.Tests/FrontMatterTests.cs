@@ -120,7 +120,7 @@ public sealed class FrontMatterTests
         const string Text = "---\nNote: the block below is binding.\n```json\n{ \"id\": \"n13\", \"text\": \"Kept.\" }\n```\n---\n\nMore words.";
         var document = Read(Text + "\n");
 
-        document.CodeBlocks.Should().ContainSingle().Which.Content.Should().Contain("n13");
+        document.Code().Should().ContainSingle().Which.Should().Contain("n13");
         document.Metadata.Should().BeEmpty();
         document.Title.Should().BeNull();
         document.Warnings.Should().Equal("front matter on lines 1 to 6 is no YAML its parser reads, from line 3; it is read as text");
@@ -191,7 +191,7 @@ public sealed class FrontMatterTests
         const string Text = "---\n\nSome words.\n\n```json\n{ \"id\": \"n12\", \"text\": \"Kept.\" }\n```\n\n---\n\nMore words.";
         var document = Read(Text + "\n");
 
-        document.CodeBlocks.Should().ContainSingle().Which.Content.Should().Contain("n12");
+        document.Code().Should().ContainSingle().Which.Should().Contain("n12");
         document.Sections.Select(s => s.Text).Should().Equal(Text);
         document.Title.Should().BeNull();
         document.Status.Should().BeNull();
@@ -280,7 +280,7 @@ public sealed class FrontMatterTests
     {
         var document = Read("---\nSummary: see below\n  ```json\n  { \"id\": \"n01\", \"text\": \"Kept.\" }\n  ```\n---\n\nMore.\n");
 
-        document.CodeBlocks.Should().ContainSingle().Which.Content.Should().Contain("n01");
+        document.Code().Should().ContainSingle().Which.Should().Contain("n01");
         document.Metadata.Should().BeEmpty();
         document.Title.Should().BeNull();
         document.Warnings.Should().Equal("front matter on lines 1 to 6 is no YAML its parser reads, from line 4; it is read as text");

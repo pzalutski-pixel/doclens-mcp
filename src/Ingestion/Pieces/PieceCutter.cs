@@ -6,9 +6,9 @@ namespace DocLensMcp.Ingestion;
 /// piece, so its heading stays addressable. A piece's position counts the pieces under its heading path in
 /// document order, on across the sections that share a path, so no two pieces of a document have one key.
 /// Each piece carries the lines of the file it and its section occupy, from the document's
-/// <see cref="StructuredDocument.Lines"/>, and, when it is a piece of a numbered list item, that item's label
-/// (<see cref="ItemLabels"/>). Pieces are sized by a <see cref="PieceSizing"/>: in a model's tokens, each
-/// section's within the room its title and heading path leave in the model's window, or in approximate tokens.
+/// <see cref="StructuredDocument.Lines"/>, when it is a piece of a numbered list item, that item's label
+/// (<see cref="ItemLabels"/>), and, when it goes on with a table cut before it, that table's header. Pieces are sized by a <see cref="PieceSizing"/>: in a model's tokens, each
+/// section's within the room its title, heading path and table header leave in the model's window, or in approximate tokens.
 /// </summary>
 internal sealed class PieceCutter
 {
@@ -32,8 +32,7 @@ internal sealed class PieceCutter
     public List<Piece> Cut(StructuredDocument document, string title, CancellationToken cancellationToken)
     {
         var text = document.NormalizedText;
-        var code = new CodeRegions(text, document.CodeBlocks);
-        var lists = new ListRegions(document.ListItems);
+        var blocks = BlockTree.Of(document.Blocks);
         var positions = new Dictionary<string, int>(StringComparer.Ordinal);
         var pieces = new List<Piece>();
         for (var ordinal = 0; ordinal < document.Sections.Count; ordinal++)
@@ -42,19 +41,19 @@ internal sealed class PieceCutter
                 cancellationToken.ThrowIfCancellationRequested();
             var section = document.Sections[ordinal];
             var sectionLines = document.Lines?.Of(section.HeadingStart >= 0 ? section.HeadingStart : section.CharStart, section.CharEnd);
-            var spans = PieceCascade.Cut(text, section.CharStart, section.CharEnd, code, lists, _sizing.Counter,
-                _sizing.LimitFor(title, section.HeadingPath), cancellationToken);
+            var spans = PieceCascade.Cut(text, section.CharStart, section.CharEnd, blocks, _sizing.Counter,
+                tableHeader => _sizing.LimitFor(title, section.HeadingPath, tableHeader), cancellationToken);
             if (spans.Count == 0)
-                spans.Add((section.CharStart, section.CharStart));
+                spans.Add(new PieceSpan(section.CharStart, section.CharStart, null));
             var previous = -1;
-            foreach (var (start, end) in spans)
+            foreach (var (start, end, tableHeader) in spans)
             {
                 var position = positions.GetValueOrDefault(section.HeadingPath) + 1;
                 positions[section.HeadingPath] = position;
                 var joint = previous < 0 ? "" : text[previous..start];
                 pieces.Add(new Piece(section.HeadingPath, text[start..end],
                     new UnitPlace(pieces.Count, ordinal, position, joint, start, end, document.Lines?.Of(start, end), sectionLines,
-                        ItemLabels.Of(text, lists, start, end))));
+                        ItemLabels.Of(text, blocks, start, end), tableHeader)));
                 previous = end;
             }
         }
