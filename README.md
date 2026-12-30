@@ -159,13 +159,16 @@ flowchart LR
   needed replacing.
 - **vector** embeds the question with the local model and compares it with the vector of every piece.
   Pieces are embedded in the background after a load and after each edit, so no call waits for the
-  model; a piece without a vector yet is still found by the other two lists.
+  model; a piece without a vector yet is still found by the other two lists. The first load of a corpus
+  embeds all of it: 125 documents of about 2,500 pieces took some 3 minutes with the default model on
+  4 processor threads. After that only what changed is embedded.
 - With `DOCLENS_RERANK=local`, a cross-encoder reads the question with each of the first 30 merged
   pieces and reorders them, within 1.5 seconds; when that runs out, the merged order stands and the
   answer says why.
 
-**The page.** The first pieces of a page, at most 8, are passages, whole and verbatim; the rest are
-pointers (key, lines, first sentence) that `get` reads. An answer stays within about 4,000 tokens:
+**The page.** The first pieces of a page, at most 8, are passages, whole and in the document's own words,
+only trailing spaces and repeated blank lines left out (`path:first-last` gives the lines exactly as
+written); the rest are pointers (key, lines, first sentence) that `get` reads. An answer stays within about 4,000 tokens:
 passages that would pass it are given as pointers instead, and if even the pointers do not fit, the
 page ends early and `nextCursor` goes on from there.
 
