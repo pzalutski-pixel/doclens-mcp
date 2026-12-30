@@ -5,9 +5,9 @@ using DocLensMcp.Contracts;
 namespace DocLensMcp.Tools;
 
 /// <summary>
-/// search — ranked retrieval over the corpus's pieces by keyword, by fuzzy keyword and by vector, merged and optionally
-/// reranked, answered with the best of them whole and pointers to the next, within the size <see cref="SearchPage"/>
-/// holds an answer to. Always best_effort.
+/// search — ranked retrieval over the pieces of the corpus, or of one folder or document of it, by keyword, by fuzzy
+/// keyword and by vector, merged and optionally reranked, answered with the best of them whole and pointers to the
+/// next, within the size <see cref="SearchPage"/> holds an answer to. Always best_effort.
 /// </summary>
 internal sealed class SearchOperation : ToolOperation
 {
@@ -28,7 +28,7 @@ internal sealed class SearchOperation : ToolOperation
         new
         {
             name = "search",
-            description = "Ranked keyword, fuzzy and vector search of the corpus: up to 8 passages, each piece whole and verbatim with key, source, heading, label, lines, file date and score, then one-line pointers (key, heading, label, lines, first sentence). tableHeader is the header row of the table a passage starts in. About 4,000 tokens; notes say what was left out. Always best_effort. get reads a pointer by its key.",
+            description = "Search the corpus by words, spelling (misspellings corrected) and meaning: up to 8 passages, each piece whole and verbatim, then one-line pointers to more, which get reads by key. found: which of the three ranked the passage. status and date are the document's own; modified is the day its file was saved. tableHeader heads the table a passage starts in. Notes say what was left out or not found.",
             inputSchema = new
             {
                 type = "object",

@@ -19,7 +19,7 @@ internal sealed class GetOperation : ToolOperation
         new
         {
             name = "get",
-            description = "Resolve a key to its content: a source id for the whole document, 'source#Heading / Path' for one section or 'source#Heading / Path@2' for its second piece, as map and search name them, or 'source:120-140' for those lines of the file as written. Each answer gives the lines of the file it occupies and the file's date. tableHeader is the header row of the table a piece starts in.",
+            description = "Resolve a key to its content: a source id for the whole document, 'source#Heading / Path' for one section or 'source#Heading / Path@2' for its second piece, as map and search name them, or 'source:120-140' for those lines of the file as written. tableHeader is the header row of the table a piece starts in.",
             inputSchema = new
             {
                 type = "object",
