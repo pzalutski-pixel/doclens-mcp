@@ -157,6 +157,6 @@ public sealed class PiecesThroughTheToolsTests : IDisposable
         var tail = shorter.Single(u => u.HeadingPath == "Long / Tail");
         tail.Id.Should().Be(before[3].Id, "a piece whose text is unchanged keeps its unit");
         tail.Lines.Should().Be(new LineRange(13, 13), "two lines fewer above it");
-        tools.Corpus.Units.RemovedInSource("docs/long.md").Single().Id.Should().Be(before[2].Id);
+        tools.Store.Scalar<int>("SELECT count(*) FROM units WHERE id = $id", ("$id", before[2].Id)).Should().Be(0, "a piece the document lost is deleted");
     }
 }

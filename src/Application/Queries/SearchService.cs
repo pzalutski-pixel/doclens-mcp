@@ -86,18 +86,20 @@ internal sealed class SearchService
             problems.Add(reranked.Problem);
         var hits = reranked.Ranked;
 
-        var ranking = hits.Select(h => h.Item.Id).ToList();
+        string KeyOf(Fused<UnitHit> hit) => corpus.Keys.PieceKey(hit.Item.SourceId, hit.Item.HeadingPath, hit.Item.Position);
+        var ranking = hits.Select(KeyOf).ToList();
         var moved = cursor != null && !Cursor.IsOf(cursor.Ranking, ranking);
         if (moved && cursor!.Text != text)
             return null;
         var offset = cursor?.Offset ?? 0;
-        var rest = cursor == null ? hits : hits.Where(h => !cursor.Shows(h.Item.Id)).ToList();
-        var page = rest.Take(pageSize).ToList();
-        var texts = corpus.Units.Texts(page.Select(h => h.Item.Id).ToList());
+        var rest = cursor == null ? hits : hits.Where(h => !cursor.Shows(KeyOf(h))).ToList();
+        var texts = corpus.Units.Texts(rest.Take(pageSize).Select(h => h.Item.Id).ToList());
+        // A piece another server deleted since the lists were made has no text and is no answer.
+        var page = rest.Take(pageSize).Where(h => texts.ContainsKey(h.Item.Id)).ToList();
         var entries = page
-            .Select(h => new PageEntry(corpus.Keys.PieceKey(h.Item.SourceId, h.Item.HeadingPath, h.Item.Position),
+            .Select(h => new PageEntry(KeyOf(h),
                 corpus.Keys.SourceId(h.Item.SourceId), h.Item.HeadingPath, h.Item.Label, h.Item.Lines, SourceDate.Of(h.Item.SignalTime),
-                Math.Round(h.Score, 6), texts.GetValueOrDefault(h.Item.Id, "")))
+                Math.Round(h.Score, 6), texts[h.Item.Id]))
             .ToList();
         var lead = moved ? new[] { Moved(offset) } : Array.Empty<string>();
         // The page's own note on a moved ranking is sized as a reason is, and the cursor as it would be were every entry shown.
@@ -105,7 +107,7 @@ internal sealed class SearchService
             SearchPage.Room(asked, reasons.Concat(problems).Concat(lead), SearchCursor.MostCharacters(offset + page.Count)));
         var returned = cut.Passages.Count + cut.Pointers.Count;
         var notes = hits.Count == 0 ? new[] { NothingMatches() } : lead.Concat(cut.Notes).ToArray();
-        var next = returned < rest.Count ? SearchCursor.Next(cursor, page.Take(returned).Select(h => h.Item.Id).ToList(), ranking, text) : null;
+        var next = returned < rest.Count ? SearchCursor.Next(cursor, page.Take(returned).Select(KeyOf).ToList(), ranking, text) : null;
         return new SearchOutcome(new SearchResponse(asked, cut.Passages, cut.Pointers, notes.Length == 0 ? null : notes), offset + rest.Count,
             returned, next, problems);
     }

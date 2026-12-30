@@ -79,7 +79,10 @@ public sealed class EmbeddingWorkerTests : IDisposable
         (await Vectors(tools))["embedded"]!.Value<int>().Should().Be(9);
     }
 
-    /// <summary>A removed document's pieces leave the index, and nothing is embedded for the removal.</summary>
+    /// <summary>
+    /// A removed document's pieces leave the index, and nothing is embedded for the removal; when it comes back its vectors
+    /// are the cache's.
+    /// </summary>
     [Fact]
     public async Task ADeletedDocument_TakesItsVectorsOutOfTheIndex()
     {
@@ -87,6 +90,7 @@ public sealed class EmbeddingWorkerTests : IDisposable
         using var tools = await LoadedAsync(embedder);
         await Settled(tools);
         var glossary = tools.Corpus.Units.LiveInSource("notes/glossary.md").Single().EmbedKey;
+        var text = _corpus.ReadSource("notes/glossary.md");
 
         _corpus.DeleteSource("notes/glossary.md");
         TestCorpus.Data(await tools.MapAsync(CancellationToken.None));
@@ -96,6 +100,12 @@ public sealed class EmbeddingWorkerTests : IDisposable
         tools.Corpus.Vectors.Index!.Contains(glossary).Should().BeFalse();
         tools.Corpus.Vectors.Index.Count.Should().Be(7);
         (await Vectors(tools))["embedded"]!.Value<int>().Should().Be(7);
+
+        _corpus.WriteSource("notes/glossary.md", text);
+        TestCorpus.Data(await tools.MapAsync(CancellationToken.None));
+        await Settled(tools);
+        embedder.Texts.Should().HaveCount(8, "its text was embedded before it was removed");
+        tools.Corpus.Vectors.Index.Contains(glossary).Should().BeTrue();
     }
 
     /// <summary>A new build of doclens rebuilds its index; every vector comes from the cache beside it.</summary>

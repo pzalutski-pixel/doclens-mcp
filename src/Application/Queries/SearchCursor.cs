@@ -9,7 +9,7 @@ namespace DocLensMcp.Application.Queries;
 /// <summary>
 /// A search's cursor, <c>offset.ranking.text.shown</c>: how many pieces the pages so far showed, the digest of the
 /// ranking the last of them was cut from, the digest of the corpus's text as it stood then, and a mark of each piece
-/// shown, the first five bytes of the SHA-256 of its id, in base64url. A ranking moves while no text changes, as pieces
+/// shown, the first five bytes of the SHA-256 of its key, in base64url. A ranking moves while no text changes, as pieces
 /// gain vectors in the background or the reranker finishes in one call and runs out of its time in the next, so a next
 /// page is cut from the ranking as it is now with the pieces already shown left out: none shows twice, and none the
 /// ranking holds is passed over. A ranking that moved as the text changed may hold an edited piece the pages before
@@ -18,7 +18,7 @@ namespace DocLensMcp.Application.Queries;
 /// </summary>
 internal sealed record SearchCursor
 {
-    /// <summary>How many bytes of a piece's id's SHA-256 mark it; any two of 200 pieces share a mark about once in 50 million.</summary>
+    /// <summary>How many bytes of a piece's key's SHA-256 mark it; any two of 200 pieces share a mark about once in 50 million.</summary>
     private const int MarkBytes = 5;
 
     /// <summary>The most pieces a search ranks, <see cref="SearchService.Depth"/> of the largest page, and so the most a cursor marks.</summary>
@@ -65,12 +65,12 @@ internal sealed record SearchCursor
         return true;
     }
 
-    /// <summary>Whether a page before showed the piece <paramref name="id"/>.</summary>
-    public bool Shows(string id) => _marks.Contains(Packed(Mark(id)));
+    /// <summary>Whether a page before showed the piece at <paramref name="key"/>.</summary>
+    public bool Shows(string key) => _marks.Contains(Packed(Mark(key)));
 
     /// <summary>
     /// The cursor of the page after one that showed <paramref name="shown"/>, the pieces after those of
-    /// <paramref name="from"/>, cut from <paramref name="ranking"/> while the corpus's text had the digest
+    /// <paramref name="from"/>, cut from <paramref name="ranking"/>, each a piece's key, while the corpus's text had the digest
     /// <paramref name="text"/>.
     /// </summary>
     public static string Next(SearchCursor? from, IReadOnlyList<string> shown, IReadOnlyList<string> ranking, string text)
@@ -93,7 +93,7 @@ internal sealed record SearchCursor
     public static string TextOf(string corpusId, TextVersion text) =>
         Cursor.Digest(new[] { corpusId, text.Generation, text.Writes.ToString(CultureInfo.InvariantCulture) });
 
-    private static byte[] Mark(string id) => SHA256.HashData(Encoding.UTF8.GetBytes(id))[..MarkBytes];
+    private static byte[] Mark(string key) => SHA256.HashData(Encoding.UTF8.GetBytes(key))[..MarkBytes];
 
     private static long Packed(ReadOnlySpan<byte> mark)
     {

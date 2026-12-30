@@ -43,15 +43,14 @@ public class SourceRepositoryTests : RepositoryTestBase
     }
 
     [Fact]
-    public void FindLive_ReturnsTheRowWithItsTitleAndConnector()
+    public void Find_ReturnsTheRowWithItsTitleAndConnector()
     {
-        var source = Open.Sources.FindLive("docs/scheduler.md");
+        var source = Open.Sources.Find("docs/scheduler.md");
         source.Should().NotBeNull();
         source!.Title.Should().Be("Job Scheduler");
         source.Connector.Should().Be("filesystem");
-        source.Removed.Should().BeFalse();
         source.LastVerifiedAt.Should().Be("2026-09-18T12:00:00.000Z");
-        Open.Sources.FindLive("docs/nothing.md").Should().BeNull();
+        Open.Sources.Find("docs/nothing.md").Should().BeNull();
     }
 
     /// <summary>A source's warnings are what the last read of it said, counted once per source and by whether a format reads it.</summary>
@@ -66,27 +65,29 @@ public class SourceRepositoryTests : RepositoryTestBase
         Open.Sources.CountLiveWithWarnings().Should().Be(1);
         Open.Sources.CountLiveWithFormatWarnings(new[] { "text/markdown" }).Should().Be(1);
         Open.Sources.CountLiveWithFormatWarnings(new[] { "text/plain" }).Should().Be(0, "a source of a type no format reads has a reason of its own");
-        Open.Sources.FindLive("docs/workers.md")!.Warnings.Should().Be("""["first problem","second problem"]""");
+        Open.Sources.Find("docs/workers.md")!.Warnings.Should().Be("""["first problem","second problem"]""");
     }
 
     [Fact]
-    public void MarkRemoved_HidesTheSourceFromTheLiveList()
+    public void Delete_TakesASourceWithoutPiecesOutOfTheIndex_AndRefusesOneThatHasThem()
     {
-        Open.Sources.IsStillPresent("docs/history.md").Should().BeTrue();
-        Open.Sources.MarkRemoved("docs/history.md", "2026-09-19T00:00:00.000Z");
+        var early = () => Open.Sources.Delete("docs/history.md");
+        early.Should().Throw<Microsoft.Data.Sqlite.SqliteException>("a piece never outlives its document's row");
 
-        Open.Sources.IsStillPresent("docs/history.md").Should().BeFalse();
-        Open.Sources.FindLive("docs/history.md").Should().BeNull();
-        Open.Sources.Find("docs/history.md")!.LastVerifiedAt.Should().Be("2026-09-19T00:00:00.000Z", "a removed source keeps its row");
+        Open.Units.DeleteInSource("docs/history.md").Should().Be(2);
+        Open.Sources.Delete("docs/history.md");
+
+        Open.Sources.Find("docs/history.md").Should().BeNull();
         Open.Sources.CountLive().Should().Be(3);
+        Open.Units.CountLive().Should().Be(8);
     }
 
     [Fact]
     public void TouchVerified_MovesOnlyTheVerificationStamp()
     {
         Open.Sources.TouchVerified("notes/glossary.md", "2026-09-20T08:00:00.000Z");
-        Open.Sources.FindLive("notes/glossary.md")!.LastVerifiedAt.Should().Be("2026-09-20T08:00:00.000Z");
-        Open.Sources.FindLive("docs/workers.md")!.LastVerifiedAt.Should().Be("2026-09-18T12:00:00.000Z");
+        Open.Sources.Find("notes/glossary.md")!.LastVerifiedAt.Should().Be("2026-09-20T08:00:00.000Z");
+        Open.Sources.Find("docs/workers.md")!.LastVerifiedAt.Should().Be("2026-09-18T12:00:00.000Z");
     }
 }
 
@@ -106,7 +107,6 @@ public class UnitRepositoryTests : RepositoryTestBase
         Open.Units.CountLive().Should().Be(10);
         Open.Units.LiveInSource("docs/workers.md").Count.Should().Be(3);
         Open.Units.LiveCountsBySource()["docs/workers.md"].Should().Be(3);
-        Open.Units.RemovedInSource("docs/workers.md").Should().BeEmpty();
     }
 
     /// <summary>Each section with a heading once, with the lines it occupies from its heading on and how many pieces it holds.</summary>
@@ -131,7 +131,6 @@ public class UnitRepositoryTests : RepositoryTestBase
         unit.Joint.Should().BeEmpty("a section's first piece follows nothing of its section");
         unit.Lines.Should().Be(new LineRange(9, 9));
         unit.SectionLines.Should().Be(new LineRange(7, 9));
-        unit.State.Should().Be(UnitState.Ok);
     }
 
     [Fact]
@@ -144,29 +143,28 @@ public class UnitRepositoryTests : RepositoryTestBase
         hits[0].Position.Should().Be(1);
         hits[0].Lines.Should().Be(new LineRange(9, 9));
         hits[0].SignalTime.Should().NotBeEmpty("a file's modification time is its date");
-        Open.Units.Texts(new[] { hits[0].Id }).Should().Equal(new Dictionary<string, string>
+        Open.Units.Texts(new[] { hits[0].Id }).Should().Equal(new Dictionary<long, string>
         {
             [hits[0].Id] = "A worker that misses three heartbeats is marked offline."
         });
-        Open.Units.Texts(Array.Empty<string>()).Should().BeEmpty();
+        Open.Units.Texts(Array.Empty<long>()).Should().BeEmpty();
     }
 
-    /// <summary>A removed section leaves the live lists and the full-text index, and a revived one is back in both.</summary>
+    /// <summary>A deleted piece is in no list and no search, and its id is never another's.</summary>
     [Fact]
-    public void MarkRemovedAndRevive_MoveTheSectionOutOfAnswersAndBack()
+    public void Delete_TakesThePieceOutOfEveryAnswer_AndItsIdIsNotGivenAgain()
     {
-        var unit = Unit("docs/workers.md", "Workers / Heartbeats");
+        var last = Open.Units.LiveInSource("notes/glossary.md").Single();
+        Tools.Store.Scalar<long>("SELECT max(id) FROM units").Should().Be(last.Id, "the last document's piece has the highest id");
 
-        Open.Units.MarkRemoved(unit.Id);
+        Open.Units.Delete(last.Id);
 
         Open.Units.CountLive().Should().Be(9);
-        Open.Units.RemovedInSource("docs/workers.md").Single().Id.Should().Be(unit.Id);
-        Open.Units.KeywordSearch("\"heartbeat\"*", 10, KeywordWeights.Default.Weights).Should().BeEmpty("a removed section is no answer");
-
-        Open.Units.Revive(unit.Id, unit.HeadingPath, unit.PathHash, unit.BodyHash, unit.Text, unit.Place, unit.EmbedKey);
-
-        Open.Units.CountLive().Should().Be(10);
-        Open.Units.KeywordSearch("\"heartbeat\"*", 10, KeywordWeights.Default.Weights).Single().Id.Should().Be(unit.Id, "the same unit comes back");
+        Open.Units.Texts(new[] { last.Id }).Should().BeEmpty();
+        Open.Units.LiveHits(new[] { last.Id }).Should().BeEmpty();
+        Tools.Store.Scalar<int>("SELECT count(*) FROM units_fts").Should().Be(9);
+        Open.Units.Insert(last.SourceId, last.HeadingPath, last.BodyHash, last.Text, last.Place, last.EmbedKey);
+        Open.Units.LiveInSource("notes/glossary.md").Single().Id.Should().BeGreaterThan(last.Id, "an id read before the delete names no other piece after it");
     }
 }
 

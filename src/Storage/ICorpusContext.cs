@@ -22,6 +22,9 @@ internal interface ICorpusContext
     /// <summary>The pieces as the embedding worker reads them, and its leases.</summary>
     EmbeddingRepository Embeddings { get; }
 
+    /// <summary>What takes the text a sync deleted or replaced out of the index's files.</summary>
+    TextErasure Erasure { get; }
+
     SourceKeyFormatter Keys { get; }
 
     /// <summary>A unit of work over this corpus; without a commit, nothing happened.</summary>

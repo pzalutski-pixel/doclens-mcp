@@ -43,28 +43,6 @@ public sealed class DomainTypingTests : IDisposable
     }
 
     [Fact]
-    public void AUnitState_IsOneOfTheTwoTheSchemaAllows()
-    {
-        Enums.ParseUnitState("ok").Should().Be(UnitState.Ok);
-        Enums.ParseUnitState("removed").Should().Be(UnitState.Removed);
-
-        var unknown = () => Enums.ParseUnitState("pending");
-        unknown.Should().Throw<ArgumentOutOfRangeException>();
-
-        CorpusSchema.Statements.Should().Contain("CHECK (state IN ('ok','removed'))",
-            "the enum exists because the schema already constrains the column");
-    }
-
-    [Fact]
-    public async Task ALoadedSection_ReadsBackTyped_AndStillStoresTheString()
-    {
-        using var service = await _corpus.LoadedAsync();
-
-        service.Store.Scalar<string>("SELECT state FROM units LIMIT 1").Should().Be("ok", "the database still holds the string the CHECK constrains");
-        service.Corpus.Units.LiveInSource("docs/workers.md").Select(u => u.State).Should().OnlyContain(s => s == UnitState.Ok);
-    }
-
-    [Fact]
     public void NoTimestampIsWrittenOutsideTimestamps()
     {
         // Every stored and reported instant is the one spelling Timestamps

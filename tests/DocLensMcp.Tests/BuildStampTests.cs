@@ -49,9 +49,9 @@ public sealed class BuildStampTests : IDisposable
     private static List<string> Warnings(TestTools tools, string sourceId) =>
         SourceWarningsJson.Parse(tools.Store.Scalar<string>("SELECT warnings FROM sources WHERE id = $id", ("$id", sourceId))).ToList();
 
-    /// <summary>Every live section of the corpus and every source's warnings, as one comparable list.</summary>
+    /// <summary>Every section of the corpus and every source's warnings, as one comparable list.</summary>
     private static List<string> Snapshot(TestTools tools) =>
-        tools.Store.Query("SELECT source_id, heading_path, char_start, char_end, text FROM units WHERE state != 'removed'",
+        tools.Store.Query("SELECT source_id, heading_path, char_start, char_end, text FROM units",
                 r => $"{r.GetString(0)}#{r.GetString(1)}@{r.GetInt64(2)}-{r.GetInt64(3)}:{r.GetString(4)}")
             .Concat(tools.Store.Query("SELECT id, coalesce(warnings, '') FROM sources ORDER BY id", r => r.GetString(0) + "!" + r.GetString(1)))
             .Order(StringComparer.Ordinal).ToList();

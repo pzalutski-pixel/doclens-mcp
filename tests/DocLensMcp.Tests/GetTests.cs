@@ -170,8 +170,8 @@ public sealed class GetTests : IDisposable
     {
         using var service = await _corpus.LoadedAsync();
         var error = TestCorpus.ErrorOf(
-            await service.GetAsync("unt_00000000000000000000000ZZZ", null, CancellationToken.None), ErrorCodes.SourceNotFound);
-        error["message"]!.Value<string>().Should().Be("No source 'unt_00000000000000000000000ZZZ' in the corpus");
+            await service.GetAsync("17", null, CancellationToken.None), ErrorCodes.SourceNotFound);
+        error["message"]!.Value<string>().Should().Be("No source '17' in the corpus");
     }
 
     [Fact]

@@ -56,6 +56,10 @@ internal sealed class CorpusStore : IDisposable
             store.Execute($"PRAGMA busy_timeout={BusyTimeoutSeconds * 1000}");
             store.Execute("PRAGMA journal_mode=WAL");
             store.Execute("PRAGMA synchronous=NORMAL");
+            // A deleted row is overwritten where it lay, and SQLite's working copies of rows stay in memory, so no text is
+            // left behind in the file or in a temporary file outside the corpus's folder.
+            store.Execute("PRAGMA secure_delete=ON");
+            store.Execute("PRAGMA temp_store=MEMORY");
             // Off while the schema is decided: a discarded index drops parent tables before their children.
             store.Execute("PRAGMA foreign_keys=OFF");
             store.RebuiltBecause = store.EnsureSchema();
@@ -106,8 +110,9 @@ internal sealed class CorpusStore : IDisposable
         if (why == null && held.Count > 0)
             return null;
         if (why != null)
-            DropEverything();
-        BuildSchema();
+            Rebuild();
+        else
+            BuildSchema();
         tx.Commit();
         return why;
     }
@@ -126,6 +131,14 @@ internal sealed class CorpusStore : IDisposable
         SetMeta(GenerationKey, Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(8)));
     }
 
+    /// <summary>Empties the file and builds the schema again, the text it held counted as deleted, for the load to erase.</summary>
+    private void Rebuild()
+    {
+        DropEverything();
+        BuildSchema();
+        TextErasure.MarkDue(this);
+    }
+
     /// <summary>
     /// The cut rule: an index holds pieces cut one way, which <paramref name="cut"/> names, so an index whose pieces were cut
     /// another way (by another model's tokens, or by none) is emptied and built again, and an index with no cut recorded
@@ -142,8 +155,7 @@ internal sealed class CorpusStore : IDisposable
             Execute("PRAGMA foreign_keys=OFF");
             using (var tx = BeginImmediate())
             {
-                DropEverything();
-                BuildSchema();
+                Rebuild();
                 SetMeta(CutKey, cut);
                 tx.Commit();
             }
@@ -199,6 +211,29 @@ internal sealed class CorpusStore : IDisposable
         foreach (var (name, value) in args)
             cmd.Parameters.AddWithValue(name, value ?? DBNull.Value);
         return cmd.ExecuteNonQuery();
+    }
+
+    /// <summary>The id of the row this connection last inserted.</summary>
+    public long LastInsertId => Scalar<long>("SELECT last_insert_rowid()");
+
+    /// <summary>The size of the index: all its pages, those still in the log among them.</summary>
+    public long Bytes => Scalar<long>("PRAGMA page_count") * Scalar<long>("PRAGMA page_size");
+
+    /// <summary>
+    /// Moves the log into the file and empties it. False when another connection kept the log in use for a second: no
+    /// answer depends on the log being empty, so it waits no longer.
+    /// </summary>
+    public bool EmptyLog()
+    {
+        Execute("PRAGMA busy_timeout=1000");
+        try
+        {
+            return Scalar<long>("PRAGMA wal_checkpoint(TRUNCATE)") == 0;
+        }
+        finally
+        {
+            Execute($"PRAGMA busy_timeout={BusyTimeoutSeconds * 1000}");
+        }
     }
 
     public T? Scalar<T>(string sql, params (string Name, object? Value)[] args)

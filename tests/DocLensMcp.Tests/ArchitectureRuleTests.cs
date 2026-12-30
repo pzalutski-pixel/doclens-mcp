@@ -408,7 +408,7 @@ public partial class ArchitectureRuleTests
         string[] verbs =
         {
             "Insert", "Upsert", "Update", "Delete", "Retire", "Mark",
-            "Set", "Touch", "Drop", "Append", "Deactivate", "Revive"
+            "Set", "Touch", "Drop", "Append", "Deactivate", "Erase"
         };
         // Reads whose names begin with a write verb, each named so the exception
         // is a list rather than a rule about what a name might mean.

@@ -7,7 +7,7 @@ internal sealed record ListOutcome(IReadOnlyList<UnitHit> Hits, string? Problem)
 
 /// <summary>
 /// The vector list of a search: the question embedded behind the model's query prompt, on the embedder's lane for
-/// questions, so it never waits behind a batch of documents, and compared by exact cosine with the vector of every live
+/// questions, so it never waits behind a batch of documents, and compared by exact cosine with the vector of every
 /// piece's text. The nearest texts come first, each text's pieces in document order, up to <see cref="Depth"/> pieces.
 /// A piece whose text has no vector yet is not in it. With the model unavailable or no vector made yet the list is
 /// empty, and the answer's reasons already say why. With no embedder, because embeddings are off or the endpoint
@@ -56,7 +56,7 @@ internal sealed class VectorList
         var ids = nearest.SelectMany(n => vectors.UnitsOf(n.Id)).ToList();
         var rows = corpus.Units.LiveHits(ids);
         // The rows come in document order, which orders the pieces sharing one text.
-        var place = rows.Select((row, i) => (row.Id, i)).ToDictionary(p => p.Id, p => p.i, StringComparer.Ordinal);
+        var place = rows.Select((row, i) => (row.Id, i)).ToDictionary(p => p.Id, p => p.i);
         var hits = new List<UnitHit>();
         foreach (var (key, score) in nearest)
         {

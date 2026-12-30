@@ -4,9 +4,8 @@ using Newtonsoft.Json.Linq;
 namespace DocLensMcp.Tests;
 
 // The sync contract: a source whose version signal has not moved is never read, only changed units
-// are re-ingested, a renamed heading is a section removed and one added, a removed section keeps its
-// row so a returning one revives the same unit, and a change of line endings alone changes no
-// section.
+// are re-ingested, a renamed heading is a section removed and one added, a removed section's row goes
+// with it, and a change of line endings alone changes no section.
 public sealed class IngestionPipelineTests : IDisposable
 {
     private readonly TestCorpus _corpus = TestCorpus.Copy();
@@ -107,7 +106,6 @@ public sealed class IngestionPipelineTests : IDisposable
 
         var meta = TestCorpus.Meta(await service.MapAsync(CancellationToken.None));
         var r = ReportAfter(service);
-        r.UnitsRenamed.Should().Be(0);
         r.UnitsChanged.Should().Be(0);
         r.UnitsAdded.Should().Be(1);
         r.UnitsRemoved.Should().Be(1);
@@ -129,29 +127,30 @@ public sealed class IngestionPipelineTests : IDisposable
         r.UnitsRemoved.Should().Be(3);
 
         Live(service, "docs/workers.md").Should().BeEmpty();
-        service.Corpus.Units.RemovedInSource("docs/workers.md").Should().HaveCount(3, "a removed section keeps its row");
+        service.Corpus.Sources.Find("docs/workers.md").Should().BeNull();
+        service.Store.Scalar<int>("SELECT (SELECT count(*) FROM units) + (SELECT count(*) FROM units_fts)").Should().Be(14, "seven sections are left in each table");
         TestCorpus.Data(await service.SearchAsync("heartbeats", null, null, CancellationToken.None))["passages"]!
             .Should().BeEmpty("a removed section is in no answer");
         service.Corpus.Units.CountLive().Should().Be(7);
     }
 
+    /// <summary>A file that comes back with the size and time it had is read as a new one, though its signal is the one it was deleted with.</summary>
     [Fact]
-    public async Task RestoringAFile_RevivesItsUnits()
+    public async Task RestoringAFile_AddsItsUnitsAgain()
     {
         using var service = await _corpus.LoadedAsync();
-        var ids = Live(service, "docs/workers.md").Select(u => u.Id).ToList();
+        var signal = service.Corpus.Sources.Find("docs/workers.md")!.Version;
         var original = _corpus.ReadSource("docs/workers.md");
         _corpus.DeleteSource("docs/workers.md");
         await service.MapAsync(CancellationToken.None);
         _corpus.WriteSource("docs/workers.md", original);
+        File.SetLastWriteTimeUtc(_corpus.SourcePath("docs/workers.md"), TestCorpus.FixedNow.UtcDateTime);
 
         await service.MapAsync(CancellationToken.None);
         var r = ReportAfter(service);
-        r.SourcesAdded.Should().Be(1, "a returning source is re-added");
-        r.UnitsRevived.Should().Be(3);
-        r.UnitsAdded.Should().Be(0, "the units are the same bodies under the same paths");
-
-        Live(service, "docs/workers.md").Select(u => u.Id).Should().Equal(ids, "the same units come back");
+        r.SourcesAdded.Should().Be(1, "a returning source is a new one");
+        r.UnitsAdded.Should().Be(3);
+        service.Corpus.Sources.Find("docs/workers.md")!.Version.Should().Be(signal);
         TestCorpus.Data(await service.SearchAsync("heartbeats", null, null, CancellationToken.None))["passages"]!
             .Single()["key"]!.Value<string>().Should().Be("docs/workers.md#Workers / Heartbeats@1");
     }
@@ -410,7 +409,7 @@ public sealed class IngestionPipelineTests : IDisposable
         foreach (var source in new[] { "docs/history.md", "docs/scheduler.md", "docs/workers.md", "notes/glossary.md" })
         {
             var ordinals = service.Store.Query(
-                "SELECT ordinal FROM units WHERE source_id = $s AND state != 'removed' ORDER BY char_start",
+                "SELECT ordinal FROM units WHERE source_id = $s ORDER BY char_start",
                 r => (int)r.GetInt64(0), ("$s", source));
             ordinals.Should().BeEquivalentTo(Enumerable.Range(0, ordinals.Count), o => o.WithStrictOrdering(),
                 $"{source} has 0..n-1 in document order");
@@ -422,7 +421,7 @@ public sealed class IngestionPipelineTests : IDisposable
             text.Replace("## Capacity", "## Intake\n\nJobs arrive through the intake queue.\n\n## Capacity"));
         await service.MapAsync(CancellationToken.None);
         service.Store.Query(
-            "SELECT heading_path, ordinal FROM units WHERE source_id = 'docs/workers.md' AND state != 'removed' ORDER BY char_start",
+            "SELECT heading_path, ordinal FROM units WHERE source_id = 'docs/workers.md' ORDER BY char_start",
             r => (Heading: r.GetString(0), Ordinal: (int)r.GetInt64(1)))
             .Select(u => (u.Heading, u.Ordinal)).Should().Equal(
                 ("Workers", 0), ("Workers / Intake", 1), ("Workers / Capacity", 2), ("Workers / Heartbeats", 3));

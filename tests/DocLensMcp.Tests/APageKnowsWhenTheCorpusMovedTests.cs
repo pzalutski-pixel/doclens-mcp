@@ -52,6 +52,24 @@ public sealed class APageKnowsWhenTheCorpusMovedTests : IDisposable
         StaleCursorRefused(TestCorpus.ToJObject(await tools.SearchAsync("quokka", 2, cursor, CancellationToken.None)), cursor);
     }
 
+    /// <summary>
+    /// A corpus loaded in place of the one a cursor came from ranks other pieces, though its index numbers them as the first
+    /// numbered its own, so the cursor is refused.
+    /// </summary>
+    [Fact]
+    public async Task Search_RefusesACursorOfAnotherCorpus()
+    {
+        using var other = TestCorpus.Copy();
+        for (var n = 1; n <= 4; n++)
+            other.WriteSource($"s{n}.md", Document(n));
+        using var tools = await LoadedAsync();
+        var first = TestCorpus.ToJObject(await tools.SearchAsync("quokka", 2, null, CancellationToken.None));
+        var cursor = first["meta"]!["nextCursor"]!.Value<string>()!;
+
+        TestCorpus.Data(await tools.LoadCorpusAsync(other.Root, null, CancellationToken.None));
+        StaleCursorRefused(TestCorpus.ToJObject(await tools.SearchAsync("quokka", 2, cursor, CancellationToken.None)), cursor);
+    }
+
     /// <summary>A bare offset is not a cursor doclens issued, so it is refused as an invalid cursor.</summary>
     [Fact]
     public async Task ABareOffset_IsNotACursor()

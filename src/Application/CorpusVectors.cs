@@ -7,7 +7,7 @@ namespace DocLensMcp.Application;
 internal sealed record EmbeddingBatch(IReadOnlyList<(string Key, string Text)> Texts, int FoundKept, int LeasedElsewhere);
 
 /// <summary>
-/// The vectors of one open corpus for the configured profile: the in-memory <see cref="VectorIndex"/> over every live
+/// The vectors of one open corpus for the configured profile: the in-memory <see cref="VectorIndex"/> over every
 /// piece's text that has one, the texts still waiting for one, and the profile's <see cref="VectorCache"/> they are read
 /// from and kept in. Pieces sharing a text share its vector. It catches up with the index whenever the full-text index has
 /// taken a write since it last looked, from any process, or was built again, so a piece added, edited or removed is added, re-queued or
@@ -21,9 +21,9 @@ internal sealed class CorpusVectors : IDisposable
 
     private readonly VectorCache? _cache;
     private readonly TimeProvider _time;
-    private readonly Dictionary<string, HashSet<string>> _unitsOf = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, HashSet<long>> _unitsOf = new(StringComparer.Ordinal);
     private readonly HashSet<string> _waiting = new(StringComparer.Ordinal);
-    private Dictionary<string, string> _keyOf = new(StringComparer.Ordinal);
+    private Dictionary<long, string> _keyOf = new();
     private int? _dimensions;
     private TextVersion? _version;
     private long? _pruned;
@@ -54,25 +54,25 @@ internal sealed class CorpusVectors : IDisposable
     /// <summary>The identity of the profile the vectors are made by, or null when none are made.</summary>
     public string? Profile { get; }
 
-    /// <summary>The vectors of the live texts, keyed by text key, once the first is known; null before.</summary>
+    /// <summary>The vectors of the pieces' texts, keyed by text key, once the first is known; null before.</summary>
     public VectorIndex? Index => _index;
 
-    /// <summary>The live pieces whose text has a vector.</summary>
+    /// <summary>The pieces whose text has a vector.</summary>
     public int EmbeddedPieces => _index == null ? 0 : _unitsOf.Where(u => _index.Contains(u.Key)).Sum(u => u.Value.Count);
 
-    /// <summary>The live pieces waiting for a vector: every one with text when none is made because the model is unavailable.</summary>
+    /// <summary>The pieces waiting for a vector: every one with text when none is made because the model is unavailable.</summary>
     public int WaitingPieces(ICorpusContext corpus) =>
         Unavailable != null ? corpus.Embeddings.CountLiveWithText() : _waiting.Sum(key => _unitsOf[key].Count);
 
     /// <summary>How many texts wait for a vector.</summary>
     public int WaitingTexts => _waiting.Count;
 
-    /// <summary>The live pieces holding the text <paramref name="key"/>.</summary>
-    public IReadOnlyCollection<string> UnitsOf(string key) => _unitsOf.TryGetValue(key, out var units) ? units : Array.Empty<string>();
+    /// <summary>The pieces holding the text <paramref name="key"/>.</summary>
+    public IReadOnlyCollection<long> UnitsOf(string key) => _unitsOf.TryGetValue(key, out var units) ? units : Array.Empty<long>();
 
     /// <summary>
     /// Catches up with the index when its full-text index has taken a write since the last look, or its file was built
-    /// again: drops the texts no live piece holds any more, and takes each new text's vector from the cache, or queues the
+    /// again: drops the texts no piece holds any more, and takes each new text's vector from the cache, or queues the
     /// text. Prunes the cache when due.
     /// </summary>
     public void Refresh(ICorpusContext corpus)
@@ -82,7 +82,7 @@ internal sealed class CorpusVectors : IDisposable
         var version = corpus.Meta.TextVersion;
         if (version != _version)
         {
-            var keyOf = new Dictionary<string, string>(StringComparer.Ordinal);
+            var keyOf = new Dictionary<long, string>();
             foreach (var (id, key) in corpus.Embeddings.LiveKeys())
                 keyOf[id] = key;
             foreach (var (id, key) in _keyOf)
@@ -141,7 +141,7 @@ internal sealed class CorpusVectors : IDisposable
 
     /// <summary>
     /// Keeps what the model made for <paramref name="batch"/> in the cache and the index, and gives its leases back. A
-    /// text the model gave nothing usable for waits no longer; one no live piece holds any more is kept in the cache alone.
+    /// text the model gave nothing usable for waits no longer; one no piece holds any more is kept in the cache alone.
     /// </summary>
     public void Store(ICorpusContext corpus, EmbeddingBatch batch, IReadOnlyList<float[]?> made,
         string holder)
@@ -196,20 +196,20 @@ internal sealed class CorpusVectors : IDisposable
         _index.Upsert(key, vector);
     }
 
-    /// <summary>Adds a live piece to its text; returns whether no other live piece held the text.</summary>
-    private bool Attach(string id, string key)
+    /// <summary>Adds a piece to its text; returns whether no other piece held the text.</summary>
+    private bool Attach(long id, string key)
     {
         if (_unitsOf.TryGetValue(key, out var units))
         {
             units.Add(id);
             return false;
         }
-        _unitsOf[key] = new HashSet<string>(StringComparer.Ordinal) { id };
+        _unitsOf[key] = new HashSet<long> { id };
         return true;
     }
 
-    /// <summary>Takes a piece from its text, and the text and its vector out of the index once no live piece holds it.</summary>
-    private void Detach(string id, string key)
+    /// <summary>Takes a piece from its text, and the text and its vector out of the index once no piece holds it.</summary>
+    private void Detach(long id, string key)
     {
         if (!_unitsOf.TryGetValue(key, out var units) || !units.Remove(id) || units.Count > 0)
             return;
