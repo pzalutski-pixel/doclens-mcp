@@ -7,15 +7,15 @@ using DocLensMcp.Storage;
 namespace DocLensMcp.Application.Queries;
 
 /// <summary>
-/// A search's cursor, <c>offset.scope.ranking.text.shown</c>: how many pieces the pages so far showed, the digest of
-/// the path they were searched in, since a cursor is no other path's, the digest of the ranking the last of them was
-/// cut from, the digest of the corpus's text as it stood then, and a mark of each piece shown, the first five bytes of
-/// the SHA-256 of its key, in base64url. A ranking moves while no text changes, as pieces gain vectors in the
+/// A search's cursor, <c>offset.asked.ranking.text.shown</c>: how many pieces the pages so far showed, the digest of
+/// the question and the path they answer, since a cursor is no other search's, the digest of the ranking the last of
+/// them was cut from, the digest of the corpus's text as it stood then, and a mark of each piece shown, the first five
+/// bytes of the SHA-256 of its key, in base64url. A ranking moves while no text changes, as pieces gain vectors in the
 /// background or the reranker finishes in one call and runs out of its time in the next, so a next page is cut from the
 /// ranking as it is now with the pieces already shown left out: none shows twice, and none the ranking holds is passed
 /// over. A ranking that moved as the text changed may hold an edited piece the pages before showed, so its cursor is
-/// refused, as <see cref="Cursor"/> refuses one of a list that changed. The marks grow five bytes a piece, so a cursor
-/// stays under 1,400 characters at the deepest ranking a page is cut from, 200 pieces.
+/// refused. The marks grow five bytes a piece, so a cursor stays under 1,400 characters at the deepest ranking a page is
+/// cut from, 200 pieces.
 /// </summary>
 internal sealed record SearchCursor
 {
@@ -28,12 +28,12 @@ internal sealed record SearchCursor
     private readonly HashSet<long> _marks;
     private readonly byte[] _shown;
 
-    private readonly string _scope;
+    private readonly string _asked;
 
-    private SearchCursor(int offset, string scope, string ranking, string text, byte[] shown)
+    private SearchCursor(int offset, string asked, string ranking, string text, byte[] shown)
     {
         Offset = offset;
-        _scope = scope;
+        _asked = asked;
         Ranking = ranking;
         Text = text;
         _shown = shown;
@@ -69,22 +69,23 @@ internal sealed record SearchCursor
         return true;
     }
 
-    /// <summary>Whether the pages so far were of a search in <paramref name="scope"/>.</summary>
-    public bool IsOf(Scope scope) => _scope == DigestOf(scope);
+    /// <summary>Whether the pages so far were of a search for <paramref name="question"/> in <paramref name="scope"/>.</summary>
+    public bool IsOf(string question, Scope scope) => _asked == DigestOf(question, scope);
 
     /// <summary>Whether a page before showed the piece at <paramref name="key"/>.</summary>
     public bool Shows(string key) => _marks.Contains(Packed(Mark(key)));
 
     /// <summary>
-    /// The cursor of the page after one of a search in <paramref name="scope"/> that showed <paramref name="shown"/>, the
-    /// pieces after those of <paramref name="from"/>, cut from <paramref name="ranking"/>, each a piece's key, while the
-    /// corpus's text had the digest <paramref name="text"/>.
+    /// The cursor of the page after one of a search for <paramref name="question"/> in <paramref name="scope"/> that showed
+    /// <paramref name="shown"/>, the pieces after those of <paramref name="from"/>, cut from <paramref name="ranking"/>,
+    /// each a piece's key, while the corpus's text had the digest <paramref name="text"/>.
     /// </summary>
-    public static string Next(Scope scope, SearchCursor? from, IReadOnlyList<string> shown, IReadOnlyList<string> ranking, string text)
+    public static string Next(string question, Scope scope, SearchCursor? from, IReadOnlyList<string> shown,
+        IReadOnlyList<string> ranking, string text)
     {
         var marks = (from?._shown ?? Array.Empty<byte>()).Concat(shown.SelectMany(Mark)).ToArray();
         var offset = (from?.Offset ?? 0) + shown.Count;
-        return $"{offset.ToString(CultureInfo.InvariantCulture)}.{DigestOf(scope)}.{Cursor.Digest(ranking)}.{text}.{Base64Url.EncodeToString(marks)}";
+        return $"{offset.ToString(CultureInfo.InvariantCulture)}.{DigestOf(question, scope)}.{Cursor.Digest(ranking)}.{text}.{Base64Url.EncodeToString(marks)}";
     }
 
     /// <summary>
@@ -100,7 +101,7 @@ internal sealed record SearchCursor
     public static string TextOf(string corpusId, TextVersion text) =>
         Cursor.Digest(new[] { corpusId, text.Generation, text.Writes.ToString(CultureInfo.InvariantCulture) });
 
-    private static string DigestOf(Scope scope) => Cursor.Digest(new[] { scope.Path });
+    private static string DigestOf(string question, Scope scope) => Cursor.Digest(new[] { scope.Path, question.Trim() });
 
     private static byte[] Mark(string key) => SHA256.HashData(Encoding.UTF8.GetBytes(key))[..MarkBytes];
 

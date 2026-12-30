@@ -112,7 +112,7 @@ internal sealed class SearchService
             SearchPage.Room(asked, reasons.Concat(problems).Concat(lead), SearchCursor.MostCharacters(offset + page.Count)));
         var returned = cut.Passages.Count + cut.Pointers.Count;
         var notes = lead.Concat(cut.Notes).ToList();
-        var next = returned < rest.Count ? SearchCursor.Next(scope, cursor, page.Take(returned).Select(KeyOf).ToList(), ranking, text) : null;
+        var next = returned < rest.Count ? SearchCursor.Next(asked, scope, cursor, page.Take(returned).Select(KeyOf).ToList(), ranking, text) : null;
         return new SearchOutcome(new SearchResponse(asked, cut.Passages, cut.Pointers, notes.Count == 0 ? null : notes), offset + rest.Count,
             returned, next, problems);
     }
