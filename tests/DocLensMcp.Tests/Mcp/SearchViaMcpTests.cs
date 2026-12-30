@@ -17,8 +17,6 @@ public class SearchViaMcpTests : McpTestBase
         data["query"]!.Value<string>().Should().Be("heartbeats");
         var passage = data["passages"]!.Single();
         passage["key"]!.Value<string>().Should().Be("docs/workers.md#Workers / Heartbeats@1");
-        passage["source"]!.Value<string>().Should().Be("docs/workers.md");
-        passage["heading"]!.Value<string>().Should().Be("Workers / Heartbeats");
         passage["text"]!.Value<string>().Should().Be("A worker that misses three heartbeats is marked offline.");
         data["pointers"]!.Should().BeEmpty();
 

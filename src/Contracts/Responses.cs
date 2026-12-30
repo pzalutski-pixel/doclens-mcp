@@ -63,24 +63,23 @@ internal sealed record MapResponse(
 // ---- search ----------------------------------------------------------------
 
 /// <summary>
-/// One piece a search found, given whole: its key for get, its document, its heading path, the label of the numbered
-/// list item it is a piece of (omitted when it is none), the lines of its file it occupies (null when they cannot be
-/// traced), what is known of its document, its score, the header row of the table it goes on with
-/// when that table was cut before it (omitted otherwise), which says what the columns of its rows are, and its text as the
-/// document holds it.
+/// One piece a search found, given whole: its key for get, which names its document and heading path, the label of the
+/// numbered list item it is a piece of (omitted when it is none), the header row of the table it goes on with when that
+/// table was cut before it (omitted otherwise), which says what the columns of its rows are, the lines of its file it
+/// occupies (null when they cannot be traced), what is known of its document, the searches that ranked it, and its text as
+/// the document holds it.
 /// </summary>
-internal sealed record SearchPassage([property: Identifier] string Key, [property: Identifier] string Source,
-    [property: Identifier] string Heading, [property: Quoted, OmittedWhenNull] string? Label, LineRange? Lines, [property: Inlined] DocumentFacts Facts,
-    double Score, [property: WholeText, OmittedWhenNull] string? TableHeader, [property: WholeText] string Text);
+internal sealed record SearchPassage([property: Identifier] string Key, [property: Quoted, OmittedWhenNull] string? Label,
+    [property: WholeText, OmittedWhenNull] string? TableHeader, LineRange? Lines, [property: Inlined] DocumentFacts Facts,
+    IReadOnlyList<string> Found, [property: WholeText] string Text);
 
 /// <summary>
-/// One piece a search found after its passages, in one line: its key for get, its heading path, the label of the
-/// numbered list item it is a piece of (omitted when it is none), the lines of its file it occupies, and its lead, the
-/// first sentence of its text, or the start of that sentence when it is longer than a line, in which case
-/// <paramref name="Cut"/> is true.
+/// One piece a search found after its passages, in one line: its key for get, the label of the numbered list item it is
+/// a piece of (omitted when it is none), the lines of its file it occupies, and its lead, the first sentence of its text,
+/// or the start of that sentence when it is longer than a line, in which case <paramref name="Cut"/> is true.
 /// </summary>
-internal sealed record SearchPointer([property: Identifier] string Key, [property: Identifier] string Heading,
-    [property: Quoted, OmittedWhenNull] string? Label, LineRange? Lines, string Lead, bool Cut);
+internal sealed record SearchPointer([property: Identifier] string Key, [property: Quoted, OmittedWhenNull] string? Label,
+    LineRange? Lines, string Lead, bool Cut);
 
 /// <summary>
 /// One page of a search, in ranking order: the best pieces whole as passages, then pointers to the next ones; and, when

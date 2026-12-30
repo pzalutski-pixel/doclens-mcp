@@ -48,9 +48,11 @@ public sealed class VectorSearchTests : IDisposable
 
     /// <summary>The documents a page names, in the order an agent reads them: its passages, then its pointers.</summary>
     internal static List<string> Sources(JObject answer) =>
-        answer["data"]!["passages"]!.Select(p => p["source"]!.Value<string>()!)
-            .Concat(answer["data"]!["pointers"]!.Select(p => p["key"]!.Value<string>()![..p["key"]!.Value<string>()!.IndexOf('#')]))
-            .ToList();
+        answer["data"]!["passages"]!.Concat(answer["data"]!["pointers"]!).Select(p => p["key"]!.Value<string>()!.Split('#')[0]).ToList();
+
+    /// <summary>The searches that found each passage, in rank order.</summary>
+    private static IEnumerable<string> Found(JObject answer) =>
+        answer["data"]!["passages"]!.Select(p => string.Join(' ', p["found"]!.Values<string>()));
 
     private static IEnumerable<string> Reasons(JObject answer) => answer["meta"]!["reasons"]!.Values<string>()!;
 
@@ -65,8 +67,7 @@ public sealed class VectorSearchTests : IDisposable
         var passages = answer["data"]!["passages"]!;
         passages[0]!["key"]!.Value<string>().Should().Be("a.txt#@1", "a vector names its piece, as keyword search does");
         passages[0]!["text"]!.Value<string>().Should().Be("A note.\napple apple apple");
-        passages.Select(p => p["score"]!.Value<double>()).Should().Equal(
-            Math.Round(1.0 / 61, 6), Math.Round(1.0 / 62, 6), Math.Round(1.0 / 63, 6), Math.Round(1.0 / 64, 6));
+        Found(answer).Should().Equal("meaning", "meaning", "meaning", "meaning");
         Reasons(answer).Should().Equal("search results are ranked, not exhaustive");
     }
 
@@ -79,8 +80,24 @@ public sealed class VectorSearchTests : IDisposable
         var answer = await SearchAsync(tools, "stone");
 
         Sources(answer).Should().Equal("c.txt", "b.txt", "d.txt", "a.txt");
-        answer["data"]!["passages"]!.Select(p => p["score"]!.Value<double>()).Should().Equal(
-            Math.Round(2.0 / 61, 6), Math.Round(1.0 / 62, 6), Math.Round(1.0 / 63, 6), Math.Round(1.0 / 64, 6));
+        Found(answer).Should().Equal("words meaning", "meaning", "meaning", "meaning");
+    }
+
+    /// <summary>
+    /// "apple rivr": the word list ranks a.txt and b.txt by "apple", the list with "rivr" read as "river" those and d.txt,
+    /// and the vector list every piece; each passage names the lists that ranked it.
+    /// </summary>
+    [Fact]
+    public async Task APassage_NamesEverySearchThatRankedIt()
+    {
+        using var tools = await LoadedAsync(_corpus, SearchWeights.Default, new TopicEmbedder());
+
+        var answer = await SearchAsync(tools, "apple rivr");
+
+        Sources(answer).Zip(Found(answer)).Should().BeEquivalentTo(new[]
+        {
+            ("a.txt", "words spelling meaning"), ("b.txt", "words spelling meaning"), ("c.txt", "meaning"), ("d.txt", "spelling meaning")
+        });
     }
 
     [Fact]

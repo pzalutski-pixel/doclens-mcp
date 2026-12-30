@@ -1,10 +1,10 @@
 namespace DocLensMcp.Application.Queries;
 
-/// <summary>One ranked list a search merges, best first, and the weight its ranks carry in the merge.</summary>
-internal sealed record RankedList<T>(double Weight, IReadOnlyList<T> Ranked);
+/// <summary>One ranked list a search merges, best first: the name what it ranks is found by, and the weight its ranks carry in the merge.</summary>
+internal sealed record RankedList<T>(string Name, double Weight, IReadOnlyList<T> Ranked);
 
-/// <summary>One item of a merged ranking and the score it was ranked by.</summary>
-internal sealed record Fused<T>(T Item, double Score);
+/// <summary>One item of a merged ranking and the names of the lists that ranked it, in the lists' order.</summary>
+internal sealed record Fused<T>(T Item, IReadOnlyList<string> Found);
 
 /// <summary>
 /// Weighted reciprocal rank fusion. In each list that holds an item, the item scores the list's weight over
@@ -37,7 +37,8 @@ internal static class RankFusion
                 merged[key] = merged.TryGetValue(key, out var met) ? met with { Score = met.Score + share } : (item, share, merged.Count);
             }
         }
-        return merged.Values.OrderByDescending(m => m.Score).ThenBy(m => m.Order).Take(depth)
-            .Select(m => new Fused<T>(m.Item, m.Score)).ToList();
+        var held = weighted.Select(l => (l.Name, Ids: l.Ranked.Select(id).ToHashSet())).ToList();
+        return merged.OrderByDescending(m => m.Value.Score).ThenBy(m => m.Value.Order).Take(depth)
+            .Select(m => new Fused<T>(m.Value.Item, held.Where(l => l.Ids.Contains(m.Key)).Select(l => l.Name).ToList())).ToList();
     }
 }

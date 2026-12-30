@@ -22,6 +22,9 @@ public sealed class NumberedListTests : IDisposable
 
     public void Dispose() => _corpus.Dispose();
 
+    /// <summary>The heading path in a found piece's key, between its # and its position.</summary>
+    private static string HeadingOf(JToken found) => SourceKey.Parse(found["key"]!.Value<string>()!).HeadingPath!;
+
     [Fact]
     public async Task TheRulingAskedAbout_IsTheFirstPassage_AndCarriesItsLabel()
     {
@@ -29,11 +32,11 @@ public sealed class NumberedListTests : IDisposable
         var data = TestCorpus.Data(await tools.SearchAsync(Question, null, null, CancellationToken.None));
 
         var first = data["passages"]![0]!;
-        first["heading"]!.Value<string>().Should().Be(Rulings);
+        HeadingOf(first).Should().Be(Rulings);
         first["label"]!.Value<string>().Should().Be(Label);
         first["text"]!.Value<string>().Should().StartWith(Label).And.EndWith("until the pin does.", "the ruling is its piece, whole");
-        var table = data["passages"]!.Concat(data["pointers"]!).Select(e => e["heading"]!.Value<string>()).ToList()
-            .FindIndex(h => h!.EndsWith("3.9 mem", StringComparison.Ordinal));
+        var table = data["passages"]!.Concat(data["pointers"]!).Select(HeadingOf).ToList()
+            .FindIndex(h => h.EndsWith("3.9 mem", StringComparison.Ordinal));
         table.Should().NotBe(0, "the table matches the question's words mostly by its heading");
     }
 
@@ -43,7 +46,7 @@ public sealed class NumberedListTests : IDisposable
         using var tools = await _corpus.LoadedAsync();
         var data = TestCorpus.Data(await tools.SearchAsync("modules manifest visible", null, null, CancellationToken.None));
 
-        var overview = data["passages"]!.First(p => p["heading"]!.Value<string>() == "Language specification / 1 Overview");
+        var overview = data["passages"]!.First(p => HeadingOf(p) == "Language specification / 1 Overview");
         overview["label"].Should().BeNull("an answer leaves out the label of a piece that has none");
     }
 

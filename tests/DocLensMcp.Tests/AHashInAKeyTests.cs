@@ -42,7 +42,6 @@ public sealed class AHashInAKeyTests : IDisposable
         using var tools = await LoadedAsync();
         var passage = TestCorpus.Data(await tools.SearchAsync(query, null, null, CancellationToken.None))["passages"]![0]!;
         passage["key"]!.Value<string>().Should().Be(key);
-        passage["source"]!.Value<string>().Should().Be(source);
 
         var piece = await Get(tools, key);
         (piece["source"]!.Value<string>(), piece["key"]!.Value<string>()).Should().Be((source, key));

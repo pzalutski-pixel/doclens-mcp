@@ -14,16 +14,19 @@ internal sealed record SearchOutcome(SearchResponse Response, int Total, int Ret
 /// Search over the corpus's pieces: ranked lists merged by weighted reciprocal rank fusion, best first, the first of them
 /// reranked when a reranker is on, paged by a <see cref="SearchCursor"/> that marks the pieces shown, so a page goes on
 /// from the ranking as it is now without showing a piece twice, each page answered as <see cref="SearchPage"/>
-/// makes it: the best pieces whole, with their keys, documents, heading paths, list item labels, table headers, lines, documents'
-/// facts and fused scores, then pointers to the next ones; a page that matched nothing says so. The lists are keyword search, FTS5 BM25
-/// over the words as written, a match in each column weighted by <see cref="KeywordWeights"/>; fuzzy search, the same with
-/// each word the index does not hold replaced by the corpus words nearest it, empty when no word needed replacing; and the
-/// <see cref="VectorList"/>, the pieces nearest the question by the embedding model's vectors, empty when there are none.
-/// Each list carries its weight in <see cref="SearchWeights"/>, and a list of weight 0 is not run. Ranking is not
-/// enumeration, so the answer is always best_effort.
+/// makes it: the best pieces whole, each with the lists that ranked it, then pointers to the next ones; a page that matched
+/// nothing says so. The lists are <see cref="Words"/>, FTS5 BM25 over the words as written, a match in each column weighted by
+/// <see cref="KeywordWeights"/>; <see cref="Spelling"/>, the same with each word the index does not hold replaced by the
+/// corpus words nearest it, empty when no word needed replacing; and <see cref="Meaning"/>, the <see cref="VectorList"/>,
+/// the pieces nearest the question by the embedding model's vectors, empty when there are none. Each list carries its
+/// weight in <see cref="SearchWeights"/>, and a list of weight 0 is not run. Ranking is not enumeration, so the answer is
+/// always best_effort.
 /// </summary>
 internal sealed class SearchService
 {
+    /// <summary>The names of the lists, by which a passage says what found it.</summary>
+    public const string Words = "words", Spelling = "spelling", Meaning = "meaning";
+
     /// <summary>How many pieces the fuzzy list ranks.</summary>
     public const int FuzzyDepth = 50;
 
@@ -71,13 +74,13 @@ internal sealed class SearchService
         var queries = SearchQueries.For(words, corpus.Units, fuzzy: _weights.Fuzzy > 0);
         var lists = new List<RankedList<UnitHit>>();
         if (_weights.Keyword > 0)
-            lists.Add(new RankedList<UnitHit>(_weights.Keyword, corpus.Units.KeywordSearch(queries.Keyword, depth, _columns.Weights)));
+            lists.Add(new RankedList<UnitHit>(Words, _weights.Keyword, corpus.Units.KeywordSearch(queries.Keyword, depth, _columns.Weights)));
         if (queries.Fuzzy != null)
-            lists.Add(new RankedList<UnitHit>(_weights.Fuzzy, corpus.Units.KeywordSearch(queries.Fuzzy, FuzzyDepth, _columns.Weights)));
+            lists.Add(new RankedList<UnitHit>(Spelling, _weights.Fuzzy, corpus.Units.KeywordSearch(queries.Fuzzy, FuzzyDepth, _columns.Weights)));
         if (_weights.Vector > 0)
         {
             var vector = await _vectors.RankAsync(asked, cancellationToken);
-            lists.Add(new RankedList<UnitHit>(_weights.Vector, vector.Hits));
+            lists.Add(new RankedList<UnitHit>(Meaning, _weights.Vector, vector.Hits));
             if (vector.Problem != null)
                 problems.Add(vector.Problem);
         }
@@ -99,9 +102,8 @@ internal sealed class SearchService
         // A piece another server deleted since the lists were made has no text and is no answer.
         var page = rest.Take(pageSize).Where(h => texts.ContainsKey(h.Item.Id)).ToList();
         var entries = page
-            .Select(h => new PageEntry(KeyOf(h),
-                corpus.Keys.SourceId(h.Item.SourceId), h.Item.HeadingPath, h.Item.Label, h.Item.TableHeader, h.Item.Lines,
-                DocumentFacts.Of(documents[h.Item.SourceId]), Math.Round(h.Score, 6), texts[h.Item.Id]))
+            .Select(h => new SearchPassage(KeyOf(h), h.Item.Label, h.Item.TableHeader, h.Item.Lines,
+                DocumentFacts.Of(documents[h.Item.SourceId]), h.Found, texts[h.Item.Id]))
             .ToList();
         var lead = moved ? new[] { Moved(offset) } : Array.Empty<string>();
         // The page's own note on a moved ranking is sized as a reason is, and the cursor as it would be were every entry shown.
