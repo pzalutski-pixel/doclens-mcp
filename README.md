@@ -26,7 +26,7 @@ policy keeps contractors out of staging and a 2026 memo replaces that rule:
 |----------|--------|
 | `grep -ri "work in staging"` | Nothing: no document says it in those words |
 | `grep -ri contracter` | Nothing: the word is misspelled |
-| `search("may a contractor work in staging")` | First the 2024 rule (`policies/access.md`, line 11), then the 2026 memo that replaces it (`memos/2026-03-contractor-staging.md`, lines 7–9), each the whole paragraph with its key, heading path, lines and the file's date |
+| `search("may a contractor work in staging")` | First the 2024 rule (`policies/access.md`, line 11), then the 2026 memo that replaces it (`memos/2026-03-contractor-staging.md`, lines 7–9), each the whole paragraph with its key, its lines, the day the file was saved and which searches found it |
 | `search("can contracters use the staging enviroment")` | The same two first: the misspelled words are read as the words the handbook holds |
 | `search("who signs off when an outside worker needs the test environment")` | The rule, the runbook step that attaches the sponsor's approval, then the memo, found by meaning: it holds none of the question's words but *an* and *the*, and keyword search alone does not find it |
 
@@ -124,13 +124,13 @@ item of at least a quarter of a piece (100 tokens) is a piece of its own. What i
 piece is cut by what it is: a paragraph at its sentences, a list item at its own paragraphs and nested
 items, a table between its rows, a code block at its lines. A piece never crosses a heading. Its key
 is `path#Heading / Sub@n`: the file's path in the folder, its heading path, and its place under that
-heading. Every piece keeps the lines of the file it came from and the file's date. A piece of a
-numbered list item keeps its label, the item's number and first words, and each later piece of a
+heading. Every piece keeps the lines of the file it came from. A piece of a numbered list item keeps its label, the item's number and first words, and each later piece of a
 table that was cut keeps the table's header row beside its text, so its values never lose the names
 of their columns.
 
 **Three lists, one ranking.** A search runs three ranked lists and merges them by weighted reciprocal
-rank fusion (k = 60), each weighted by `DOCLENS_SEARCH_WEIGHTS`:
+rank fusion (k = 60), each weighted by `DOCLENS_SEARCH_WEIGHTS`. A passage's `found` says which of them
+ranked it: `words` (the keyword list), `spelling` (fuzzy) or `meaning` (vector).
 
 ```mermaid
 flowchart LR
@@ -164,11 +164,19 @@ flowchart LR
   answer says why.
 
 **The page.** The first pieces of a page, at most 8, are passages, whole and verbatim; the rest are
-pointers (key, heading, lines, first sentence) that `get` reads. An answer stays within about 4,000
-tokens: passages that would pass it are given as pointers instead, and if even the pointers do not
-fit, the page ends early and `nextCursor` goes on from there. A note says each, says so when nothing
-matched, and says when the ranking moved since the page before (as pieces gain vectors) and the page
-went on from the ranking as it is now, leaving out the pieces already shown.
+pointers (key, lines, first sentence) that `get` reads. An answer stays within about 4,000 tokens:
+passages that would pass it are given as pointers instead, and if even the pointers do not fit, the
+page ends early and `nextCursor` goes on from there.
+
+**How good the evidence is.** Search by meaning always has a nearest piece, even for a question the
+documents say nothing about, so the answer says what it knows. A note says when no piece holds any of
+the question's words, and that the passages are then only the nearest in meaning and may be unrelated.
+Another names the words no document holds, and what each was read as when it was taken for a
+misspelling. Notes also say what a page left out, and when the ranking moved since the page before, as
+it does while pieces gain vectors; a piece already shown is not shown again.
+
+**One folder.** `path` limits a search to a folder or a document, `docs/design` or
+`docs/design/map.md`. The whole search happens there, so a small folder still fills a page.
 
 Two conventions apply throughout:
 
@@ -189,7 +197,7 @@ Five tools; four of them only read.
 | Tool | Description |
 |------|-------------|
 | `map` | Every document with its title, status and headings, each heading with its line range, piece count and the labels of its pieces that are numbered list items, and exact totals. Call it first. Each page stays within about 4,000 tokens and says where it stopped; `cursor` turns it, `limit` sets the documents on a page, and `detail: "concise"` fits more on one. |
-| `search` | Up to 8 passages for a question, each a whole piece with its key, document, heading path, label, lines, the file's date and score, then one-line pointers to the next pieces, all within about 4,000 tokens. `limit` sets the pieces on a page (20 by default) and `cursor` turns it. Notes say when passages became pointers, when the page ended early, when the ranking moved since the page before, or when nothing matched. Always `best_effort`. |
+| `search` | Up to 8 passages for a question, each a whole piece with its key, lines, what found it, and its document's `status`, `date` and `modified` day, then one-line pointers to the next pieces, all within about 4,000 tokens. `path` searches one folder or document, `limit` sets the pieces on a page (20 by default) and `cursor` turns it. Notes say what was left out and which words were not found. Always `best_effort`. |
 | `get` | The text of a key: `docs/a.md` for the whole document, `docs/a.md#Heading / Sub` for a section, `docs/a.md#Heading / Sub@2` for its second piece, `docs/a.md:120-140` for those lines of the file as written. Cut at `maxChars` (20,000 by default), saying so. |
 | `load_corpus` | Opens a folder as the corpus and synchronizes its index; `force: true` reads every file again. Not needed when `DOCLENS_CORPUS_PATH` is set. |
 | `health_check` | Server and corpus status: counts, sync mode and last verification, the formats this build reads, each model with the state of its file, and how many pieces wait for a vector. Does not synchronize. |
@@ -202,7 +210,9 @@ forward slashes. A file the globs take in that is in no format DocLens reads is 
 never skipped in silence.
 
 A Markdown document's title is the `title` of its YAML or TOML front matter, or else its first
-top-level heading, and its status is the front matter's `status`. An HTML document's title is its first
+top-level heading. Its front matter's `status` and `date` are given as written in every answer that
+speaks of the document, and left out when it states none. `modified` is the day the file was last
+saved, which says nothing of when its text was true. An HTML document's title is its first
 `<h1>`. A plain-text file's title is its first line, when that line stands alone and is at most 120
 characters. A document with no title is called by its file name, without the extension.
 

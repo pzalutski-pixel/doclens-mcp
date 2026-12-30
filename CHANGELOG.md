@@ -5,19 +5,61 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [1.0.0] - 2026-11-29
+## [1.1.0] - Unreleased
 
-The first public release. DocLens is an MCP server that lets an AI agent find what a project's
-documents say about a question, however it is worded, and answers with the passages as they are
-written, each cited to its file, heading and lines. Nothing in an answer is generated.
+The first version published as packages. DocLens is an MCP server that lets an AI agent find what a
+project's documents say about a question, however it is worded, and answers with the passages as they
+are written, each cited to its file, heading and lines. Nothing in an answer is generated.
 
-- **Tested:** CI runs the tests on Linux (x64 and arm64), Windows and macOS, and loads the default
-  embedding model in the published binary, the installed .NET tool and the npm launcher.
+- **Tested:** CI runs the tests on Linux (x64 and arm64), Windows and macOS, some of them with the
+  default embedding model, and loads that model in the published binary, the installed .NET tool and
+  the npm launcher.
 - **Requirements:** Node.js 18 or later for `npx`, or the .NET 10 SDK to install the tool, or neither
   for a release binary. The models run on the CPU.
 - **Distribution:** `doclens-mcp` on npm, `DocLensMcp` on NuGet, self-contained binaries for Windows,
   Linux and macOS on x64 and arm64 on the GitHub release, and `io.github.pzalutski-pixel/doclens` in
   the MCP Registry.
+
+### Added
+
+- **`search` says how good its evidence is.** Each passage's `found` names the searches that ranked it:
+  `words`, `spelling` or `meaning`. A note says when no piece holds any of the question's words, and
+  another names the words no document holds and what each was read as.
+- **`path` on `search`** limits it to one folder or document.
+- **A document's `status` and `date`, as its front matter states them,** in every answer that speaks of
+  the document.
+- **`doclens --help` and `doclens --version`.**
+- **`doclens eval --data`** keeps the index and vectors between runs. The public fixtures gain a set of
+  125 Rust RFCs with 60 questions, and `eval/run.sh` scores them all with and without the model.
+
+### Changed
+
+- **Tables are cut only between their rows**, in Markdown and HTML, and each later piece carries the
+  table's header row, which searches match too. A term of an HTML definition list stays with its
+  definitions.
+- **The day a file was saved is called `modified`**, not `date`.
+- **Search answers no longer repeat a passage's document and heading**, which its key holds, or give a
+  score, so more passages fit a page.
+- **An eval baseline records how its pieces were cut and embedded**, and a run is compared only with
+  scores of its own setup (exit code 3 when there are none).
+- **The README** fetches the embedding model before setting up the client; eval results are in
+  `eval/README.md`.
+
+### Fixed
+
+- **Text deleted from a document is erased from the index**, not only hidden from the answers.
+- **A question about nothing in the documents** no longer returns the nearest passages without a word.
+- **The build no longer fails when a security advisory is published** for a dependency: a weekly run
+  reports it instead. YamlDotNet is updated to 18.1.2 for GHSA-r5w3-c3gf-w53h.
+
+### Removed
+
+- **The `@start-end` form of a key.** `path:120-140` reads lines of a file.
+- **`doclens.xml`** is no longer in the packages.
+
+## [1.0.0] - 2026-11-29
+
+The source was made public. No package was published for this version.
 
 ### Added
 
