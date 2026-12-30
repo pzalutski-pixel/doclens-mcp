@@ -139,7 +139,7 @@ internal sealed record SourceKey(string SourceId, string? HeadingPath, int? Span
     /// The source id as <see cref="NormalizeSourceId"/> makes it, after <paramref name="relativize"/> when one is given, or
     /// null when it has a <c>..</c> segment.
     /// </summary>
-    private static string? Normalized(string id, Func<string, string>? relativize = null)
+    public static string? Normalized(string id, Func<string, string>? relativize = null)
     {
         var trimmed = id.Trim();
         var normalized = (relativize == null ? trimmed : relativize(trimmed)).Replace('\\', '/').TrimStart('/');

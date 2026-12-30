@@ -127,7 +127,7 @@ public sealed class ARankingThatMovesTests : IDisposable
     {
         using var tools = await LoadedAsync(new SearchWeights(1, 0, 0), new TopicEmbedder());
         var cursor = Next(await Page(tools, 2, null))!;
-        cursor.Should().MatchRegex("^2\\.[0-9a-f]{12}\\.[0-9a-f]{12}\\.[A-Za-z0-9_-]{14}$");
+        cursor.Should().MatchRegex("^2(\\.[0-9a-f]{12}){3}\\.[A-Za-z0-9_-]{14}$");
 
         var forged = "3" + cursor[1..];
         TestCorpus.ErrorOf(await tools.SearchAsync("quokka", 2, forged, CancellationToken.None), ErrorCodes.InvalidParameter)["message"]!

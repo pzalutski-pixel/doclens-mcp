@@ -23,20 +23,26 @@ internal static class SearchNotes
         + ", so none shows twice";
 
     /// <summary>
-    /// What a page says that found nothing: no piece holds any word of the question, when <paramref name="told"/>, or, with
+    /// What a page says that found nothing in <paramref name="part"/> of the corpus, or in the whole of it when null:
+    /// no piece there holds any word of the question, when <paramref name="told"/>, or, with
     /// <paramref name="spelling"/> searched too, a word near one.
     /// </summary>
-    public static string Nothing(bool told, bool spelling) => "nothing matches the query"
-        + (told ? ": no piece holds any of its words" + (spelling ? ", or a word near one of them" : "") : "");
-
-    /// <summary>What a page says whose pieces were found by meaning alone, since no piece holds any word searched for.</summary>
-    public const string OnlyByMeaning =
-        "no document holds any of the words searched for: these passages are only the nearest in meaning, and may be unrelated";
+    public static string Nothing(string? part, bool told, bool spelling) => (part == null ? "nothing" : $"nothing in {Quoted(part)}")
+        + " matches the query"
+        + (told ? $": no piece {(part == null ? "" : "there ")}holds any of its words" + (spelling ? ", or a word near one of them" : "") : "");
 
     /// <summary>
-    /// The words of the question no document holds, each with the words the search read it as, as <paramref name="written"/>
-    /// finds a term in the documents; null when there is none to name. Common words are not named, nor words the index
-    /// cannot tell are missing.
+    /// What a page says whose pieces were found by meaning alone, since no piece in <paramref name="part"/> of the
+    /// corpus, or in the whole of it when null, holds any word searched for.
+    /// </summary>
+    public static string OnlyByMeaning(string? part) => $"nothing in {(part == null ? "the corpus" : Quoted(part))} holds any of the "
+        + "words searched for: these passages are only the nearest in meaning, and may be unrelated";
+
+    /// <summary>
+    /// The words of the question no document of the corpus holds, whatever part of it was searched, since a word
+    /// written anywhere in it is no misspelling; each with the words the search read it as, as
+    /// <paramref name="written"/> finds a term in the documents. Null when there is none to name. Common words are not
+    /// named, nor words the index cannot tell are missing.
     /// </summary>
     public static string? Missing(IReadOnlyList<MissingWord> missing, Func<string, string?> written)
     {
@@ -50,7 +56,7 @@ internal static class SearchNotes
         }).ToList();
         if (telling.Count > MostWords)
             named.Add(Invariant($"{telling.Count - MostWords} more of the question's words"));
-        return $"no document holds the word {Either(named)}";
+        return $"no document in the corpus holds the word {Either(named)}";
     }
 
     private static string Quoted(string word) => $"'{QuotedText.Of(word)}'";

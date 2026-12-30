@@ -7,8 +7,8 @@ using DocLensMcp.Storage;
 namespace DocLensMcp.Application.Queries;
 
 /// <summary>
-/// A search's cursor, <c>offset.ranking.text.shown</c>: how many pieces the pages so far showed, the digest of the
-/// ranking the last of them was cut from, the digest of the corpus's text as it stood then, and a mark of each piece
+/// A search's cursor, <c>offset.scope.ranking.text.shown</c>: how many pieces the pages so far showed, the digest of the
+/// path of the scope they were searched in, whose cursor no other scope's search takes, the digest of the ranking the last of them was cut from, the digest of the corpus's text as it stood then, and a mark of each piece
 /// shown, the first five bytes of the SHA-256 of its key, in base64url. A ranking moves while no text changes, as pieces
 /// gain vectors in the background or the reranker finishes in one call and runs out of its time in the next, so a next
 /// page is cut from the ranking as it is now with the pieces already shown left out: none shows twice, and none the
@@ -27,9 +27,12 @@ internal sealed record SearchCursor
     private readonly HashSet<long> _marks;
     private readonly byte[] _shown;
 
-    private SearchCursor(int offset, string ranking, string text, byte[] shown)
+    private readonly string _scope;
+
+    private SearchCursor(int offset, string scope, string ranking, string text, byte[] shown)
     {
         Offset = offset;
+        _scope = scope;
         Ranking = ranking;
         Text = text;
         _shown = shown;
@@ -55,36 +58,39 @@ internal sealed record SearchCursor
         if (string.IsNullOrWhiteSpace(text))
             return true;
         var parts = text.Trim().Split('.');
-        if (parts.Length != 4 || !int.TryParse(parts[0], NumberStyles.None, CultureInfo.InvariantCulture, out var offset)
-            || offset > MostPieces || !Cursor.IsDigest(parts[1]) || !Cursor.IsDigest(parts[2])
-            || !Base64Url.IsValid(parts[3], out var length) || length != offset * MarkBytes)
+        if (parts.Length != 5 || !int.TryParse(parts[0], NumberStyles.None, CultureInfo.InvariantCulture, out var offset)
+            || offset > MostPieces || !parts[1..4].All(Cursor.IsDigest)
+            || !Base64Url.IsValid(parts[4], out var length) || length != offset * MarkBytes)
         {
             return false;
         }
-        cursor = new SearchCursor(offset, parts[1], parts[2], Base64Url.DecodeFromChars(parts[3]));
+        cursor = new SearchCursor(offset, parts[1], parts[2], parts[3], Base64Url.DecodeFromChars(parts[4]));
         return true;
     }
+
+    /// <summary>Whether the pages so far were of a search in <paramref name="scope"/>.</summary>
+    public bool IsOf(Scope scope) => _scope == DigestOf(scope);
 
     /// <summary>Whether a page before showed the piece at <paramref name="key"/>.</summary>
     public bool Shows(string key) => _marks.Contains(Packed(Mark(key)));
 
     /// <summary>
-    /// The cursor of the page after one that showed <paramref name="shown"/>, the pieces after those of
+    /// The cursor of the page after one of a search in <paramref name="scope"/> that showed <paramref name="shown"/>, the pieces after those of
     /// <paramref name="from"/>, cut from <paramref name="ranking"/>, each a piece's key, while the corpus's text had the digest
     /// <paramref name="text"/>.
     /// </summary>
-    public static string Next(SearchCursor? from, IReadOnlyList<string> shown, IReadOnlyList<string> ranking, string text)
+    public static string Next(Scope scope, SearchCursor? from, IReadOnlyList<string> shown, IReadOnlyList<string> ranking, string text)
     {
         var marks = (from?._shown ?? Array.Empty<byte>()).Concat(shown.SelectMany(Mark)).ToArray();
         var offset = (from?.Offset ?? 0) + shown.Count;
-        return $"{offset.ToString(CultureInfo.InvariantCulture)}.{Cursor.Digest(ranking)}.{text}.{Base64Url.EncodeToString(marks)}";
+        return $"{offset.ToString(CultureInfo.InvariantCulture)}.{DigestOf(scope)}.{Cursor.Digest(ranking)}.{text}.{Base64Url.EncodeToString(marks)}";
     }
 
     /// <summary>
     /// The most characters the cursor after <paramref name="pieces"/> shown pieces takes as a string of an answer: its
-    /// quotes, an offset of up to three digits, three dots, two digests and the marks in base64url.
+    /// quotes, an offset of up to three digits, four dots, three digests and the marks in base64url.
     /// </summary>
-    public static int MostCharacters(int pieces) => 2 + 3 + 3 + Cursor.DigestDigits * 2 + (pieces * MarkBytes * 4 + 2) / 3;
+    public static int MostCharacters(int pieces) => 2 + 3 + 4 + Cursor.DigestDigits * 3 + (pieces * MarkBytes * 4 + 2) / 3;
 
     /// <summary>
     /// The digest of the corpus's text as its index holds it: the corpus, the generation of its index file and how many
@@ -92,6 +98,8 @@ internal sealed record SearchCursor
     /// </summary>
     public static string TextOf(string corpusId, TextVersion text) =>
         Cursor.Digest(new[] { corpusId, text.Generation, text.Writes.ToString(CultureInfo.InvariantCulture) });
+
+    private static string DigestOf(Scope scope) => Cursor.Digest(new[] { scope.Path });
 
     private static byte[] Mark(string key) => SHA256.HashData(Encoding.UTF8.GetBytes(key))[..MarkBytes];
 

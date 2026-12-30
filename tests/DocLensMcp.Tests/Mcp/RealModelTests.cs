@@ -146,7 +146,7 @@ public sealed class RealModelTests : IDisposable
         var found = await DataAsync(server, "search", new JObject { ["query"] = "volcanic eruptions near Reykjavik" });
 
         found["passages"]!.Should().NotBeEmpty().And.OnlyContain(p => p["found"]!.Single().Value<string>() == "meaning");
-        found["notes"]!.Values<string>().Should().ContainSingle(n => n!.StartsWith("no document holds any", StringComparison.Ordinal));
+        found["notes"]!.Values<string>().Should().ContainSingle(n => n!.StartsWith("nothing in the corpus holds any", StringComparison.Ordinal));
         await server.CloseAsync();
     }
 }

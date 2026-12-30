@@ -14,6 +14,11 @@ internal sealed class EmbeddingRepository : Repository
     public List<(long Id, string Key)> TextKeys() =>
         Store.Query("SELECT id, embed_key FROM units WHERE embed_key != ''", r => (Id: r.GetInt64(0), Key: r.GetString(1)));
 
+    /// <summary>The keys of the texts the pieces in <paramref name="scope"/> are embedded from.</summary>
+    public HashSet<string> TextKeysIn(Scope scope) =>
+        Store.Query($"SELECT embed_key FROM units WHERE embed_key != '' AND {In(scope, "source_id")}", r => r.GetString(0),
+            ("$scope", scope.Path)).ToHashSet(StringComparer.Ordinal);
+
     /// <summary>How many pieces have text, each of which wants a vector.</summary>
     public int CountWithText() => Store.Scalar<int>("SELECT count(*) FROM units WHERE embed_key != ''");
 

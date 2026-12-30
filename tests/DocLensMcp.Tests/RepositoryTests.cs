@@ -136,7 +136,7 @@ public class UnitRepositoryTests : RepositoryTestBase
     [Fact]
     public void KeywordSearch_RanksThePieceThatCarriesTheWord()
     {
-        var hits = Open.Units.KeywordSearch("\"heartbeat\"*", 10, KeywordWeights.Default.Weights);
+        var hits = Open.Units.KeywordSearch("\"heartbeat\"*", Scope.Corpus, 10, KeywordWeights.Default.Weights);
         hits.Count.Should().Be(1);
         hits[0].SourceId.Should().Be("docs/workers.md");
         hits[0].HeadingPath.Should().Be("Workers / Heartbeats");
@@ -160,7 +160,7 @@ public class UnitRepositoryTests : RepositoryTestBase
 
         Open.Units.Count().Should().Be(9);
         Open.Units.Texts(new[] { last.Id }).Should().BeEmpty();
-        Open.Units.Hits(new[] { last.Id }).Should().BeEmpty();
+        Open.Units.Hits(new[] { last.Id }, Scope.Corpus).Should().BeEmpty();
         Tools.Store.Scalar<int>("SELECT count(*) FROM units_fts").Should().Be(9);
         Open.Units.Insert(last.SourceId, last.HeadingPath, last.BodyHash, last.Text, last.Place, last.EmbedKey);
         Open.Units.InSource("notes/glossary.md").Single().Id.Should().BeGreaterThan(last.Id, "an id read before the delete names no other piece after it");

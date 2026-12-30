@@ -10,7 +10,7 @@ namespace DocLensMcp.Application.Queries;
 internal sealed record SearchOutcome(SearchResponse Response, int Total, int Returned, string? NextCursor, IReadOnlyList<string> Problems);
 
 /// <summary>
-/// Search over the corpus's pieces: ranked lists merged by weighted reciprocal rank fusion, best first, the first of them
+/// Search over the pieces of a <see cref="Scope"/>, the corpus or a part of it: ranked lists merged by weighted reciprocal rank fusion, best first, the first of them
 /// reranked when a reranker is on, paged by a <see cref="SearchCursor"/> that marks the pieces shown, so a page goes on
 /// from the ranking as it is now without showing a piece twice, each page answered as <see cref="SearchPage"/>
 /// makes it: the best pieces whole, each with the lists that ranked it, then pointers to the next ones; a page that matched
@@ -55,13 +55,13 @@ internal sealed class SearchService
     public static int Depth(int pageSize) => Math.Max(100, pageSize);
 
     /// <summary>
-    /// One page of a search for <paramref name="words"/>, the words of <paramref name="query"/>, in an answer whose
+    /// One page of a search in <paramref name="scope"/> for <paramref name="words"/>, the words of <paramref name="query"/>, in an answer whose
     /// envelope carries <paramref name="reasons"/> and the outcome's problems: the pieces of the ranking the search makes
     /// now that the pages before, which <paramref name="cursor"/> marks, did not show. When the ranking moved since the
     /// page before while the corpus's text did not, the page says so; null when both moved. The next page's cursor marks
     /// the pieces this page shows as well.
     /// </summary>
-    public async Task<SearchOutcome?> RunAsync(string query, IReadOnlyList<string> words, int pageSize, SearchCursor? cursor,
+    public async Task<SearchOutcome?> RunAsync(string query, IReadOnlyList<string> words, Scope scope, int pageSize, SearchCursor? cursor,
         IReadOnlyList<string> reasons, CancellationToken cancellationToken)
     {
         var corpus = Corpus;
@@ -73,12 +73,12 @@ internal sealed class SearchService
         var queries = SearchQueries.For(words, corpus.Units, fuzzy: _weights.Fuzzy > 0);
         var lists = new List<RankedList<UnitHit>>();
         if (_weights.Keyword > 0)
-            lists.Add(new RankedList<UnitHit>(Words, _weights.Keyword, corpus.Units.KeywordSearch(queries.Keyword, depth, _columns.Weights)));
+            lists.Add(new RankedList<UnitHit>(Words, _weights.Keyword, corpus.Units.KeywordSearch(queries.Keyword, scope, depth, _columns.Weights)));
         if (queries.Fuzzy != null)
-            lists.Add(new RankedList<UnitHit>(Spelling, _weights.Fuzzy, corpus.Units.KeywordSearch(queries.Fuzzy, FuzzyDepth, _columns.Weights)));
+            lists.Add(new RankedList<UnitHit>(Spelling, _weights.Fuzzy, corpus.Units.KeywordSearch(queries.Fuzzy, scope, FuzzyDepth, _columns.Weights)));
         if (_weights.Vector > 0)
         {
-            var vector = await _vectors.RankAsync(asked, cancellationToken);
+            var vector = await _vectors.RankAsync(asked, scope, cancellationToken);
             lists.Add(new RankedList<UnitHit>(Meaning, _weights.Vector, vector.Hits));
             if (vector.Problem != null)
                 problems.Add(vector.Problem);
@@ -105,31 +105,34 @@ internal sealed class SearchService
                 DocumentFacts.Of(documents[h.Item.SourceId]), h.Found, texts[h.Item.Id]))
             .ToList();
         var lead = (moved ? new[] { SearchNotes.Moved(offset) } : Array.Empty<string>())
-            .Concat(OfTheWords(words, queries, lists, hits.Count)).ToList();
+            .Concat(OfTheWords(words, scope, queries, lists, hits.Count)).ToList();
         // The notes the page opens with are sized as reasons are, and the cursor as it would be were every entry shown.
         var cut = SearchPage.Cut(entries,
             SearchPage.Room(asked, reasons.Concat(problems).Concat(lead), SearchCursor.MostCharacters(offset + page.Count)));
         var returned = cut.Passages.Count + cut.Pointers.Count;
         var notes = lead.Concat(cut.Notes).ToList();
-        var next = returned < rest.Count ? SearchCursor.Next(cursor, page.Take(returned).Select(KeyOf).ToList(), ranking, text) : null;
+        var next = returned < rest.Count ? SearchCursor.Next(scope, cursor, page.Take(returned).Select(KeyOf).ToList(), ranking, text) : null;
         return new SearchOutcome(new SearchResponse(asked, cut.Passages, cut.Pointers, notes.Count == 0 ? null : notes), offset + rest.Count,
             returned, next, problems);
     }
 
     /// <summary>
-    /// What the page says of the question's <paramref name="words"/>: that nothing was found, or nothing but by meaning, and
-    /// else which of them no document holds. With the word list not run, nothing is known of them.
+    /// What the page says of the question's <paramref name="words"/>: that nothing in <paramref name="scope"/> was
+    /// found, or nothing but by meaning, and which of them no document of the corpus holds, unless that says it of them
+    /// all. With the word list not run, nothing is known of them.
     /// </summary>
-    private IEnumerable<string> OfTheWords(IReadOnlyList<string> words, SearchQueries queries, List<RankedList<UnitHit>> lists, int found)
+    private IEnumerable<string> OfTheWords(IReadOnlyList<string> words, Scope scope, SearchQueries queries,
+        List<RankedList<UnitHit>> lists, int found)
     {
         var told = words.All(FtsQueryBuilder.CanBeMissed);
+        var searched = _weights.Keyword > 0;
+        var none = searched && told && lists.All(l => l.Name == Meaning || l.Ranked.Count == 0);
+        var part = scope.IsCorpus ? null : Corpus.Keys.SourceId(scope.Path);
         if (found == 0)
-            yield return SearchNotes.Nothing(told, spelling: _weights.Fuzzy > 0);
-        else if (_weights.Keyword <= 0)
-            yield break;
-        else if (told && lists.All(l => l.Name == Meaning || l.Ranked.Count == 0))
-            yield return SearchNotes.OnlyByMeaning;
-        else if (SearchNotes.Missing(queries.Missing, Corpus.Units.WrittenForm) is { } missing)
+            yield return SearchNotes.Nothing(part, told, spelling: _weights.Fuzzy > 0);
+        else if (none)
+            yield return SearchNotes.OnlyByMeaning(part);
+        if (searched && !(none && scope.IsCorpus) && SearchNotes.Missing(queries.Missing, Corpus.Units.WrittenForm) is { } missing)
             yield return missing;
     }
 }

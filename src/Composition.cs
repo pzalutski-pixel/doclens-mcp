@@ -159,7 +159,7 @@ internal static class Composition
         var operations = new IToolOperation[]
         {
             new MapOperation(sync, completeness, new CorpusMap(corpus, statistics, config)),
-            new SearchOperation(sync, completeness, search, config.MaxResults),
+            new SearchOperation(sync, completeness, search, new ScopeResolver(corpus), config.MaxResults),
             new LoadCorpusOperation(sync, completeness, catalog),
             new GetOperation(sync, completeness, new ContentResolver(corpus, config.MaxResults)),
             new HealthCheckOperation(sync, completeness, new HealthReport(corpus, sync, statistics, providers, embeddings, formats, config))

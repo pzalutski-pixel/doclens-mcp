@@ -22,8 +22,8 @@ internal static class FtsQueryBuilder
     };
 
     /// <summary>
-    /// The rest of the usual English stop list from <see cref="MinLength"/> letters on, and what a contraction leaves before
-    /// its apostrophe. A search looks for them, but a document without them lacks nothing the question is about.
+    /// The rest of the usual English stop list from <see cref="MinLength"/> letters on, and what a contraction leaves
+    /// before its apostrophe. A search looks for them, but a document without them lacks nothing the question is about.
     /// </summary>
     private static readonly HashSet<string> _commonWords = new(StringComparer.Ordinal)
     {
@@ -62,9 +62,9 @@ internal static class FtsQueryBuilder
     public static bool IsCommon(string word) => _stopWords.Contains(word) || _commonWords.Contains(word);
 
     /// <summary>
-    /// Whether the index can say that no document holds a word. It cannot for one with a letter of a script without upper and
-    /// lower case: Chinese, Japanese and Thai put no spaces between words, so a run of letters is a phrase no document need
-    /// repeat, and the others join to a word what the index's stemmer does not take off.
+    /// Whether the index can say that no document holds a word. It cannot for one with a letter of a script without
+    /// upper and lower case: Chinese, Japanese and Thai put no spaces between words, so a run of letters is a phrase no
+    /// document need repeat, and the others join to a word what the index's stemmer does not take off.
     /// </summary>
     public static bool CanBeMissed(string word) =>
         word.EnumerateRunes().All(rune => Rune.GetUnicodeCategory(rune) != UnicodeCategory.OtherLetter);

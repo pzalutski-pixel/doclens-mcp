@@ -12,13 +12,15 @@ namespace DocLensMcp.Tools;
 internal sealed class SearchOperation : ToolOperation
 {
     private readonly SearchService _search;
+    private readonly ScopeResolver _scopes;
     private readonly int _maxResults;
 
     public SearchOperation(SyncGate gate, CompletenessPolicy completeness, SearchService search,
-        int maxResults)
+        ScopeResolver scopes, int maxResults)
         : base(gate, completeness)
     {
         _search = search;
+        _scopes = scopes;
         _maxResults = maxResults;
     }
 
@@ -33,6 +35,7 @@ internal sealed class SearchOperation : ToolOperation
                 properties = new
                 {
                     query = new { type = "string", description = "Free text" },
+                    path = new { type = "string", description = "Search only this folder or document: docs/design or docs/design/map.md" },
                     limit = new { type = "integer", description = "Pieces in the page, passages first (default 20: 8 passages, then pointers; at most DOCLENS_MAX_RESULTS and 200)" },
                     cursor = new { type = "string", description = "nextCursor from the previous page" }
                 },
@@ -50,6 +53,7 @@ internal sealed class SearchOperation : ToolOperation
     protected override async Task<ToolResult> RunAsync(IToolArguments args, CallBudget budget)
     {
         var query = args.Required<string>("query");
+        var path = args.Optional<string>("path");
         var limit = args.OptionalStruct<int>("limit");
         var cursor = args.Optional<string>("cursor");
         var verified = await GateAsync(budget);
@@ -60,11 +64,16 @@ internal sealed class SearchOperation : ToolOperation
         var pageSize = PageSize(limit, _maxResults);
         if (!SearchCursor.TryParse(cursor, out var from))
             return Invalid($"Invalid cursor '{QuotedText.Of(cursor ?? "")}'", Cursor.Hint);
+        var (scope, unknown) = _scopes.Resolve(path);
+        if (unknown != null)
+            return ToolResult.FromError(unknown);
+        if (from?.IsOf(scope) == false)
+            return Invalid($"The page cursor '{QuotedText.Of(cursor!)}' was issued for another path", "Pass the path of the page it came from.");
 
         // The page is sized to the answer it is written in, so the reasons the answer carries are asked for first.
         var reasons = Completeness.Build(exactOperation: false, verified).Reasons;
         // A next page is refused only when the corpus's text, and with it the ranking, changed since the cursor was issued.
-        if (await _search.RunAsync(query, words, pageSize, from, reasons, budget.Token) is not { } outcome)
+        if (await _search.RunAsync(query, words, scope, pageSize, from, reasons, budget.Token) is not { } outcome)
             return Invalid(Cursor.Stale(cursor!), Cursor.StaleHint);
         var meta = Completeness.Build(exactOperation: false, verified, outcome.Total, outcome.Returned, outcome.NextCursor,
             outcome.Problems);

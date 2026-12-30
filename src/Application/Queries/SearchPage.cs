@@ -52,8 +52,9 @@ internal static class SearchPage
 
     /// <summary>
     /// The page <paramref name="entries"/>, each a piece as its passage gives it, make in <paramref name="room"/>
-    /// characters: the first of them as passages while each still fits with every entry after it given as a pointer, then
-    /// the rest as pointers, ending early only when even the pointers do not fit. A page always shows its first entry.
+    /// characters: the first of them as passages while each still fits with every entry after it given as a pointer,
+    /// then the rest as pointers, ending early only when even the pointers do not fit. A page always shows its first
+    /// entry.
     /// </summary>
     public static PageCut Cut(IReadOnlyList<SearchPassage> entries, int room)
     {

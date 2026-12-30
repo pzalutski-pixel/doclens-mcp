@@ -19,6 +19,10 @@ internal sealed class SourceRepository : Repository
     public List<SourceRow> All() =>
         Store.Query($"SELECT {RowReaders.SourceColumns} FROM sources ORDER BY id", RowReaders.Source);
 
+    /// <summary>Whether <paramref name="scope"/> holds any source.</summary>
+    public bool AnyIn(Scope scope) =>
+        Store.Scalar<long>($"SELECT EXISTS (SELECT 1 FROM sources WHERE {In(scope, "id")})", ("$scope", scope.Path)) == 1;
+
     public int Count() => Store.Scalar<int>("SELECT count(*) FROM sources");
 
     /// <summary>How many sources carry a warning of any kind.</summary>

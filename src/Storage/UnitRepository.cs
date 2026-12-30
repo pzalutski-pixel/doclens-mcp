@@ -112,26 +112,27 @@ internal sealed class UnitRepository : Repository
     }
 
     /// <summary>
-    /// The pieces that match an FTS5 query, best first by BM25 over the columns, each match weighted by
-    /// <paramref name="weights"/>, and then in document order, at most <paramref name="limit"/> of
-    /// them. BM25 saturates each word's weighted count, so a word in both the title
-    /// and the heading, as a Markdown document's first heading usually repeats its title, adds less than the two would apart.
+    /// The pieces in <paramref name="scope"/> that match an FTS5 query, best first by BM25 over the columns, each match
+    /// weighted by <paramref name="weights"/>, and then in document order, at most <paramref name="limit"/> of them.
+    /// BM25 saturates each word's weighted count, so a word in both the title and the heading, as a Markdown document's
+    /// first heading usually repeats its title, adds less than the two would apart.
     /// </summary>
-    public List<UnitHit> KeywordSearch(string ftsQuery, int limit, (double Text, double Title, double Heading) weights) =>
+    public List<UnitHit> KeywordSearch(string ftsQuery, Scope scope, int limit, (double Text, double Title, double Heading) weights) =>
         Store.Query(
             $"""
             SELECT {RowReaders.HitColumns} FROM units_fts f JOIN units u ON u.id = f.rowid
-            WHERE units_fts MATCH $q
+            WHERE units_fts MATCH $q AND {In(scope, "u.source_id")}
             ORDER BY bm25(units_fts, $wtext, $wtitle, $wheading), u.source_id, u.ordinal LIMIT $k
             """,
             RowReaders.Hit,
-            ("$q", ftsQuery), ("$k", limit), ("$wtext", weights.Text), ("$wtitle", weights.Title), ("$wheading", weights.Heading));
+            ("$q", ftsQuery), ("$scope", scope.Path), ("$k", limit), ("$wtext", weights.Text), ("$wtitle", weights.Title),
+            ("$wheading", weights.Heading));
 
     /// <summary>
-    /// The pieces <paramref name="ids"/> names that the index still holds, in document order: by document, then by place
-    /// in it.
+    /// The pieces <paramref name="ids"/> names that <paramref name="scope"/> still holds, in document order: by
+    /// document, then by place in it.
     /// </summary>
-    public List<UnitHit> Hits(IReadOnlyList<long> ids)
+    public List<UnitHit> Hits(IReadOnlyList<long> ids, Scope scope)
     {
         if (ids.Count == 0)
             return new List<UnitHit>();
@@ -139,11 +140,11 @@ internal sealed class UnitRepository : Repository
         return Store.Query(
             $"""
             SELECT {RowReaders.HitColumns} FROM units u
-            WHERE u.id IN ({string.Join(", ", names)})
+            WHERE u.id IN ({string.Join(", ", names)}) AND {In(scope, "u.source_id")}
             ORDER BY u.source_id, u.ordinal
             """,
             RowReaders.Hit,
-            ids.Select((id, i) => (names[i], (object?)id)).ToArray());
+            ids.Select((id, i) => (names[i], (object?)id)).Append(("$scope", scope.Path)).ToArray());
     }
 
     /// <summary>

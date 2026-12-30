@@ -93,7 +93,7 @@ public sealed class TablesThroughTheToolsTests : IDisposable
         Holding("storage").Should().BeEmpty();
         Holding("backups").Should().BeEquivalentTo(after.Skip(1).Select(u => u.Id));
 
-        IEnumerable<long> Holding(string word) => tools.Corpus.Units.KeywordSearch($"\"{word}\"", 100, (1, 1, 1))
+        IEnumerable<long> Holding(string word) => tools.Corpus.Units.KeywordSearch($"\"{word}\"", Scope.Corpus, 100, (1, 1, 1))
             .Where(h => h.SourceId == "docs/limits.md").Select(h => h.Id);
     }
 }

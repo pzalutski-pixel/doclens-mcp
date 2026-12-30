@@ -24,7 +24,7 @@ public sealed class SearchNotesTests : IDisposable
     public void Dispose() => _corpus.Dispose();
 
     private const string OnlyByMeaning =
-        "no document holds any of the words searched for: these passages are only the nearest in meaning, and may be unrelated";
+        "nothing in the corpus holds any of the words searched for: these passages are only the nearest in meaning, and may be unrelated";
 
     private async Task<(List<string> Notes, JToken Data)> AskAsync(string question, SearchWeights? weights = null, IEmbedder? embedder = null)
     {
@@ -47,10 +47,10 @@ public sealed class SearchNotesTests : IDisposable
     /// near alone; and a word that only begins others with the one it was matched to.
     /// </summary>
     [Theory]
-    [InlineData("may contracters use staging", "no document holds the word 'contracters' (read as 'contractors')")]
-    [InlineData("staging enviroment", "no document holds the word 'enviroment' (read as 'environment')")]
-    [InlineData("staging config", "no document holds the word 'config' (read as 'configuration')")]
-    [InlineData("staging on Kubernetes, and enviroment", "no document holds the word 'kubernetes' or 'enviroment' (read as 'environment')")]
+    [InlineData("may contracters use staging", "no document in the corpus holds the word 'contracters' (read as 'contractors')")]
+    [InlineData("staging enviroment", "no document in the corpus holds the word 'enviroment' (read as 'environment')")]
+    [InlineData("staging config", "no document in the corpus holds the word 'config' (read as 'configuration')")]
+    [InlineData("staging on Kubernetes, and enviroment", "no document in the corpus holds the word 'kubernetes' or 'enviroment' (read as 'environment')")]
     public async Task AWordNoDocumentHolds_IsNamed_WithWhatItWasReadAs(string question, string note)
     {
         (await AskAsync(question)).Notes.Should().Equal(note);
@@ -69,7 +69,7 @@ public sealed class SearchNotesTests : IDisposable
     public async Task AtMostFiveWordsAreNamed_AndTheRestCounted()
     {
         (await AskAsync("staging kubernetes graphql terraform zeppelin wombat quokka umbrella")).Notes.Should().Equal(
-            "no document holds the word 'kubernetes', 'graphql', 'terraform', 'zeppelin', 'wombat' or 2 more of the question's words");
+            "no document in the corpus holds the word 'kubernetes', 'graphql', 'terraform', 'zeppelin', 'wombat' or 2 more of the question's words");
     }
 
     /// <summary>
@@ -81,7 +81,7 @@ public sealed class SearchNotesTests : IDisposable
     {
         (await AskAsync("合同工可以使用吗")).Notes.Should().BeEmpty();
         (await AskAsync("契約社員はステージング環境を使えますか")).Notes.Should().BeEmpty();
-        (await AskAsync("合同工可以使用 kubernetes 吗")).Notes.Should().Equal("no document holds the word 'kubernetes'");
+        (await AskAsync("合同工可以使用 kubernetes 吗")).Notes.Should().Equal("no document in the corpus holds the word 'kubernetes'");
         (await AskAsync("合同工可以使用吗", new SearchWeights(1, 1, 0))).Notes.Should().Equal("nothing matches the query");
     }
 

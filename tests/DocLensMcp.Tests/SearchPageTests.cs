@@ -55,7 +55,7 @@ public sealed class SearchPageTests : IDisposable
         data["notes"].Should().BeNull();
         meta["totalCount"]!.Value<int>().Should().Be(25);
         meta["returned"]!.Value<int>().Should().Be(20);
-        meta["nextCursor"]!.Value<string>().Should().MatchRegex("^20\\.[0-9a-f]{12}\\.[0-9a-f]{12}\\.[A-Za-z0-9_-]{134}$");
+        meta["nextCursor"]!.Value<string>().Should().MatchRegex("^20(\\.[0-9a-f]{12}){3}\\.[A-Za-z0-9_-]{134}$");
     }
 
     /// <summary>The cursor continues with the next passages and pointers: page after page, every piece once, in ranking order.</summary>
