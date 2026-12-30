@@ -48,8 +48,14 @@ the models run on the CPU, inside the server's own process.
 
 ## Install
 
+Two steps: fetch the embedding model once, then add the server to your client.
+
 **npx** (recommended). The launcher downloads the self-contained binary for your platform from the
 GitHub release, checks it against the release's `checksums.txt`, and caches it.
+
+```bash
+npx -y doclens-mcp models
+```
 
 ```json
 {
@@ -69,6 +75,7 @@ so no .NET runtime is needed to run it.
 
 ```bash
 dotnet tool install -g DocLensMcp
+doclens models
 ```
 
 ```json
@@ -85,18 +92,16 @@ without a shell cannot run: use `"command": "cmd", "args": ["/c", "doclens"]` th
 **Release binary.** Download the archive for your platform from
 [Releases](https://github.com/pzalutski-pixel/doclens-mcp/releases), check it against `checksums.txt`,
 unpack it, and use the `doclens` executable as the command, with the `runtimes` folder beside it, where
-it loads llama.cpp from. Set `DOCLENS_BINARY` to it and the npm launcher runs it instead of downloading
-one.
+it loads llama.cpp from; `doclens models` fetches the model. Set `DOCLENS_BINARY` to it and the npm
+launcher runs it instead of downloading one.
 
-In Claude Code this goes in a project's `.mcp.json`; restart the session so the tools load.
+In Claude Code the JSON goes in a project's `.mcp.json`; restart the session so the tools load.
 `DOCLENS_CORPUS_PATH` loads the corpus as the server starts; the server answers the client at once, and
 a tool call waits for the load within `DOCLENS_TIMEOUT_SECONDS`. Without it, call `load_corpus` first.
+To use another model or data directory, give `models` the same `DOCLENS_*` settings as the client.
+Without the model the server still runs: it searches by words alone and says so in every search answer.
 
-Then fetch the embedding model once, with the same `DOCLENS_*` settings the client passes:
-
-```bash
-npx -y doclens-mcp models       # or: doclens models
-```
+`doclens --help` lists the commands, and `doclens --version` prints the version.
 
 ## How it works
 
@@ -109,17 +114,20 @@ npx -y doclens-mcp models       # or: doclens models
 4. **Edit the documents.** There is nothing to reload. In the default `strict` sync mode every call
    but `health_check` first lists the folder, compares each file's size and modification time with
    the index, and reads again only the files that changed: over a 4-file corpus a second `map`
-   answers in about a millisecond with nothing changed, and in a few milliseconds after one edit.
+   answers in about 2 milliseconds with nothing changed and about 7 after one edit; over 300 files,
+   in about 20 and 60.
 
 **Pieces.** Each document is cut at its headings into sections, and each section into pieces of at
 most 400 tokens, counted by the embedding model's own tokenizer (four characters to a token while no
-local model is loaded). Whole paragraphs and list items are joined while they fit, and a list item
-of at least a quarter of a piece (100 tokens) is a piece of its own; a paragraph too large is cut at
-its sentences, a list item at its own paragraphs and nested items, and a code block at its lines. A
-piece never crosses a heading. Its key is `path#Heading / Sub@n`: the file's path in the folder, its
-heading path, and its place under that heading. Every piece keeps the lines of the file it came from
-and the file's date, and a piece of a numbered list item its label, the item's number and first
-words, which search answers and `map` show.
+local model is loaded). Whole paragraphs, list items and tables are joined while they fit, and a list
+item of at least a quarter of a piece (100 tokens) is a piece of its own. What is too large for one
+piece is cut by what it is: a paragraph at its sentences, a list item at its own paragraphs and nested
+items, a table between its rows, a code block at its lines. A piece never crosses a heading. Its key
+is `path#Heading / Sub@n`: the file's path in the folder, its heading path, and its place under that
+heading. Every piece keeps the lines of the file it came from and the file's date. A piece of a
+numbered list item keeps its label, the item's number and first words, and each later piece of a
+table that was cut keeps the table's header row beside its text, so its values never lose the names
+of their columns.
 
 **Three lists, one ranking.** A search runs three ranked lists and merges them by weighted reciprocal
 rank fusion (k = 60), each weighted by `DOCLENS_SEARCH_WEIGHTS`:
@@ -141,10 +149,10 @@ flowchart LR
     class Q,K,F,V,M,R,P step;
 ```
 
-- **keyword** is BM25 over each piece's text, its document's title and its heading path; a word in the
-  title counts as much as one in the text, and a word in the heading path, which every piece of its
-  section shares, half as much. Every word is folded to lower case without its diacritics and reduced
-  to its Porter stem.
+- **keyword** is BM25 over each piece's text (its table header with it), its document's title and its
+  heading path; a word in the title counts as much as one in the text, and a word in the heading path,
+  which every piece of its section shares, half as much. Every word is folded to lower case without
+  its diacritics and reduced to its Porter stem.
 - **fuzzy** is the same search with each word the corpus does not hold replaced by up to three corpus
   words within one edit of it (two for a word of more than five letters). It is empty when no word
   needed replacing.
@@ -279,6 +287,11 @@ caches, rebuilt from the documents when they are missing. A server tidies only t
 corpus it opens: an index of another build or cut another way, or vectors of another model, goes once
 nothing has written to it for 14 days.
 
+What you delete from a document leaves the index too: the next call that reads the change erases the
+text from the index's files. In an index of more than 8 MB a fragment can stay in unused space until
+the corpus is next loaded. The vector file never holds text; the vector of a deleted text stays in it
+for up to 14 days.
+
 A server stops when its input ends, when the process that started it ends, or when it gets SIGINT,
 SIGTERM or SIGHUP, and answers the call in progress first. When one process starts a second server on
 a corpus, as a client restarting its MCP connection can without stopping the first, the newer server
@@ -304,21 +317,16 @@ doclens eval eval/fixtures/handbook --corpus examples/handbook --only keyword,fu
 ```
 
 `--baseline <file>` fails the run when a quality metric falls more than 0.005 below the baseline, and
-`--write-baseline <file>` writes one. `--configurations <file>` adds named configurations, each a set of
-`DOCLENS_*` settings, so models and weights are compared without changing code:
+`--write-baseline <file>` writes one. A baseline records how its pieces were cut and embedded, and a run
+is compared only with scores of its own setup; when the file has none, nothing is compared and the exit
+code is 3. `--configurations <file>` adds named configurations, each a set of `DOCLENS_*` settings, so
+models and weights are compared without changing code:
 `{ "configurations": [ { "name": "nomic", "settings": { "DOCLENS_EMBED_MODEL": "nomic-embed-text-v1.5" } } ] }`.
-`--only <name,...>` runs only those, and `--json` prints one JSON object.
+`--only <name,...>` runs only those, `--data <folder>` keeps the index and vectors for the next run, and
+`--json` prints one JSON object.
 
-CI has no model files, so it holds the public fixtures to their committed baselines for `keyword` and
-`fuzzy`, over all three ways of asking:
-
-| Fixture | Questions | Keyword recall@8 | Keyword MRR | Keyword nDCG@10 | Fuzzy recall@8 | Fuzzy MRR | Fuzzy nDCG@10 |
-|---------|-----------|------------------|-------------|-----------------|----------------|-----------|---------------|
-| `scheduler` | 13 | 0.82 | 0.60 | 0.65 | 0.87 | 0.61 | 0.67 |
-| `planted` | 5 | 0.60 | 0.53 | 0.55 | 0.67 | 0.60 | 0.62 |
-| `adr` | 26 | 0.70 | 0.50 | 0.53 | 0.73 | 0.50 | 0.54 |
-| `handbook` | 14 | 0.86 | 0.58 | 0.64 | 0.90 | 0.59 | 0.65 |
-| `numbered` | 7 | 0.95 | 0.85 | 0.88 | 1.00 | 0.90 | 0.93 |
+[`eval/README.md`](eval/README.md) describes the public fixtures, five small ones and one of 125 Rust
+RFCs, with every configuration's scores and the one command that runs them all.
 
 ## What DocLens does not do
 
@@ -332,6 +340,9 @@ Worth knowing before you trust a result:
   conversations are not a source.
 - **It does not run page scripts.** HTML is read as the file holds it, so text a page's JavaScript
   would build is not there.
+- **Word search needs spaces between words.** In Chinese and Japanese text, keyword and fuzzy search
+  match only a whole run of characters between punctuation, so those documents are found by meaning
+  alone, and the default model is an English one: use `DOCLENS_EMBED_MODEL=bge-m3`.
 - **`search` ranks; it never enumerates.** A passage that answers may sit below the first page; `map`
   and `get` are the exact tools.
 - **An edit that keeps a file's size and modification time is invisible** until its next change;
@@ -382,10 +393,12 @@ dotnet test tests/DocLensMcp.Tests
 dotnet format DocLensMcp.slnx --verify-no-changes
 ```
 
-The tests use stand-in models and need no model files. CI runs the suite on Linux (x64 and arm64),
-Windows and macOS and scores every public fixture against its baseline. It then publishes the
-self-contained binary and drives it over stdio, packs and installs the .NET tool, and installs the npm
-package, and in each of the three it downloads the default model and runs it once.
+The tests use stand-in models and need no model files, except a few that run the server as you would,
+with the default model: they are skipped unless `DOCLENS_TEST_MODEL_DIR` names the folder that holds
+it. CI runs all of them on Linux (x64 and arm64), Windows and macOS, and scores every public fixture
+against its baselines without a model and with the default one. It also publishes the self-contained
+binary and drives it over stdio, packs and installs the .NET tool, and installs the npm package, and in
+each of the three it downloads the default model and runs it once.
 
 ## License
 

@@ -19,6 +19,12 @@ embedding model run locally.
 
 ## Quick Start
 
+Fetch the embedding model once, then add the server to your client:
+
+```bash
+npx -y doclens-mcp models
+```
+
 ```json
 {
   "mcpServers": {
@@ -31,12 +37,8 @@ embedding model run locally.
 }
 ```
 
-In Claude Code this goes in a project's `.mcp.json`. Then fetch the embedding model once, with the
-same `DOCLENS_*` settings the client passes:
-
-```bash
-npx -y doclens-mcp models
-```
+In Claude Code the JSON goes in a project's `.mcp.json`. To use another model or data directory, give
+`models` the same `DOCLENS_*` settings as the client.
 
 ## What this package does
 
