@@ -282,11 +282,11 @@ public sealed class LoggingTests : IDisposable
         log.Lines.Count.Should().Be(2, "one source changed, so one source line and one summary:\n"
             + string.Join("\n", log.Lines));
         log.Lines[0].Should().Be(
-            "Information: sync: changed docs/scheduler.md (units: 0 added, 1 changed, 0 renamed, 0 removed, 0 revived)");
+            "Information: sync: changed docs/scheduler.md (units: 0 added, 1 changed, 0 removed)");
         log.Lines[1].Should().StartWith(
             "Information: sync: 4 sources checked, 1 fetched, 3 skipped, 0 unchanged; "
             + "0 added, 1 changed, 0 removed; "
-            + "units: 0 added, 1 changed, 0 renamed, 0 removed, 0 revived, 9 skipped; ");
+            + "units: 0 added, 1 changed, 0 removed, 9 skipped; ");
         log.Lines[1].Should().EndWith(" ms", "the summary ends with how long the sync took");
     }
 
@@ -299,10 +299,10 @@ public sealed class LoggingTests : IDisposable
         await tools.LoadCorpusAsync(_corpus.Root, null, CancellationToken.None);
 
         log.Lines.Take(4).Should().Equal(
-            "Information: sync: added docs/history.md (units: 2 added, 0 changed, 0 renamed, 0 removed, 0 revived)",
-            "Information: sync: added docs/scheduler.md (units: 4 added, 0 changed, 0 renamed, 0 removed, 0 revived)",
-            "Information: sync: added docs/workers.md (units: 3 added, 0 changed, 0 renamed, 0 removed, 0 revived)",
-            "Information: sync: added notes/glossary.md (units: 1 added, 0 changed, 0 renamed, 0 removed, 0 revived)");
+            "Information: sync: added docs/history.md (units: 2 added, 0 changed, 0 removed)",
+            "Information: sync: added docs/scheduler.md (units: 4 added, 0 changed, 0 removed)",
+            "Information: sync: added docs/workers.md (units: 3 added, 0 changed, 0 removed)",
+            "Information: sync: added notes/glossary.md (units: 1 added, 0 changed, 0 removed)");
         log.Lines.Count.Should().Be(5, "four sources and one summary");
         log.Lines[4].Should().StartWith("Information: sync: 4 sources checked, 4 fetched, 0 skipped, 0 unchanged; "
             + "4 added, 0 changed, 0 removed; ");

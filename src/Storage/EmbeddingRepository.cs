@@ -10,22 +10,21 @@ internal sealed class EmbeddingRepository : Repository
 {
     public EmbeddingRepository(CorpusStore store) : base(store) { }
 
-    /// <summary>Every live piece with text: its id and the key of the text it is embedded from.</summary>
-    public List<(string Id, string Key)> LiveKeys() =>
-        Store.Query("SELECT id, embed_key FROM units WHERE state != 'removed' AND embed_key != ''",
-            r => (Id: r.GetString(0), Key: r.GetString(1)));
+    /// <summary>Every piece with text: its id and the key of the text it is embedded from.</summary>
+    public List<(long Id, string Key)> LiveKeys() =>
+        Store.Query("SELECT id, embed_key FROM units WHERE embed_key != ''", r => (Id: r.GetInt64(0), Key: r.GetString(1)));
 
-    /// <summary>How many live pieces have text, each of which wants a vector.</summary>
-    public int CountLiveWithText() => Store.Scalar<int>("SELECT count(*) FROM units WHERE state != 'removed' AND embed_key != ''");
+    /// <summary>How many pieces have text, each of which wants a vector.</summary>
+    public int CountLiveWithText() => Store.Scalar<int>("SELECT count(*) FROM units WHERE embed_key != ''");
 
     /// <summary>
-    /// The text <paramref name="key"/> is embedded from, as one live piece holding it has it: its document's title, its
-    /// heading path and its text; null when no live piece holds it.
+    /// The text <paramref name="key"/> is embedded from, as one piece holding it has it: its document's title, its
+    /// heading path and its text; null when no piece holds it.
     /// </summary>
     public (string Title, string HeadingPath, string Text)? Input(string key) =>
         Store.Query("""
             SELECT s.title, u.heading_path, u.text FROM units u JOIN sources s ON s.id = u.source_id
-            WHERE u.embed_key = $k AND u.state != 'removed' LIMIT 1
+            WHERE u.embed_key = $k LIMIT 1
             """, r => (Title: r.GetString(0), HeadingPath: r.GetString(1), Text: r.GetString(2)), ("$k", key)) is [var one]
             ? one
             : null;

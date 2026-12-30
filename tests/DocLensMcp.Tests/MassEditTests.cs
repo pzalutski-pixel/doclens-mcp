@@ -4,7 +4,7 @@ using Newtonsoft.Json.Linq;
 
 namespace DocLensMcp.Tests;
 
-// A mass edit costs what it changes. A section's full-text row carries the section's own row id, so
+// A mass edit costs what it changes. A section's full-text row carries the section's own id, so
 // a section that goes is taken out of the full-text index by that id, never by scanning the whole
 // index. And a call whose sync must read or remove more than half of what the listing names, or
 // more than 500 documents, is reading the corpus again, as a load does: from the moment its diff
@@ -16,12 +16,12 @@ public sealed class MassEditTests : IDisposable
     public void Dispose() => _handbook.Dispose();
 
     /// <summary>
-    /// A section's full-text row shares the section's row id through every way a
+    /// A section's full-text row shares the section's id through every way a
     /// section changes: written, rewritten, gone and back. A section that is gone
     /// has no row, and a search finds the rewritten text once.
     /// </summary>
     [Fact]
-    public async Task EveryUnitsFullTextRow_CarriesTheUnitsRowid_ThroughEveryChange()
+    public async Task EveryUnitsFullTextRow_CarriesTheUnitsId_ThroughEveryChange()
     {
         using var tools = new TestTools(_handbook.Config, () => TestCorpus.FixedNow);
         TestCorpus.Data(await tools.LoadCorpusAsync(_handbook.Root, null, CancellationToken.None));
@@ -32,9 +32,9 @@ public sealed class MassEditTests : IDisposable
         _handbook.WriteSource("edits/a.md", "# One\n\nFirst words, rewritten.\n\n# Two\n\nSecond words again.\n");
         TestCorpus.Data(await tools.MapAsync(CancellationToken.None));
 
-        tools.Store.Scalar<int>("SELECT count(*) FROM units u JOIN units_fts f ON f.rowid = u.rowid AND f.id = u.id WHERE u.state != 'removed'")
-            .Should().Be(tools.Store.Scalar<int>("SELECT count(*) FROM units WHERE state != 'removed'"), "every live section's row is its own, by row id");
-        tools.Store.Scalar<int>("SELECT count(*) FROM units_fts").Should().Be(tools.Store.Scalar<int>("SELECT count(*) FROM units WHERE state != 'removed'"),
+        tools.Store.Scalar<int>("SELECT count(*) FROM units u JOIN units_fts f ON f.rowid = u.id AND f.text = u.text")
+            .Should().Be(tools.Store.Scalar<int>("SELECT count(*) FROM units"), "every section's row is its own, by id");
+        tools.Store.Scalar<int>("SELECT count(*) FROM units_fts").Should().Be(tools.Store.Scalar<int>("SELECT count(*) FROM units"),
             "a section that is gone has no row");
         TestCorpus.Data(await tools.SearchAsync("rewritten", null, null, CancellationToken.None))["passages"]!.Should().ContainSingle();
     }

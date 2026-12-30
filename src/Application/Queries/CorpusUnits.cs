@@ -21,10 +21,10 @@ internal sealed class CorpusUnits
     /// <summary>The loaded corpus, read on every call because load_corpus can replace it.</summary>
     private ICorpusContext Corpus => _corpus.Require();
 
-    /// <summary>The live pieces of <paramref name="sourceId"/>, or null when the corpus holds no such document.</summary>
+    /// <summary>The pieces of <paramref name="sourceId"/>, or null when the corpus holds no such document.</summary>
     public IReadOnlyList<StoredUnit>? InDocument(string sourceId)
     {
-        if (Corpus.Sources.FindLive(sourceId) == null)
+        if (Corpus.Sources.Find(sourceId) == null)
             return null;
         return Corpus.Units.LiveInSource(sourceId)
             .Select(u => new StoredUnit(Corpus.Keys.PieceKey(u.SourceId, u.HeadingPath, u.Position), u.Text))

@@ -37,7 +37,7 @@ internal sealed class IngestionPipeline
         _parser = new DocumentParser(formats);
         _context = context;
         _cutter = new PieceCutter(sizing);
-        _units = new UnitReconciler(context, clock);
+        _units = new UnitReconciler(context);
         _clock = clock;
         _log = log;
         _reporter = new SyncReporter(clock, log);
@@ -46,8 +46,7 @@ internal sealed class IngestionPipeline
 
     /// <summary>
     /// The one thing a short listing costs: everything it did not name stays.
-    /// Removing a source removes its pieces from every answer, and a
-    /// permission change is not a reason to do that.
+    /// Removing a source deletes its pieces, and a permission change is not a reason to do that.
     /// </summary>
     public const string IncompleteListingReason = "the source listing was incomplete; removals were not applied";
 
@@ -106,8 +105,11 @@ internal sealed class IngestionPipeline
             first = false;
         }
 
-        var reasons = Remove(plan, listing.Incomplete, now, counters, cancellationToken);
+        var reasons = Remove(plan, listing.Incomplete, counters, cancellationToken);
         _context.Meta.LastVerifiedAt = now;
+        // The tables already answer without the text this sync deleted, so a file it could not leave yet fails no answer.
+        if (_context.Erasure.Erase() is { } problem)
+            _log.Warn($"index: text deleted from the documents is not yet erased from the index's file ({problem}); the next sync tries again");
         sw.Stop();
         return _reporter.Build(listing, fetched, counters, sw.Elapsed, reasons);
     }
@@ -162,7 +164,7 @@ internal sealed class IngestionPipeline
         var pieces = document == null ? new List<Piece>() : _cutter.Cut(document, title, cancellationToken);
         using var tx = _context.BeginImmediate();
         var current = _context.Sources.Find(payload.Id);
-        if (!force && current is { Removed: false, Failure: null } && current.Version == payload.Signal)
+        if (!force && current is { Failure: null } && current.Version == payload.Signal)
         {
             // Another session applied this version between our list and our lock. The read was paid
             // for, but nothing was read into the corpus, so it counts as an unchanged source, as the
@@ -177,15 +179,9 @@ internal sealed class IngestionPipeline
             tx.Commit();
             return true;
         }
-        var isNew = current == null || current.Removed || current.NeverRead;
         var before = counters.Snapshot();
         ApplyUnits(payload, document, title, pieces, warnings, current?.Title, now, counters, cancellationToken);
-        if (isNew)
-            counters.SourcesAdded++;
-        else
-            counters.SourcesChanged++;
-        tx.Commit();
-        _reporter.Source(isNew ? "added" : "changed", payload.Id, before, counters);
+        Commit(tx, payload.Id, current, before, counters);
         return true;
     }
 
@@ -198,18 +194,29 @@ internal sealed class IngestionPipeline
     {
         using var tx = _context.BeginImmediate();
         var current = _context.Sources.Find(item.Id);
-        var isNew = current == null || current.Removed || current.NeverRead;
         var before = counters.Snapshot();
         _context.Sources.Upsert(item.Id, _connector.Name, item.Uri, FailedSourceRecorder.DefaultTitle(item.Id), item.Signal, "",
             ContentHash.Of(""), item.ContentType, "{}", null,
             JsonSerializer.Serialize(new[] { DocumentParser.Unsupported(item.Id, item.ContentType) }), now);
         _units.Reconcile(item.Id, "", Array.Empty<Piece>(), counters, cancellationToken);
+        Commit(tx, item.Id, current, before, counters);
+    }
+
+    /// <summary>
+    /// Counts and commits a source just written into the index: a new one, or one in place of what
+    /// <paramref name="stored"/> held, whose text is then due to be erased.
+    /// </summary>
+    private void Commit(CorpusTransaction tx, string id, SourceRow? stored, SyncCounters before, SyncCounters counters)
+    {
+        var isNew = stored == null || stored.NeverRead;
         if (isNew)
             counters.SourcesAdded++;
         else
             counters.SourcesChanged++;
+        if (stored != null)
+            _context.Erasure.MarkDue();
         tx.Commit();
-        _reporter.Source(isNew ? "added" : "changed", item.Id, before, counters);
+        _reporter.Source(isNew ? "added" : "changed", id, before, counters);
     }
 
     /// <summary>The time of a document's version: when its source says this version was made.</summary>
@@ -224,11 +231,8 @@ internal sealed class IngestionPipeline
     private bool Hash(DocumentPayload payload, StructuredDocument? document, SourceRow? current,
         string now, SyncPlan plan, SyncCounters counters)
     {
-        if (document == null || current == null || current.Removed
-            || current.ContentHash != ContentHash.Of(payload.Content.Span))
-        {
+        if (document == null || current == null || current.ContentHash != ContentHash.Of(payload.Content.Span))
             return false;
-        }
         _context.Sources.TouchSignal(payload.Id, payload.Signal, TimeOf(payload), payload.Uri, payload.ContentType,
             SourceFields.Metadata(document), SourceFields.Status(document), now);
         counters.SourcesReadUnchanged++;
@@ -263,8 +267,7 @@ internal sealed class IngestionPipeline
     /// is not evidence of anything and the whole step is skipped and said so.
     /// A gone document's pieces go with it.
     /// </summary>
-    private IReadOnlyList<string> Remove(SyncPlan plan, bool incomplete, string now, SyncCounters counters,
-        CancellationToken cancellationToken)
+    private IReadOnlyList<string> Remove(SyncPlan plan, bool incomplete, SyncCounters counters, CancellationToken cancellationToken)
     {
         if (incomplete)
         {
@@ -277,17 +280,15 @@ internal sealed class IngestionPipeline
         {
             cancellationToken.ThrowIfCancellationRequested();
             using var tx = _context.BeginImmediate();
-            if (_context.Sources.IsStillPresent(id))
-            {
-                var before = counters.Snapshot();
-                _units.RemoveAll(id, counters);
-                _context.Sources.MarkRemoved(id, now);
-                counters.SourcesRemoved++;
-                tx.Commit();
-                _reporter.Source("removed", id, before, counters);
-                continue;
-            }
+            if (_context.Sources.Find(id) == null)
+                continue; // Another session deleted it between our list and our lock.
+            var before = counters.Snapshot();
+            _units.RemoveAll(id, counters);
+            _context.Sources.Delete(id);
+            _context.Erasure.MarkDue();
+            counters.SourcesRemoved++;
             tx.Commit();
+            _reporter.Source("removed", id, before, counters);
         }
         return Array.Empty<string>();
     }

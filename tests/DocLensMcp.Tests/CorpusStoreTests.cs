@@ -42,8 +42,8 @@ public sealed class CorpusStoreTests : IDisposable
     {
         using var store = CorpusStore.Open(File("fresh.db"), BuildIdentity.Current);
 
-        store.GetMeta("schema_version").Should().Be("26", "a new index is stamped with the version that built it");
-        CorpusSchema.Version.Should().Be(26, "an index holds the sources, the pieces they are cut into with the key of the text each is embedded from "
+        store.GetMeta("schema_version").Should().Be("27", "a new index is stamped with the version that built it");
+        CorpusSchema.Version.Should().Be(27, "an index holds the sources, the pieces they are cut into with the key of the text each is embedded from "
             + "and the label of the list item each is a piece of, "
             + "the pieces' full-text index and its vocabulary, and the embedding leases, "
             + "and a schema that changed is a new version, so each index built before it is rebuilt once");
@@ -51,24 +51,24 @@ public sealed class CorpusStoreTests : IDisposable
 
         var tables = store.Query("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name",
             r => r.GetString(0));
-        tables.Where(t => !t.StartsWith("units_fts_", StringComparison.Ordinal))
+        tables.Where(t => !t.StartsWith("units_fts_", StringComparison.Ordinal) && !t.StartsWith("sqlite_", StringComparison.Ordinal))
             .Should().Equal(new[] { "embedding_leases", "meta", "sources", "units", "units_fts", "units_vocab" },
-                "the schema's tables and no other, beside the full-text index's own");
+                "the schema's tables and no other, beside the full-text index's own and SQLite's");
     }
 
     [Fact]
-    public void TheSchemaIndexesUnitsBySourceAndState()
+    public void TheSchemaIndexesUnitsBySourceAndTextKey()
     {
         using var store = CorpusStore.Open(File("indexes.db"), BuildIdentity.Current);
 
-        store.GetMeta("schema_version").Should().Be("26");
+        store.GetMeta("schema_version").Should().Be("27");
 
         var indexes = store.Query("SELECT name FROM sqlite_master WHERE type = 'index' AND name LIKE 'ix_%' ORDER BY name",
             r => r.GetString(0));
 
-        // A sync reads a source's live and removed sections on every changed document; without this it scans every unit.
+        // A sync reads a source's sections for every changed document; without this it scans every unit.
         indexes.Should().Equal(new[] { "ix_units_embed_key", "ix_units_source" },
-            "a sync reads a document's units by its source and their state, and the embedding worker reads a text by its key");
+            "a sync reads a document's units by its source, and the embedding worker reads a text by its key");
     }
 
     [Fact]
@@ -82,7 +82,7 @@ public sealed class CorpusStoreTests : IDisposable
         SqliteConnection.ClearAllPools();
 
         using var again = CorpusStore.Open(path, BuildIdentity.Current);
-        again.GetMeta("schema_version").Should().Be("26");
+        again.GetMeta("schema_version").Should().Be("27");
         again.GetMeta("corpus_id").Should().Be("corpus-abcd1234", "opening an index of the current schema changes nothing");
         again.RebuiltBecause.Should().BeNull();
     }
@@ -185,7 +185,7 @@ public sealed class CorpusStoreTests : IDisposable
 
         failures.Should().BeEmpty("eight openers of one fresh index all have to succeed:"
             + Environment.NewLine + string.Join(Environment.NewLine, failures));
-        versions.Should().HaveCount(8).And.OnlyContain(v => v == "26");
+        versions.Should().HaveCount(8).And.OnlyContain(v => v == "27");
 
         using var reader = CorpusStore.Open(path, BuildIdentity.Current);
         reader.Query("SELECT name FROM sqlite_master WHERE type = 'index' AND name LIKE 'ix_%' ORDER BY name",
@@ -202,8 +202,8 @@ public sealed class CorpusStoreTests : IDisposable
     /// </summary>
     [Theory]
     [InlineData("1")]
-    [InlineData("25")]
-    [InlineData("27")]
+    [InlineData("26")]
+    [InlineData("28")]
     public void AnIndexStampedWithAnotherVersion_IsDiscardedAndBuiltAgain(string stamp)
     {
         var path = File($"v{stamp}.db");
@@ -216,8 +216,8 @@ public sealed class CorpusStoreTests : IDisposable
 
         using var store = CorpusStore.Open(path, BuildIdentity.Current);
 
-        store.RebuiltBecause.Should().Be($"it was built at schema version {stamp} and this doclens builds version 26");
-        store.GetMeta("schema_version").Should().Be("26");
+        store.RebuiltBecause.Should().Be($"it was built at schema version {stamp} and this doclens builds version 27");
+        store.GetMeta("schema_version").Should().Be("27");
         store.GetMeta("corpus_id").Should().BeNull("a rebuild keeps nothing the discarded index held");
         TableNames(store).Should().Contain(CorpusSchema.DeclaredTables());
     }
@@ -252,7 +252,7 @@ public sealed class CorpusStoreTests : IDisposable
 
         using var store = CorpusStore.Open(path, BuildIdentity.Current);
 
-        store.RebuiltBecause.Should().Be("it was built at schema version (none) and this doclens builds version 26");
+        store.RebuiltBecause.Should().Be("it was built at schema version (none) and this doclens builds version 27");
         store.Scalar<string>("SELECT type FROM sqlite_master WHERE name = 'units'").Should().Be("table");
     }
 

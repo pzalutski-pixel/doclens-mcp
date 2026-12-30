@@ -1,24 +1,27 @@
+using System.Text.RegularExpressions;
+using System.Xml.Linq;
 using FluentAssertions;
 using Newtonsoft.Json.Linq;
 
 namespace DocLensMcp.Tests.Mcp;
 
 // doclens is an MCP server over stdio and every setting comes from the environment; besides no arguments
-// at all, the only command lines it takes are `doclens eval` and `doclens models`. Anything else is refused
-// before the server starts, with one usage line on stderr and exit code 2, so a command that does not exist
+// at all, the only command lines it takes are `doclens eval`, `doclens models`, and `doclens --help` and
+// `--version`, which say what it is. Anything else is refused before the server starts, with one usage line on stderr and exit code 2, so a command that does not exist
 // never runs a server waiting on stdin instead. No test here lets `doclens models` reach the network: each
 // runs it with nothing to download, or with DOCLENS_MODEL_DIR, which never downloads.
 public sealed class CommandLineTests
 {
     [Theory]
     [InlineData("check")]
-    [InlineData("--help")]
+    [InlineData("-help")]
+    [InlineData("--version", "models")]
     [InlineData("evaluate")]
     [InlineData("model")]
-    public async Task AnyArgumentButEvalOrModels_IsRefused_WithOneUsageLine_AndExitCode2(string argument)
+    public async Task ACommandDoclensDoesNotHave_IsRefused_WithOneUsageLine_AndExitCode2(params string[] words)
     {
         using var corpus = TestCorpus.CopyExample("handbook");
-        using var server = new ServerProcess(corpus.Root, corpus.DataDir, arguments: new[] { argument });
+        using var server = new ServerProcess(corpus.Root, corpus.DataDir, arguments: words);
 
         var stderr = await server.ExitWithinAsync(ServerProcess.ExitPatience);
 
@@ -29,6 +32,52 @@ public sealed class CommandLineTests
             + "[--configurations <file>] [--only <name,...>] [--data <folder>] [--json] | "
             + "doclens models [--check]");
         Directory.EnumerateFileSystemEntries(corpus.DataDir).Should().BeEmpty("the refused command starts no server and opens no index");
+    }
+
+    /// <summary>Each spelling of help prints one page to stdout, naming every command and where the settings are documented, and succeeds.</summary>
+    [Theory]
+    [InlineData("--help")]
+    [InlineData("-h")]
+    [InlineData("help")]
+    public async Task Help_SaysWhatDoclensIs_ItsCommands_AndWhereItsSettingsAre(string spelling)
+    {
+        using var corpus = TestCorpus.CopyExample("handbook");
+        using var help = new ServerProcess(corpus.Root, corpus.DataDir, arguments: new[] { spelling });
+
+        var output = await help.OutputAsync(ServerProcess.ExitPatience);
+        var stderr = await help.ExitWithinAsync(ServerProcess.ExitPatience);
+
+        help.ExitCode.Should().Be(0);
+        stderr.Should().BeEmpty();
+        output.Should().StartWith("doclens is an MCP server").And.EndWith($" at {Project("RepositoryUrl")}#configuration\n");
+        output.Split('\n').Where(l => l.StartsWith("  doclens", StringComparison.Ordinal)).Select(l => l[2..].Split("  ")[0]).Should().Equal(
+            "doclens", ModelsCommand.Usage, "doclens eval <fixture-dir>", "doclens --help | -h | help", "doclens --version");
+        Options(output).Should().Equal(Options(EvalCommand.Usage + ModelsCommand.Usage).OrderBy(o => o == "[--check]" ? 0 : 1), "models comes first in the help");
+        output.Split('\n').Should().OnlyContain(l => l.Length <= 115, "a line fits a terminal");
+        Directory.EnumerateFileSystemEntries(corpus.DataDir).Should().BeEmpty("help starts no server and opens no index");
+    }
+
+    /// <summary>Each option a usage text gives in brackets, in order.</summary>
+    private static List<string> Options(string usage) => Regex.Matches(usage, @"\[--[^\]]+\]").Select(m => m.Value).ToList();
+
+    /// <summary>A property as the project file states it.</summary>
+    private static string Project(string property) =>
+        XDocument.Load(Path.Combine(TestCorpus.RepoRoot, "src", "DocLensMcp.csproj")).Descendants(property).Single().Value;
+
+    /// <summary>The version alone, as the project file states it, so a script can read it.</summary>
+    [Fact]
+    public async Task Version_IsTheProjectsVersionAndNothingElse()
+    {
+        using var corpus = TestCorpus.CopyExample("handbook");
+        using var version = new ServerProcess(corpus.Root, corpus.DataDir, arguments: new[] { "--version" });
+
+        var output = await version.OutputAsync(ServerProcess.ExitPatience);
+        var stderr = await version.ExitWithinAsync(ServerProcess.ExitPatience);
+
+        version.ExitCode.Should().Be(0);
+        stderr.Should().BeEmpty();
+        output.Should().Be(Project("Version") + "\n");
+        Directory.EnumerateFileSystemEntries(corpus.DataDir).Should().BeEmpty();
     }
 
     /// <summary>`doclens models` takes nothing but <c>--check</c>; anything else is its usage line and exit code 2.</summary>

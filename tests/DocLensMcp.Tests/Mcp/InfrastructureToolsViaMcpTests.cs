@@ -256,6 +256,6 @@ public class InfrastructureToolsViaMcpTests
         counts["sourcesWithWarnings"]!.Value<int>().Should().Be(0);
 
         data["sync"]!["mode"]!.Value<string>().Should().Be("strict");
-        data["schemaVersion"]!.Value<int>().Should().Be(26);
+        data["schemaVersion"]!.Value<int>().Should().Be(27);
     }
 }

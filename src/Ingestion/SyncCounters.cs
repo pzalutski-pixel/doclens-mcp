@@ -8,13 +8,11 @@ namespace DocLensMcp.Ingestion;
 internal sealed class SyncCounters
 {
     public int SourcesAdded, SourcesChanged, SourcesRemoved, SourcesSkipped, SourcesReadUnchanged, SourcesFailed;
-    public int Added, Changed, Renamed, Removed, Revived, Skipped;
+    public int Added, Changed, Removed, Skipped;
 
     /// <summary>The counters as they stand, so one source's own share can be read back out of the running totals.</summary>
     public SyncCounters Snapshot() => (SyncCounters)MemberwiseClone();
 
     public string Since(SyncCounters before) =>
-        $"units: {Added - before.Added} added, {Changed - before.Changed} changed, "
-        + $"{Renamed - before.Renamed} renamed, {Removed - before.Removed} removed, "
-        + $"{Revived - before.Revived} revived";
+        $"units: {Added - before.Added} added, {Changed - before.Changed} changed, {Removed - before.Removed} removed";
 }

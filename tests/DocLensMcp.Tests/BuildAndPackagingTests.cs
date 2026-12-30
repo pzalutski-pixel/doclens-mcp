@@ -65,8 +65,22 @@ public sealed class BuildAndPackagingTests
             ["EnableCompressionInSingleFile"] = "false",
             ["InvariantGlobalization"] = "false",
             ["PublishTrimmed"] = "false",
-            ["DebugType"] = "embedded"
+            ["DebugType"] = "embedded",
+            ["PublishDocumentationFile"] = "false"
         });
+    }
+
+    /// <summary>
+    /// The compiler still writes doclens.xml, since the build finds unnecessary usings only while it does; the publish
+    /// group above is what keeps the file out of the release archives and the tool packages, which are made from a publish.
+    /// </summary>
+    [Fact]
+    public void TheBuildWritesTheDocumentationFile_ForItsAnalyzers()
+    {
+        var shared = XDocument.Load(Path.Combine(TestCorpus.RepoRoot, "Directory.Build.props"));
+
+        shared.Descendants("GenerateDocumentationFile").Single().Value.Should().Be("true");
+        File.Exists(Path.Combine(AppContext.BaseDirectory, "doclens.xml")).Should().BeTrue("the build these tests run on wrote it beside doclens.dll");
     }
 
     /// <summary>

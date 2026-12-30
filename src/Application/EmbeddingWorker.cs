@@ -56,7 +56,7 @@ internal sealed class EmbeddingWorker
         _providers = providers;
         _time = time;
         _log = log;
-        _holder = Ulid.New("emb", time.GetUtcNow());
+        _holder = Guid.NewGuid().ToString("N");
         _settled.SetResult();
     }
 

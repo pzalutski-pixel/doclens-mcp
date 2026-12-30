@@ -3,7 +3,7 @@ using System.Numerics.Tensors;
 namespace DocLensMcp.Storage;
 
 /// <summary>
-/// Exact similarity over the vectors of the live pieces, held in memory: one contiguous float32 array of unit vectors, a
+/// Exact similarity over the vectors of the pieces, held in memory: one contiguous float32 array of unit vectors, a
 /// SIMD dot product with each, and no approximate index. It is kept in step with the pieces as they are added, changed
 /// and removed.
 /// </summary>

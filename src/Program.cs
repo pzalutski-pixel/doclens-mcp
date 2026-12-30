@@ -1,11 +1,12 @@
 using System.Runtime.InteropServices;
 using DocLensMcp;
+using DocLensMcp.Contracts;
 using DocLensMcp.Eval;
 using DocLensMcp.Providers;
 
 // `doclens` runs the MCP server over stdio, configured by DOCLENS_* environment variables;
 // `doclens eval …` scores search against a fixture's gold questions; `doclens models` fetches and checks
-// the configured model files. Any other command line is refused before anything starts, with one usage
+// the configured model files; `doclens --help` and `--version` say what it is. Any other command line is refused before anything starts, with one usage
 // line on stderr and exit code 2, so a command that does not exist never runs a server waiting on stdin instead.
 if (args is ["models", ..])
 {
@@ -47,6 +48,16 @@ if (args is ["eval", ..])
     {
         Console.CancelKeyPress -= onInterrupt;
     }
+}
+if (args is ["--help" or "-h" or "help"])
+{
+    Console.Out.Write(CommandLineHelp.Text);
+    return 0;
+}
+if (args is ["--version"])
+{
+    Console.Out.Write(ServerIdentity.Version + "\n");
+    return 0;
 }
 if (args.Length > 0)
 {

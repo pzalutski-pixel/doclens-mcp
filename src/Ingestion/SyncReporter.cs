@@ -21,7 +21,7 @@ internal sealed class SyncReporter
     public SyncReport Build(SourceListing listing, int fetched, SyncCounters c, TimeSpan elapsed, IReadOnlyList<string> reasons)
     {
         var report = new SyncReport(Timestamps.Format(_clock()), listing.Items.Count, c.SourcesAdded, c.SourcesChanged,
-            c.SourcesRemoved, c.Added, c.Changed, c.Renamed, c.Removed, c.Revived, c.Skipped,
+            c.SourcesRemoved, c.Added, c.Changed, c.Removed, c.Skipped,
             Math.Round(elapsed.TotalMilliseconds, 1), c.SourcesSkipped, c.SourcesReadUnchanged, fetched, reasons, c.SourcesFailed,
             listing.Warnings, listing.Excluded);
         if (!_log.IsEnabled(LogLevel.Information))
@@ -29,8 +29,8 @@ internal sealed class SyncReporter
         _log.Info($"sync: {report.SourcesChecked} sources checked, {fetched} fetched, "
             + $"{report.SourcesSkipped} skipped, {report.SourcesReadUnchanged} unchanged; "
             + $"{report.SourcesAdded} added, {report.SourcesChanged} changed, {report.SourcesRemoved} removed; "
-            + $"units: {report.UnitsAdded} added, {report.UnitsChanged} changed, {report.UnitsRenamed} renamed, "
-            + $"{report.UnitsRemoved} removed, {report.UnitsRevived} revived, {report.UnitsSkipped} skipped; "
+            + $"units: {report.UnitsAdded} added, {report.UnitsChanged} changed, "
+            + $"{report.UnitsRemoved} removed, {report.UnitsSkipped} skipped; "
             + $"{report.DurationMs.ToString("0.0", CultureInfo.InvariantCulture)} ms");
         return report;
     }

@@ -49,6 +49,7 @@ internal sealed class OpenedCorpus : ICorpusContext
     public UnitRepository Units => Index.Units;
     public MetaRepository Meta => Index.Meta;
     public EmbeddingRepository Embeddings => Index.Embeddings;
+    public TextErasure Erasure => Index.Erasure;
     public SourceKeyFormatter Keys { get; }
 
     /// <summary>Begins a unit of work over this corpus; without a commit it changes nothing.</summary>

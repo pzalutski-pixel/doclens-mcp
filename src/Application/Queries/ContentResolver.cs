@@ -73,7 +73,7 @@ internal sealed class ContentResolver
     }
 
     /// <summary>
-    /// The first reading of <paramref name="key"/> whose source id names a live document, with that document; or, when
+    /// The first reading of <paramref name="key"/> whose source id names a document, with that document; or, when
     /// none does, the key as <see cref="SourceKey.Parse"/> reads it, whose source id the missing source is reported by. A
     /// source id written as a full path inside the corpus is read as its relative id.
     /// </summary>
@@ -82,7 +82,7 @@ internal sealed class ContentResolver
         var keys = Corpus.Keys;
         foreach (var reading in SourceKey.Readings(key, keys.Relativize))
         {
-            if (Corpus.Sources.FindLive(reading.SourceId) is { } source)
+            if (Corpus.Sources.Find(reading.SourceId) is { } source)
                 return (reading, source);
         }
         return (SourceKey.Parse(key), null);

@@ -18,9 +18,10 @@ internal static class RankFusion
     public const int K = 60;
 
     /// <summary>The first <paramref name="depth"/> items of the merged ranking of <paramref name="lists"/>, an item known by its <paramref name="id"/>.</summary>
-    public static List<Fused<T>> Merge<T>(IReadOnlyList<RankedList<T>> lists, Func<T, string> id, int depth)
+    public static List<Fused<T>> Merge<T, TId>(IReadOnlyList<RankedList<T>> lists, Func<T, TId> id, int depth)
+        where TId : notnull
     {
-        var merged = new Dictionary<string, (T Item, double Score, int Order)>(StringComparer.Ordinal);
+        var merged = new Dictionary<TId, (T Item, double Score, int Order)>();
         var weighted = lists.Where(l => l.Weight > 0).ToList();
         var longest = weighted.Count == 0 ? 0 : weighted.Max(l => l.Ranked.Count);
         // Rank by rank across the lists, so the order items are first met in is their best rank, then their list.

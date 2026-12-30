@@ -9,9 +9,7 @@ internal sealed record SyncReport(
     int SourcesRemoved,
     int UnitsAdded,
     int UnitsChanged,
-    int UnitsRenamed,
     int UnitsRemoved,
-    int UnitsRevived,
     int UnitsSkipped,
     double DurationMs,
     // Sources never read because their version signal had not moved, and sources read and found unchanged.

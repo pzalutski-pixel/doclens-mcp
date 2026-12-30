@@ -40,7 +40,7 @@ public sealed class HealthAndLoadTests : IDisposable
         data["sync"]!["mode"]!.Value<string>().Should().Be("strict");
         data["sync"]!["lastVerifiedAt"]!.Type.Should().Be(JTokenType.Null);
         data["sync"]!["lastReport"]!.Type.Should().Be(JTokenType.Null);
-        data["schemaVersion"]!.Value<int>().Should().Be(26);
+        data["schemaVersion"]!.Value<int>().Should().Be(27);
         data["timeoutSeconds"]!.Value<int>().Should().Be(30);
         data["loadTimeoutSeconds"]!.Value<int>().Should().Be(600, "a load has its own bound");
         data["maxResults"]!.Value<int>().Should().Be(50);
@@ -166,10 +166,9 @@ public sealed class HealthAndLoadTests : IDisposable
     }
 
     [Fact]
-    public async Task ALoad_StoresEverySectionAsOk()
+    public async Task ALoad_StoresEverySection()
     {
         using var service = await _corpus.LoadedAsync();
-        service.Store.Scalar<int>("SELECT count(*) FROM units WHERE state != 'ok'").Should().Be(0);
         service.Store.Scalar<int>("SELECT count(*) FROM units").Should().Be(10);
     }
 

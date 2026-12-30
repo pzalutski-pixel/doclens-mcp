@@ -19,6 +19,7 @@ internal sealed class CorpusIndex : IDisposable
         Meta = new MetaRepository(store);
         Units = new UnitRepository(store, Meta);
         Embeddings = new EmbeddingRepository(store);
+        Erasure = new TextErasure(store);
     }
 
     /// <summary>
@@ -64,6 +65,9 @@ internal sealed class CorpusIndex : IDisposable
 
     /// <summary>What the embedding worker reads of the pieces, and the leases it takes on them.</summary>
     public EmbeddingRepository Embeddings { get; }
+
+    /// <summary>What takes deleted text out of the index's files.</summary>
+    public TextErasure Erasure { get; }
 
     public void Dispose()
     {

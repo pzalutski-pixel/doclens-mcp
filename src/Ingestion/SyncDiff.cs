@@ -2,7 +2,7 @@ using DocLensMcp.Storage;
 
 namespace DocLensMcp.Ingestion;
 
-/// <summary>What the diff decided: what to read and what is gone, with how many live pieces each source holds.</summary>
+/// <summary>What the diff decided: what to read and what is gone, with how many pieces each source holds.</summary>
 internal sealed record SyncPlan(List<SourceItem> Fetch, List<string> Gone, Dictionary<string, int> LiveUnits);
 
 /// <summary>
@@ -45,7 +45,7 @@ internal static class SyncDiff
             // A source the last attempt could not read is read again whatever its signal says, so a
             // read that works clears its failure. A document that could not be parsed is not: the
             // same text fails the same way, so it waits for its signal to move.
-            if (!force && known.TryGetValue(item.Id, out var stored) && !stored.Removed
+            if (!force && known.TryGetValue(item.Id, out var stored)
                 && (stored.Failed ? stored.FailedSignal == item.Signal : stored.Signal == item.Signal))
             {
                 unchanged.Add(item.Id);
@@ -66,7 +66,7 @@ internal static class SyncDiff
         }
 
         var listedIds = listed.Select(l => l.Id).ToHashSet(StringComparer.Ordinal);
-        var gone = known.Where(s => !s.Value.Removed && !listedIds.Contains(s.Key)).Select(s => s.Key).ToList();
+        var gone = known.Keys.Where(id => !listedIds.Contains(id)).ToList();
         return new SyncPlan(fetch, gone, liveUnits);
     }
 }
