@@ -113,21 +113,21 @@ public sealed class SearchPathTests : IDisposable
         answer["meta"]!["totalCount"]!.Value<int>().Should().Be(3);
     }
 
-    /// <summary>A cursor goes on in the path it came from, however that is written, and in no other.</summary>
+    /// <summary>A cursor goes on with the question and in the path it came from, however that is written, and with no other.</summary>
     [Fact]
-    public async Task ACursor_BelongsToItsPath()
+    public async Task ACursor_BelongsToItsQuestionAndItsPath()
     {
         using var tools = await LoadedAsync();
         var first = await AskAsync(tools, "docs/a", limit: 1);
         var cursor = first["meta"]!["nextCursor"]!.Value<string>()!;
 
-        foreach (var other in new[] { null, "docs", "docs/ab" })
+        foreach (var (query, path) in new[] { ("apple", null), ("apple", "docs"), ("apple", "docs/ab"), ("grows", "docs/a"), ("Apple", "docs/a") })
         {
-            var refused = await AskAsync(tools, other, limit: 1, cursor: cursor);
-            refused["success"]!.Value<bool>().Should().BeFalse();
-            refused["error"]!["message"]!.Value<string>().Should().Be($"The page cursor '{cursor}' was issued for another path");
+            var refused = await AskAsync(tools, path, query, limit: 1, cursor: cursor);
+            refused["success"]!.Value<bool>().Should().BeFalse($"{query} in {path} is another search");
+            refused["error"]!["message"]!.Value<string>().Should().Be($"The page cursor '{cursor}' was issued for another query or path");
         }
-        var second = await AskAsync(tools, @"docs\a\", limit: 1, cursor: cursor);
+        var second = await AskAsync(tools, @"docs\a\", " apple ", limit: 1, cursor: cursor);
         Documents(first).Concat(Documents(second)).Should().BeEquivalentTo(new[] { "docs/a/deep/two.md", "docs/a/one.md" });
     }
 

@@ -21,43 +21,45 @@ internal sealed class UnitRepository : Repository
         Store.Query($"SELECT {RowReaders.UnitColumns} FROM units WHERE source_id = $s ORDER BY ordinal", RowReaders.Unit, ("$s", sourceId));
 
     /// <summary>
-    /// Every section that has a heading, in document order: its source id, heading path, the lines of the
-    /// file it occupies from its heading on (null when they cannot be traced), how many pieces it was cut into and its
-    /// index among its document's sections.
+    /// The sections in <paramref name="scope"/> that have a heading, in document order: each one's source id, heading path,
+    /// the lines of the file it occupies from its heading on (null when they cannot be traced), how many pieces it was cut
+    /// into and its index among its document's sections.
     /// </summary>
-    public List<(string Source, string Heading, LineRange? Lines, int Pieces, int SectionOrdinal)> Headings() =>
-        Store.Query("""
+    public List<(string Source, string Heading, LineRange? Lines, int Pieces, int SectionOrdinal)> Headings(Scope scope) =>
+        Store.Query($"""
             SELECT source_id, heading_path, min(section_first), min(section_last), count(*), section FROM units
-            WHERE heading_path != ''
+            WHERE heading_path != '' AND {In(scope, "source_id")}
             GROUP BY source_id, section, heading_path ORDER BY source_id, min(ordinal)
             """,
             r => (Source: r.GetString(0), Heading: r.GetString(1), Lines: RowReaders.Lines(r, 2), Pieces: r.GetInt32(4),
-                SectionOrdinal: r.GetInt32(5)));
+                SectionOrdinal: r.GetInt32(5)), ("$scope", scope.Path));
 
     /// <summary>
-    /// Every piece of a section with a heading that carries a list item's label, in document order: its source id,
-    /// the index of its section, its position under its heading path and its label.
+    /// The pieces of <paramref name="sourceId"/> that lie under a heading and carry a list item's label, in document order:
+    /// each one's index of its section, its position under its heading path and its label.
     /// </summary>
-    public List<(string Source, int SectionOrdinal, int Position, string Label)> Labels() =>
+    public List<(int SectionOrdinal, int Position, string Label)> Labels(string sourceId) =>
         Store.Query("""
-            SELECT source_id, section, position, label FROM units
-            WHERE heading_path != '' AND label IS NOT NULL
-            ORDER BY source_id, ordinal
+            SELECT section, position, label FROM units
+            WHERE source_id = $s AND heading_path != '' AND label IS NOT NULL
+            ORDER BY ordinal
             """,
-            r => (Source: r.GetString(0), SectionOrdinal: r.GetInt32(1), Position: r.GetInt32(2), Label: r.GetString(3)));
+            r => (SectionOrdinal: r.GetInt32(0), Position: r.GetInt32(1), Label: r.GetString(2)), ("$s", sourceId));
 
-    public int Count() => Store.Scalar<int>("SELECT count(*) FROM units");
+    /// <summary>How many pieces the documents in <paramref name="scope"/> are cut into.</summary>
+    public int Count(Scope scope) =>
+        Store.Scalar<int>($"SELECT count(*) FROM units WHERE {In(scope, "source_id")}", ("$scope", scope.Path));
 
     /// <summary>
-    /// How many pieces each source holds, in one query. A sync that skips a
-    /// thousand unchanged sources still reports how many pieces it left alone,
-    /// and asking per source would put the per-source cost straight back.
+    /// How many pieces each source in <paramref name="scope"/> holds, in one query; one that holds none has no count. A sync
+    /// that skips a thousand unchanged sources still reports how many pieces it left alone, and asking per source would put
+    /// the per-source cost straight back.
     /// </summary>
-    public Dictionary<string, int> CountsBySource()
+    public Dictionary<string, int> CountsBySource(Scope scope)
     {
         var rows = Store.Query(
-            "SELECT source_id, count(*) FROM units GROUP BY source_id",
-            r => (Id: r.GetString(0), Count: r.GetInt32(1)));
+            $"SELECT source_id, count(*) FROM units WHERE {In(scope, "source_id")} GROUP BY source_id",
+            r => (Id: r.GetString(0), Count: r.GetInt32(1)), ("$scope", scope.Path));
         var map = new Dictionary<string, int>(StringComparer.Ordinal);
         foreach (var row in rows)
             map[row.Id] = row.Count;
@@ -191,7 +193,8 @@ internal sealed class UnitRepository : Repository
         var version = _meta.TextVersion;
         if (_vocabulary is { } kept && kept.Version == version)
             return kept.Words;
-        var words = new Vocabulary(Store.Query("SELECT term, doc FROM units_vocab", r => (r.GetString(0), r.GetInt32(1))));
+        var words = new Vocabulary(Store.Query("SELECT term, doc FROM units_vocab", r => (Stem: r.GetString(0), Pieces: r.GetInt32(1)))
+            .Where(w => Domain.Vocabulary.IsLetters(w.Stem)));
         _vocabulary = (version, words);
         return words;
     }

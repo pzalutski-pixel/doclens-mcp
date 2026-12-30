@@ -4,7 +4,7 @@ namespace DocLensMcp.Contracts;
 // last verification cost, which models are configured and where each stands,
 // and what this build can read. Property order is the wire order, as in Responses.cs.
 
-/// <summary>The corpus totals reported by load_corpus, map and health_check.</summary>
+/// <summary>The totals load_corpus, map and health_check report: of the corpus, or of the part of it map was asked for.</summary>
 internal sealed record CorpusCounts(
     int Sources,
     int Units,

@@ -3,36 +3,40 @@ using Newtonsoft.Json.Linq;
 
 namespace DocLensMcp.Tests;
 
-// map is the outline an agent keeps loaded: every document and the corpus totals. Ordering is part
-// of the contract — documents by source id, headings in document order — so the tests lock the
-// sequence, not just the set.
+// map is the overview an agent asks for first. On a corpus that fits one answer it gives every document with its
+// headings and the totals; given a path it gives the part under it, and a document's own map alone gives the document's
+// numbered items and front matter. Ordering is part of the contract — documents by source id, headings in document
+// order — so the tests lock the sequence, not just the set.
 public sealed class MapTests : IDisposable
 {
     private readonly TestCorpus _corpus = TestCorpus.Copy();
 
     public void Dispose() => _corpus.Dispose();
 
-    private static async Task<JToken> MapData(TestTools service, string detail = "full", int? limit = null) =>
-        TestCorpus.Data(await service.MapAsync(detail, limit, CancellationToken.None));
+    private static async Task<JToken> MapData(TestTools service, string? path = null, string? detail = null) =>
+        TestCorpus.Data(await service.MapAsync(CancellationToken.None, path, detail));
+
+    private static (int Sources, int Units) Totals(JToken totals) => (totals["sources"]!.Value<int>(), totals["units"]!.Value<int>());
 
     [Fact]
-    public async Task Documents_AreOrderedBySourceIdWithTitlesAndHeadings()
+    public async Task Documents_AreOrderedBySourceId_WithTitlesLinesPiecesAndHeadings()
     {
         using var service = await _corpus.LoadedAsync();
-        var documents = (await MapData(service))["documents"]!.ToList();
+        var data = await MapData(service);
+        var documents = data["documents"]!.ToList();
 
-        documents.Count.Should().Be(4);
-        // ORDER BY id on the relative forward-slash source ids.
-        documents.Select(d => d["source"]!.Value<string>()).Should().Equal(
-            "docs/history.md", "docs/scheduler.md", "docs/workers.md", "notes/glossary.md");
-        // The title is the first H1; glossary.md has none, so it falls back to the file name.
-        documents.Select(d => d["title"]!.Value<string>()).Should().Equal(
-            "Decision History", "Job Scheduler", "Workers", "glossary");
+        data["detail"]!.Value<string>().Should().Be("headings", "four small documents fit whole");
+        data["notes"].Should().BeNull("there is nothing deeper to see");
+        // ORDER BY id on the relative forward-slash source ids; the title is the first H1, and glossary.md, which has none,
+        // falls back to the file name. The lines are the files' own.
+        documents.Select(d => (d["source"]!.Value<string>(), d["title"]!.Value<string>(), d["lines"]!.Value<int>(), d["pieces"]!.Value<int>()))
+            .Should().Equal(("docs/history.md", "Decision History", 5, 2), ("docs/scheduler.md", "Job Scheduler", 16, 4),
+                ("docs/workers.md", "Workers", 9, 3), ("notes/glossary.md", "glossary", 3, 1));
         foreach (var document in documents)
         {
             document["status"].Should().BeNull("no fixture document states a status");
-            document["metadata"]!.Should().BeEmpty("no fixture document states a field in front matter");
-            document["warnings"]!.Should().BeEmpty();
+            document["warnings"].Should().BeNull("every fixture document was read whole");
+            document["metadata"].Should().BeNull("a document's other fields are in its own map alone");
         }
 
         // Heading paths in document order (units ORDER BY ordinal), H1 included, each with the lines of
@@ -41,21 +45,7 @@ public sealed class MapTests : IDisposable
             h["lines"]!["last"]!.Value<int>(), h["pieces"]!.Value<int>())).Should().Equal(
             ("Job Scheduler", 1, 3, 1), ("Job Scheduler / Reordering", 5, 8, 1), ("Job Scheduler / Priorities", 10, 12, 1),
             ("Job Scheduler / Retries", 14, 16, 1));
-        documents[3]["headings"]!.Should().BeEmpty("glossary.md has no headings: its single fallback unit has an empty heading path");
-    }
-
-    [Fact]
-    public async Task Totals_CountTheWholeCorpus()
-    {
-        using var service = await _corpus.LoadedAsync();
-        var data = await MapData(service);
-        var totals = data["totals"]!;
-
-        totals["sources"]!.Value<int>().Should().Be(4);
-        totals["units"]!.Value<int>().Should().Be(10, "4 in scheduler.md + 3 in workers.md + 2 in history.md + 1 fallback unit in glossary.md");
-        totals["sourcesWithWarnings"]!.Value<int>().Should().Be(0);
-        data["documentsTotal"]!.Value<int>().Should().Be(4);
-        data["truncated"]!.Value<bool>().Should().BeFalse();
+        documents[3]["headings"]!.Should().BeEmpty("glossary.md has no headings, and says so");
     }
 
     [Fact]
@@ -82,20 +72,87 @@ public sealed class MapTests : IDisposable
         TestCorpus.ToJObject(envelope)["suggestedNextTools"]!.Values<string>().Should().Equal("search", "get");
     }
 
-    /// <summary>Concise drops the metadata and the headings and counts the warnings; the limit cuts the list, never the totals.</summary>
+    /// <summary>
+    /// 4 pieces in scheduler.md, 3 in workers.md, 2 in history.md and 1 in glossary.md: the totals are those of the folder
+    /// asked for, and the corpus's own stay beside them.
+    /// </summary>
     [Fact]
-    public async Task ConciseAndLimit_ShortenTheListAndKeepTheTotals()
+    public async Task APath_GivesWhatIsUnderIt_AndItsTotals_BesideTheCorpuss()
     {
         using var service = await _corpus.LoadedAsync();
-        var data = await MapData(service, "concise", 2);
 
-        data["detail"]!.Value<string>().Should().Be("concise");
-        var documents = data["documents"]!.ToList();
-        documents.Select(d => d["source"]!.Value<string>()).Should().Equal("docs/history.md", "docs/scheduler.md");
-        documents[0]["headings"].Should().BeNull("a concise document carries no headings");
-        documents[0]["warnings"]!.Value<int>().Should().Be(0, "a concise document counts its warnings");
-        data["documentsTotal"]!.Value<int>().Should().Be(4);
-        data["truncated"]!.Value<bool>().Should().BeTrue();
+        var whole = await MapData(service);
+        (Totals(whole["totals"]!), Totals(whole["corpus"]!["totals"]!)).Should().Be(((4, 10), (4, 10)));
+        var docs = await MapData(service, @"docs\");
+
+        docs["documents"]!.Select(d => d["source"]!.Value<string>()).Should().Equal("docs/history.md", "docs/scheduler.md", "docs/workers.md");
+        (Totals(docs["totals"]!), Totals(docs["corpus"]!["totals"]!)).Should().Be(((3, 9), (4, 10)));
+    }
+
+    [Fact]
+    public async Task APathThatNamesNothing_IsAnErrorWithTheClosestOnes()
+    {
+        using var service = await _corpus.LoadedAsync();
+
+        var error = TestCorpus.ErrorOf(await service.MapAsync(CancellationToken.None, "doc/schedular.md"), ErrorCodes.SourceNotFound);
+
+        error["message"]!.Value<string>().Should().Be("No folder or document 'doc/schedular.md' in the corpus");
+        error["context"]!["closest"]!.Values<string>().Should().Equal("docs/scheduler.md");
+    }
+
+    /// <summary>
+    /// The labels of numbered items and the front matter's other fields are what one document's map adds; an overview gives
+    /// neither, so it does not spend its size on them.
+    /// </summary>
+    [Fact]
+    public async Task ADocumentsOwnMap_AddsItsNumberedItemsAndItsOtherFields_WhichNoOverviewGives()
+    {
+        var rule = string.Concat(Enumerable.Repeat("The rule holds for every worker of the night shift. ", 12));
+        _corpus.WriteSource("docs/rules.md", $"---\nstatus: final\nowner: hr\n---\n# Rules\n\n1. First. {rule}\n2. Second. {rule}\n");
+        using var service = await _corpus.LoadedAsync();
+
+        foreach (var detail in new[] { null, "headings", "documents" })
+        {
+            var listed = (await MapData(service, "docs", detail))["documents"]!.Single(d => d["source"]!.Value<string>() == "docs/rules.md");
+            listed["status"]!.Value<string>().Should().Be("final");
+            listed["metadata"].Should().BeNull();
+            (listed["headings"]?.Any(h => h["items"] != null) ?? false).Should().BeFalse();
+        }
+        foreach (var detail in new[] { null, "headings", "documents", "folders" })
+        {
+            var data = await MapData(service, "docs/rules.md", detail);
+            data["detail"]!.Value<string>().Should().Be("headings", "a document has nothing shallower to give");
+            var own = data["documents"]!.Single();
+            ((JObject)own["metadata"]!).Properties().Select(p => (p.Name, p.Value.Value<string>())).Should().Equal(("owner", "hr"));
+            own["headings"]!.Single()["items"]!.Select(i => (i["position"]!.Value<int>(), i["label"]!.Value<string>()))
+                .Should().Equal((1, "1. First."), (2, "2. Second."));
+            Totals(data["totals"]!).Should().Be((1, 2));
+        }
+    }
+
+    /// <summary>
+    /// Every document says how many lines its file has, counted as get counts them, and how many pieces it holds: one with
+    /// no headings, an empty one, HTML, and one whose lines end as Windows ends them. One in no format doclens reads has
+    /// no lines it could count.
+    /// </summary>
+    [Fact]
+    public async Task EveryDocument_HasItsLinesAndPieces_HeadingsOrNot()
+    {
+        _corpus.WriteSource("a/empty.md", "");
+        _corpus.WriteSource("a/page.html", "<h1>Page</h1>\n\n<p>Badges expire\nyearly.</p>\n\n\n");
+        _corpus.WriteSource("a/plain.txt", "Release notes\r\n\r\nStaging is frozen\r\non Fridays.\r\n\r\n");
+        _corpus.WriteSource("a/image.svg", "<svg/>");
+        var config = _corpus.Config with { IncludeGlobs = new[] { "**/*.md", "**/*.html", "**/*.txt", "**/*.svg" } };
+        using var tools = new TestTools(config, () => TestCorpus.FixedNow);
+        TestCorpus.Data(await tools.LoadCorpusAsync(_corpus.Root, null, CancellationToken.None));
+
+        foreach (var detail in new[] { "headings", "documents" })
+        {
+            (await MapData(tools, "a", detail))["documents"]!.Select(d => (d["source"]!.Value<string>(), d["lines"]!.Value<int?>(), d["pieces"]!.Value<int>()))
+                .Should().Equal(("a/empty.md", 0, 0), ("a/image.svg", null, 0), ("a/page.html", 6, 1), ("a/plain.txt", 5, 1));
+        }
+        foreach (var (key, lines) in new[] { ("a/page.html:1", 6), ("a/plain.txt:1", 5) })
+            TestCorpus.Data(await tools.GetAsync(key, null, CancellationToken.None))["fileLines"]!.Value<int>().Should().Be(lines);
     }
 
     [Fact]
@@ -107,7 +164,7 @@ public sealed class MapTests : IDisposable
 
         data["documents"]!.Select(d => d["source"]!.Value<string>()).Should().Equal(
             "docs/history.md", "docs/scheduler.md", "notes/glossary.md");
-        data["totals"]!["units"]!.Value<int>().Should().Be(7, "the deleted document's three sections went with it");
+        Totals(data["totals"]!).Should().Be((3, 7), "the deleted document's three sections went with it");
     }
 
     [Fact]
@@ -117,8 +174,11 @@ public sealed class MapTests : IDisposable
         using var service = await absolute.LoadedAsync();
         var root = absolute.Root.Replace('\\', '/');
 
-        var documents = (await MapData(service))["documents"]!.ToList();
-        documents.Select(d => d["source"]!.Value<string>()).Should().Equal(
+        (await MapData(service))["documents"]!.Select(d => d["source"]!.Value<string>()).Should().Equal(
             root + "/docs/history.md", root + "/docs/scheduler.md", root + "/docs/workers.md", root + "/notes/glossary.md");
+        var folders = (await MapData(service, detail: "folders"))["folders"]!.Select(f => f["folder"]!.Value<string>()!).ToList();
+        folders.Should().Equal(root, root + "/docs", root + "/notes");
+        foreach (var folder in folders)
+            (await service.MapAsync(CancellationToken.None, folder)).Success.Should().BeTrue($"{folder} is passed back as path");
     }
 }

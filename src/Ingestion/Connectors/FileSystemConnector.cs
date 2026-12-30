@@ -43,7 +43,7 @@ internal sealed class FileSystemConnector : ISourceConnector
                 ContentTypeOf(file.Path), file.Path));
         }
         result.Sort((a, b) => string.CompareOrdinal(a.Id, b.Id));
-        return Task.FromResult(new SourceListing(result, walk.Warnings.ToList(), walk.Incomplete, walk.Excluded));
+        return Task.FromResult(new SourceListing(result, walk.Warnings.ToList(), walk.Incomplete, walk.Excluded) { LeftOut = walk.LeftOut });
     }
 
     /// <summary>

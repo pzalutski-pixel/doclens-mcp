@@ -4,7 +4,7 @@ using Newtonsoft.Json.Linq;
 namespace DocLensMcp.Tests.Mcp;
 
 /// <summary>
-/// map, the read-only outline an agent loads first, driven through the MCP dispatcher, with
+/// map, the read-only overview an agent asks for first, driven through the MCP dispatcher, with
 /// value-locked success paths and the in-band error code on the wire.
 ///
 /// The fixture in this collection is SHARED and already loaded; every test here is read-only.
@@ -48,9 +48,9 @@ public class CoreToolsViaMcpTests : McpTestBase
         data["totals"]!["sources"]!.Value<int>().Should().Be(4);
         data["totals"]!["units"]!.Value<int>().Should().Be(10);
         data["totals"]!["sourcesWithWarnings"]!.Value<int>().Should().Be(0);
-        data["documentsTotal"]!.Value<int>().Should().Be(4);
-        data["truncated"]!.Value<bool>().Should().BeFalse();
 
+        envelope["meta"]!["totalCount"]!.Value<int>().Should().Be(4);
+        envelope["meta"]!["nextCursor"]!.Type.Should().Be(JTokenType.Null);
         envelope["meta"]!["completeness"]!.Value<string>().Should().Be("complete");
         envelope["meta"]!["reasons"]!.Should().BeEmpty();
         envelope["suggestedNextTools"].Should().NotBeNull();
@@ -74,6 +74,6 @@ public class CoreToolsViaMcpTests : McpTestBase
     {
         var error = await CallAndGetErrorAsync("map", new { detail = "everything" }, ErrorCodes.InvalidParameter);
         error["message"]!.Value<string>().Should().Be("Unknown detail 'everything'");
-        error["hint"]!.Value<string>().Should().Be("Use full or concise.");
+        error["hint"]!.Value<string>().Should().Be("Use headings, documents or folders, or leave it out for the deepest that fits.");
     }
 }

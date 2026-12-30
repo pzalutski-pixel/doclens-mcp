@@ -36,7 +36,7 @@ internal static class SyncDiff
         SyncCounters counters, bool force)
     {
         var known = context.Sources.SignalsById();
-        var unitCounts = context.Units.CountsBySource();
+        var unitCounts = context.Units.CountsBySource(Scope.Corpus);
         var fetch = new List<SourceItem>();
         var unchanged = new List<string>();
 

@@ -52,7 +52,8 @@ internal sealed class ContentResolver
         }
         if (source == null)
             return Failed(ErrorCodes.SourceNotFound, $"No source '{QuotedText.Of(parsed.SourceId)}' in the corpus",
-                "Source ids are forward-slash paths relative to the corpus root, as listed by map.");
+                "Source ids are forward-slash paths relative to the corpus root, as listed by map.",
+                ClosestIds.To(parsed.SourceId, Corpus.Sources.Ids(), Corpus.Keys));
         if (parsed.Lines is { } lines)
             return await LineReader.ReadAsync(_corpus.Current ?? throw new CorpusNotLoadedException(), source, lines, cap, cancellationToken);
 
@@ -172,6 +173,6 @@ internal sealed class ContentResolver
     private static (string Text, bool Truncated) Capped(string text, int cap) =>
         text.Length <= cap ? (text, false) : (text[..cap], true);
 
-    private static ResolvedContent Failed(string code, string message, string hint) =>
-        new(null, Array.Empty<string>(), new DocLensError { Code = code, Message = message, Hint = hint });
+    private static ResolvedContent Failed(string code, string message, string hint, ClosestContext? closest = null) =>
+        new(null, Array.Empty<string>(), new DocLensError { Code = code, Message = message, Hint = hint, Context = closest });
 }

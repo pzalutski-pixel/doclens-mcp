@@ -55,7 +55,7 @@ public sealed class EveryStringIsBoundedTests : IDisposable
     /// <summary>What each tool is called with before one of its strings is made 100 KB: every form, so each path a string can reach is taken.</summary>
     private Dictionary<string, JObject[]> Bases() => new()
     {
-        ["map"] = [new JObject(), Obj("{'detail':'concise','limit':1}")],
+        ["map"] = [new JObject(), Obj("{'detail':'headings','path':'flood'}"), Obj("{'path':'flood/front.md'}")],
         ["search"] = [Obj("{'query':'needle'}")],
         ["load_corpus"] = [new JObject { ["corpusPath"] = _handbook.Root }],
         ["get"] = [Obj("{'key':'README.md'}"), Obj("{'key':'flood/heading.md'}")],
@@ -126,8 +126,11 @@ public sealed class EveryStringIsBoundedTests : IDisposable
         var health = await _mcp.CallAsync("health_check", new JObject());
         Encoding.UTF8.GetByteCount(health).Should().BeLessThan(Bound, "health_check quotes the corpus path and the last sync, each cut");
 
-        var map = await _mcp.CallAsync("map", Obj("{'limit':1}"));
-        Encoding.UTF8.GetByteCount(map).Should().BeLessThan(Bound, "a title and a heading path are cut too");
+        foreach (var arguments in new[] { "{'detail':'documents'}", "{'path':'flood/front.md'}", "{'path':'flood/names.md'}" })
+        {
+            var map = await _mcp.CallAsync("map", Obj(arguments));
+            Encoding.UTF8.GetByteCount(map).Should().BeLessThan(Bound, $"a title and a front matter field are cut too: map {arguments}");
+        }
     }
 
     /// <summary>The envelope a tool answers with, read out of the JSON-RPC response a client reads.</summary>
@@ -158,15 +161,15 @@ public sealed class EveryStringIsBoundedTests : IDisposable
                 failures.Add($"key '{key[..Math.Min(40, key.Length)]}…' ({key.Length}): {answer.ToString()[..Math.Min(300, answer.ToString().Length)]}");
         }
 
-        // Every page of the outline, so each document and heading it lists is passed back.
+        // Every page of the headings, so each document and heading they list is passed back.
         var documents = new List<JToken>();
-        for (var arguments = Obj("{'limit':500}"); ;)
+        for (var arguments = Obj("{'detail':'headings'}"); ;)
         {
             var outline = await ToolAsync("map", arguments);
             documents.AddRange(outline["data"]!["documents"]!);
             if (outline["meta"]!["nextCursor"]!.Type == JTokenType.Null)
                 break;
-            arguments = new JObject { ["limit"] = 500, ["cursor"] = outline["meta"]!["nextCursor"] };
+            arguments = new JObject { ["detail"] = "headings", ["cursor"] = outline["meta"]!["nextCursor"] };
         }
         foreach (var document in documents)
         {

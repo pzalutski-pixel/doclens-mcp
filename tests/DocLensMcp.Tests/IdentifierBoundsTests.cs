@@ -91,7 +91,7 @@ public sealed class IdentifierBoundsTests : IDisposable
         var passage = new SearchPassage(key, null, null, new LineRange(3, 4), new DocumentFacts(null, null, "2026-01-01"), new[] { "words" }, "A passage.");
         var pointer = new SearchPointer(key, null, new LineRange(3, 4), "A passage.", false);
         var section = new MapHeading(heading, new LineRange(1, 4), 1, null);
-        var document = new MapDocumentConcise("docs/a.md", new string('t', 300), new DocumentFacts(null, null, null), 0);
+        var document = new MapDocument("docs/a.md", new string('t', 300), new DocumentFacts(null, null, null), 4, 1, null, null, null);
 
         var documentWritten = JObject.Parse(JsonSerializer.Serialize(document, Json.WireOptions));
 

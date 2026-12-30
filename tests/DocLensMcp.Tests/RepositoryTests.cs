@@ -37,9 +37,9 @@ public class SourceRepositoryTests : RepositoryTestBase
     [Fact]
     public void All_IsEveryIndexedSource_ById()
     {
-        Open.Sources.All().Select(s => s.Id).Should()
+        Open.Sources.All(Scope.Corpus).Select(s => s.Id).Should()
             .Equal("docs/history.md", "docs/scheduler.md", "docs/workers.md", "notes/glossary.md");
-        Open.Sources.Count().Should().Be(4);
+        Open.Sources.Count(Scope.Corpus).Should().Be(4);
     }
 
     [Fact]
@@ -57,12 +57,12 @@ public class SourceRepositoryTests : RepositoryTestBase
     [Fact]
     public void Warnings_AreWhatTheLastReadSaid()
     {
-        Open.Sources.CountWithWarnings().Should().Be(0);
+        Open.Sources.CountWithWarnings(Scope.Corpus).Should().Be(0);
 
-        Open.Sources.Upsert("docs/workers.md", "filesystem", null, "Workers", "mtime:1;size:1", "", "hash", "text/markdown", "{}", null, null,
+        Open.Sources.Upsert("docs/workers.md", "filesystem", null, "Workers", "mtime:1;size:1", "", "hash", "text/markdown", "{}", null, null, 9,
             """["first problem","second problem"]""", "2026-09-19T00:00:00.000Z");
 
-        Open.Sources.CountWithWarnings().Should().Be(1);
+        Open.Sources.CountWithWarnings(Scope.Corpus).Should().Be(1);
         Open.Sources.CountWithFormatWarnings(new[] { "text/markdown" }).Should().Be(1);
         Open.Sources.CountWithFormatWarnings(new[] { "text/plain" }).Should().Be(0, "a source of a type no format reads has a reason of its own");
         Open.Sources.Find("docs/workers.md")!.Warnings.Should().Be("""["first problem","second problem"]""");
@@ -78,8 +78,8 @@ public class SourceRepositoryTests : RepositoryTestBase
         Open.Sources.Delete("docs/history.md");
 
         Open.Sources.Find("docs/history.md").Should().BeNull();
-        Open.Sources.Count().Should().Be(3);
-        Open.Units.Count().Should().Be(8);
+        Open.Sources.Count(Scope.Corpus).Should().Be(3);
+        Open.Units.Count(Scope.Corpus).Should().Be(8);
     }
 
     [Fact]
@@ -104,16 +104,16 @@ public class UnitRepositoryTests : RepositoryTestBase
     [Fact]
     public void Counts_AreTheWholeCorpus()
     {
-        Open.Units.Count().Should().Be(10);
+        Open.Units.Count(Scope.Corpus).Should().Be(10);
         Open.Units.InSource("docs/workers.md").Count.Should().Be(3);
-        Open.Units.CountsBySource()["docs/workers.md"].Should().Be(3);
+        Open.Units.CountsBySource(Scope.Corpus)["docs/workers.md"].Should().Be(3);
     }
 
     /// <summary>Each section with a heading once, with the lines it occupies from its heading on and how many pieces it holds.</summary>
     [Fact]
     public void Headings_AreTheHeadedSections_WithTheirLinesAndPieces()
     {
-        var headings = Open.Units.Headings();
+        var headings = Open.Units.Headings(Scope.Corpus);
         headings.Count.Should().Be(9, "ten pieces, one per section, and the glossary has no heading");
         headings.Should().Contain(("docs/workers.md", "Workers", new LineRange(1, 1), 1, 0), "an empty section is its heading's line");
         headings.Should().Contain(("docs/workers.md", "Workers / Heartbeats", new LineRange(7, 9), 1, 2));
@@ -158,7 +158,7 @@ public class UnitRepositoryTests : RepositoryTestBase
 
         Open.Units.Delete(last.Id);
 
-        Open.Units.Count().Should().Be(9);
+        Open.Units.Count(Scope.Corpus).Should().Be(9);
         Open.Units.Texts(new[] { last.Id }).Should().BeEmpty();
         Open.Units.Hits(new[] { last.Id }, Scope.Corpus).Should().BeEmpty();
         Tools.Store.Scalar<int>("SELECT count(*) FROM units_fts").Should().Be(9);

@@ -42,7 +42,7 @@ internal sealed class HealthReport
         object corpus = loaded
             ? new LoadedCorpusSection(true, open!.CorpusId, open.CorpusPath.Replace('\\', '/'),
                 CorpusLocation.Slashes(Path.GetDirectoryName(open.Index.FilePath)!), CorpusLocation.Slashes(open.Index.FilePath), open.Connector.Name,
-                _sync.LastSyncReport?.ExcludedEntries ?? 0, Cost(_sync.LastSyncReport), _statistics.Counts())
+                _sync.LastSyncReport?.ExcludedEntries ?? 0, Cost(_sync.LastSyncReport), _statistics.Counts(Scope.Corpus))
             : new UnloadedCorpusSection(false);
 
         return new HealthResponse(

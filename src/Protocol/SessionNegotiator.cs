@@ -123,7 +123,7 @@ internal sealed class SessionNegotiator
             : "Sync mode is strict: every answer is verified against the sources at query time; nothing to reload after edits.";
         return "doclens finds what one corpus of documents says on a question, however it is worded, and returns the " +
                "passages as written, each cited by file, heading and lines. " +
-               "Call map first to see the documents and their headings. Use search to find the passages that answer a " +
+               "Call map first to see what the corpus holds. Use search to find the passages that answer a " +
                "question, and get to read a piece, a section, a whole document or a range of lines by the key map or " +
                "search gives. " +
                "Every answer states completeness (complete or best_effort) and why. " +

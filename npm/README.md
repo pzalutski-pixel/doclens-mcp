@@ -89,7 +89,7 @@ rendered from the published `tools/list` schemas.
 
 | Tool | Access | What it returns |
 |---|---|---|
-| `map` | Read | Outline of the corpus: every document with its title, status and headings (each with its line range, piece count and the labels of its pieces that are numbered list items), and exact totals. |
+| `map` | Read | Overview of the corpus in about 4,000 tokens: every document with its headings if they fit, else every document, else its folders. |
 | `search` | Read | Search the corpus by words, spelling (misspellings corrected) and meaning: up to 8 passages, each piece whole and verbatim, then one-line pointers to more, which get reads by key. |
 | `load_corpus` | Write | Open or create the index for a corpus and synchronize it. |
 | `get` | Read | Resolve a key to its content: a source id for the whole document, 'source#Heading / Path' for one section or 'source#Heading / Path@2' for its second piece, as map and search name them, or 'source:120-140' for those lines of the file as written. |

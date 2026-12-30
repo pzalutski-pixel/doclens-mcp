@@ -3,7 +3,7 @@ using DocLensMcp.Storage;
 
 namespace DocLensMcp.Application;
 
-/// <summary>The corpus totals load_corpus, map and health_check report.</summary>
+/// <summary>The totals load_corpus, map and health_check report: of the corpus, or of a part of it.</summary>
 internal sealed class CorpusStatistics
 {
     private readonly ICorpusContextProvider _corpus;
@@ -16,8 +16,8 @@ internal sealed class CorpusStatistics
     /// <summary>The loaded corpus, read on every call because load_corpus can replace it.</summary>
     private ICorpusContext Corpus => _corpus.Require();
 
-    public CorpusCounts Counts() => new(
-        Corpus.Sources.Count(),
-        Corpus.Units.Count(),
-        Corpus.Sources.CountWithWarnings());
+    public CorpusCounts Counts(Scope scope) => new(
+        Corpus.Sources.Count(scope),
+        Corpus.Units.Count(scope),
+        Corpus.Sources.CountWithWarnings(scope));
 }

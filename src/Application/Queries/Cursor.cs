@@ -13,7 +13,7 @@ internal static class Cursor
 {
     public const string Hint = "Pass back the nextCursor value from the previous page.";
 
-    /// <summary>What a caller whose cursor is from before a change is told.</summary>
+    /// <summary>What a caller whose cursor is from before a change is told to do.</summary>
     public const string StaleHint = "Start again from the first page: call without a cursor.";
 
     /// <summary>How many hex digits of the list's digest a cursor carries.</summary>

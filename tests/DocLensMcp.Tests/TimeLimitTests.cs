@@ -78,7 +78,7 @@ public sealed class TimeLimitTests : IDisposable
         tools.Corpus.Sources.Find("headings.md")!.Warnings.Should().Contain("more than 100000 sections");
         _handbook.WriteSource("policies/access.md", _handbook.ReadSource("policies/access.md") + "\nOne more line.\n");
         using var budget = new CallBudget(TimeSpan.FromSeconds(3), TimeSpan.FromSeconds(60), TimeProvider.System);
-        TestCorpus.Data(await CallAsync(tools, "map", new JsonObject { ["detail"] = "concise" }, budget));
+        TestCorpus.Data(await CallAsync(tools, "map", new JsonObject(), budget));
         budget.WidenedBy.Should().BeNull("one changed document of a few is a call's work");
     }
 

@@ -67,8 +67,11 @@ internal sealed class SearchOperation : ToolOperation
         var (scope, unknown) = _scopes.Resolve(path);
         if (unknown != null)
             return ToolResult.FromError(unknown);
-        if (from?.IsOf(scope) == false)
-            return Invalid($"The page cursor '{QuotedText.Of(cursor!)}' was issued for another path", "Pass the path of the page it came from.");
+        if (from?.IsOf(query, scope) == false)
+        {
+            return Invalid($"The page cursor '{QuotedText.Of(cursor!)}' was issued for another query or path",
+                "Pass the query and the path of the page it came from.");
+        }
 
         // The page is sized to the answer it is written in, so the reasons the answer carries are asked for first.
         var reasons = Completeness.Build(exactOperation: false, verified).Reasons;

@@ -54,7 +54,7 @@ public sealed class CorrectionsTests
     public async Task TheIndexsOwnStems_AreWhatMisspellingsAreComparedWith()
     {
         using var corpus = TestCorpus.Copy();
-        corpus.WriteSource("docs/space.md", "# Space\n\nAn asteroid should be cut into chunks before it is sold.\n");
+        corpus.WriteSource("docs/space.md", "# Space\n\nAn asteroid should be cut into chunks before it is sold in 2025 by job_id.\n");
         using var tools = await corpus.LoadedAsync();
         var units = tools.Corpus.Units;
         var vocabulary = units.Vocabulary();
@@ -62,6 +62,7 @@ public sealed class CorrectionsTests
         Corrections.For("adteroid", vocabulary).Should().Equal("asteroid");
         Corrections.For("shoujld", vocabulary).Should().Equal("should");
         Corrections.For("chnks", vocabulary).Should().Equal(new[] { "chunk" }, "the index holds \"chunks\" as \"chunk\"");
+        vocabulary.Near("2025", 0).Found.Concat(vocabulary.Near("job_id", 0).Found).Should().BeEmpty("only stems of the letters a to z are corrections");
         units.Vocabulary().Should().BeSameAs(vocabulary, "the vocabulary is read again only after the index changes");
     }
 

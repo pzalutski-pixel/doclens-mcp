@@ -156,10 +156,11 @@ internal static class Composition
         var search = new SearchService(corpus, config.Search, config.Keyword, new VectorList(corpus, providers),
             new SearchRerank(corpus, providers, time));
 
+        var scopes = new ScopeResolver(corpus);
         var operations = new IToolOperation[]
         {
-            new MapOperation(sync, completeness, new CorpusMap(corpus, statistics, config)),
-            new SearchOperation(sync, completeness, search, new ScopeResolver(corpus), config.MaxResults),
+            new MapOperation(sync, completeness, new CorpusMap(corpus, statistics, config), scopes),
+            new SearchOperation(sync, completeness, search, scopes, config.MaxResults),
             new LoadCorpusOperation(sync, completeness, catalog),
             new GetOperation(sync, completeness, new ContentResolver(corpus, config.MaxResults)),
             new HealthCheckOperation(sync, completeness, new HealthReport(corpus, sync, statistics, providers, embeddings, formats, config))
