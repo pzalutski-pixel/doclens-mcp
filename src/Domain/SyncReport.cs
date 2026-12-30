@@ -17,8 +17,9 @@ internal sealed record SyncReport(
     int SourcesReadUnchanged = 0,
     // Sources this run read: with SourcesSkipped, what a verification cost, and what load_corpus(force: true) changes.
     int SourcesFetched = 0,
-    // What this synchronization could not do, as an answer states it. A listing that could not see
-    // everything removes nothing, because an entry missing from it does not mean the source is gone.
+    // What this synchronization could not do, and that it found no document when it did not, as an answer
+    // states it. A listing that could not see everything removes nothing, because an entry missing from it
+    // does not mean the source is gone.
     IReadOnlyList<string>? Reasons = null,
     // Sources this run could not read; each keeps what its last good read stored and is read again next run.
     int SourcesFailed = 0,
@@ -27,7 +28,7 @@ internal sealed record SyncReport(
     IReadOnlyList<string>? ListingWarnings = null,
     int ExcludedEntries = 0)
 {
-    /// <summary>What this synchronization could not do; never null.</summary>
+    /// <summary>What this synchronization could not do or did not find; never null.</summary>
     public IReadOnlyList<string> Reasons { get; init; } = Reasons ?? Array.Empty<string>();
 
     /// <summary>What the listing refused to enumerate; never null.</summary>

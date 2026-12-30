@@ -27,7 +27,7 @@ public sealed class DocumentFactsTests : IDisposable
     }
 
     private static async Task<JToken> Mapped(TestTools tools, string detail) =>
-        TestCorpus.Data(await tools.MapAsync(detail, null, CancellationToken.None))["documents"]!
+        TestCorpus.Data(await tools.MapAsync(CancellationToken.None, detail: detail))["documents"]!
             .Single(d => d["source"]!.Value<string>() == "docs/quokka.md");
 
     private static async Task<JToken> Passage(TestTools tools) =>
@@ -47,8 +47,8 @@ public sealed class DocumentFactsTests : IDisposable
         var document = TestCorpus.Data(await tools.GetAsync("docs/quokka.md", null, CancellationToken.None));
         Facts(document).Should().Be(facts);
         document["metadata"]!.ToString(Formatting.None).Should().Be("{\"owner\":\"hr\"}", "the metadata is the other fields");
-        Facts(await Mapped(tools, "full")).Should().Be(facts);
-        Facts(await Mapped(tools, "concise")).Should().Be(facts);
+        Facts(await Mapped(tools, "headings")).Should().Be(facts);
+        Facts(await Mapped(tools, "documents")).Should().Be(facts);
         Facts(await Passage(tools)).Should().Be(facts);
         foreach (var key in new[] { "docs/quokka.md#Rule", "docs/quokka.md#Rule@1", "docs/quokka.md:1-2" })
             Facts(TestCorpus.Data(await tools.GetAsync(key, null, CancellationToken.None))).Should().Be(facts, key);

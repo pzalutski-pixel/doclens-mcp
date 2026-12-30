@@ -53,7 +53,7 @@ public sealed class DeletedTextTests : IDisposable
         return stream.Length;
     }
 
-    private static async Task SyncAsync(TestTools tools) => TestCorpus.Data(await tools.MapAsync("concise", 1, CancellationToken.None));
+    private static async Task SyncAsync(TestTools tools) => TestCorpus.Data(await tools.MapAsync(CancellationToken.None));
 
     /// <summary>The marked document: a word of its own in its front matter, its title, its sub-heading, its text and its list item's label.</summary>
     private const string Secret = """

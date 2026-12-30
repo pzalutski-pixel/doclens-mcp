@@ -16,8 +16,10 @@ internal sealed class SourceRepository : Repository
             .ToDictionary(row => row.Id, StringComparer.Ordinal);
     }
 
-    public List<SourceRow> All() =>
-        Store.Query($"SELECT {RowReaders.SourceColumns} FROM sources ORDER BY id", RowReaders.Source);
+    /// <summary>The sources <paramref name="scope"/> holds, by id.</summary>
+    public List<SourceRow> All(Scope scope) =>
+        Store.Query($"SELECT {RowReaders.SourceColumns} FROM sources WHERE {In(scope, "id")} ORDER BY id", RowReaders.Source,
+            ("$scope", scope.Path));
 
     /// <summary>The id of every source, in order.</summary>
     public List<string> Ids() => Store.Query("SELECT id FROM sources ORDER BY id", r => r.GetString(0));
@@ -26,11 +28,13 @@ internal sealed class SourceRepository : Repository
     public bool AnyIn(Scope scope) =>
         Store.Scalar<long>($"SELECT EXISTS (SELECT 1 FROM sources WHERE {In(scope, "id")})", ("$scope", scope.Path)) == 1;
 
-    public int Count() => Store.Scalar<int>("SELECT count(*) FROM sources");
+    /// <summary>How many sources <paramref name="scope"/> holds.</summary>
+    public int Count(Scope scope) =>
+        Store.Scalar<int>($"SELECT count(*) FROM sources WHERE {In(scope, "id")}", ("$scope", scope.Path));
 
-    /// <summary>How many sources carry a warning of any kind.</summary>
-    public int CountWithWarnings() =>
-        Store.Scalar<int>("SELECT count(*) FROM sources WHERE warnings IS NOT NULL");
+    /// <summary>How many sources in <paramref name="scope"/> carry a warning of any kind.</summary>
+    public int CountWithWarnings(Scope scope) =>
+        Store.Scalar<int>($"SELECT count(*) FROM sources WHERE warnings IS NOT NULL AND {In(scope, "id")}", ("$scope", scope.Path));
 
     /// <summary>
     /// How many sources of a type a format reads carry a warning from decoding or reading their text. A source no
@@ -118,23 +122,24 @@ internal sealed class SourceRepository : Repository
     /// connector's own version signal, <paramref name="signalTime"/> the time
     /// the source gives the version, <paramref name="contentHash"/> the hash of
     /// the bytes, <paramref name="status"/> and <paramref name="date"/> what the
-    /// document states about itself, and <paramref name="metadata"/> a JSON object of
-    /// its other fields ("{}" for a file that states none).
+    /// document states about itself, <paramref name="metadata"/> a JSON object of
+    /// its other fields ("{}" for a file that states none), and <paramref name="lines"/>
+    /// how many lines the file has, or null when its text could not be read.
     /// <paramref name="warnings"/> is what decoding and reading the text had to say.
     /// </summary>
     public void Upsert(string id, string connector, string? uri, string title, string version, string signalTime, string contentHash,
-        string contentType, string metadata, string? status, string? date, string? warnings, string now) =>
+        string contentType, string metadata, string? status, string? date, int? lines, string? warnings, string now) =>
         Store.Execute("""
             INSERT INTO sources(id, connector, uri, title, version, signal_time, content_hash, content_type, metadata,
-                status, date, warnings, last_verified_at, failure)
-            VALUES ($id, $connector, $uri, $title, $version, $time, $hash, $type, $meta, $status, $date, $warnings, $t, NULL)
+                status, date, lines, warnings, last_verified_at, failure)
+            VALUES ($id, $connector, $uri, $title, $version, $time, $hash, $type, $meta, $status, $date, $lines, $warnings, $t, NULL)
             ON CONFLICT(id) DO UPDATE SET connector = excluded.connector, uri = excluded.uri, title = excluded.title,
                 version = excluded.version, signal_time = excluded.signal_time, content_hash = excluded.content_hash,
                 content_type = excluded.content_type, metadata = excluded.metadata, status = excluded.status,
-                date = excluded.date, warnings = excluded.warnings, last_verified_at = excluded.last_verified_at, failure = NULL,
-                failed_signal = NULL
+                date = excluded.date, lines = excluded.lines, warnings = excluded.warnings,
+                last_verified_at = excluded.last_verified_at, failure = NULL, failed_signal = NULL
             """,
             ("$id", id), ("$connector", connector), ("$uri", uri), ("$title", title), ("$version", version), ("$time", signalTime),
             ("$hash", contentHash), ("$type", contentType), ("$meta", metadata), ("$status", status),
-            ("$date", date), ("$warnings", warnings), ("$t", now));
+            ("$date", date), ("$lines", lines), ("$warnings", warnings), ("$t", now));
 }

@@ -75,7 +75,10 @@ internal sealed class DocumentParser
         {
             var format = _formats.For(payload.ContentType);
             var decoded = format.Decode(payload.Content);
-            var document = AtMostTheCap(format.Parse(decoded.Text, cancellationToken));
+            var document = AtMostTheCap(format.Parse(decoded.Text, cancellationToken)) with
+            {
+                FileLines = FileLines.Of(decoded.Text).Count
+            };
             if (decoded.Problem != null)
                 document = document with { Warnings = document.Warnings.Prepend(decoded.Problem).ToList() };
             cancellationToken.ThrowIfCancellationRequested();

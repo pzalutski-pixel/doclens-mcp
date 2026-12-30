@@ -131,7 +131,7 @@ public sealed class IngestionPipelineTests : IDisposable
         service.Store.Scalar<int>("SELECT (SELECT count(*) FROM units) + (SELECT count(*) FROM units_fts)").Should().Be(14, "seven sections are left in each table");
         TestCorpus.Data(await service.SearchAsync("heartbeats", null, null, CancellationToken.None))["passages"]!
             .Should().BeEmpty("a removed section is in no answer");
-        service.Corpus.Units.Count().Should().Be(7);
+        service.Corpus.Units.Count(Scope.Corpus).Should().Be(7);
     }
 
     /// <summary>A file that comes back with the size and time it had is read as a new one, though its signal is the one it was deleted with.</summary>

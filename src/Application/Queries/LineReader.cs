@@ -7,10 +7,9 @@ namespace DocLensMcp.Application.Queries;
 
 /// <summary>
 /// Lines of a document as its file holds them now: read through the corpus's connector and decoded by its format as a
-/// sync decodes it, and numbered as every line doclens cites is, from 1, with CR LF, CR and LF each ending a line and
-/// the line ending after the last line starting none. The lines asked for come back as written, joined by line feeds,
-/// up to the file's last line and at most a cap of characters: whole lines while they fit, or the start of the first
-/// when it alone does not, with a reason that says where the text stops.
+/// sync decodes it, and numbered as <see cref="FileLines"/> numbers them. The lines asked for come back as written, joined
+/// by line feeds, up to the file's last line and at most a cap of characters: whole lines while they fit, or the start of
+/// the first when it alone does not, with a reason that says where the text stops.
 /// </summary>
 internal static class LineReader
 {
@@ -44,7 +43,7 @@ internal static class LineReader
         if (read is not { } file)
             return Failed(ErrorCodes.SourceNotFound, $"{id} is of a type no format reads, so it has no lines to give");
 
-        var lines = Split(file.Text);
+        var lines = FileLines.Of(file.Text);
         if (asked.First > lines.Count)
             return Failed(ErrorCodes.UnitNotFound, Invariant($"{id} has {lines.Count} lines; line {asked.First} is past its end"));
         var last = Math.Min(asked.Last, lines.Count);
@@ -59,25 +58,6 @@ internal static class LineReader
                   ? Invariant($"the text stops inside line {through}, after {text.Length} of its characters; a larger maxChars reads more of it")
                   : Invariant($"the text stops after line {through}; get {id}:{through + 1}-{last} reads on"));
         return new ResolvedContent(data, new[] { "search", "get" }, null, reason);
-    }
-
-    /// <summary>The lines of a file's text, numbered from 1 by their place; a byte-order mark read as text is not part of the first.</summary>
-    public static List<string> Split(string text)
-    {
-        var body = text.TrimStart((char)0xFEFF);
-        var lines = new List<string>();
-        for (var at = 0; at < body.Length;)
-        {
-            var end = body.IndexOfAny(['\r', '\n'], at);
-            if (end < 0)
-            {
-                lines.Add(body[at..]);
-                break;
-            }
-            lines.Add(body[at..end]);
-            at = end + (body[end] == '\r' && end + 1 < body.Length && body[end + 1] == '\n' ? 2 : 1);
-        }
-        return lines;
     }
 
     /// <summary>

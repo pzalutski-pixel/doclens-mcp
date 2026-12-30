@@ -43,5 +43,6 @@ internal static class ClosestIds
 
     /// <summary>Those of <paramref name="words"/> within <paramref name="edits"/> of <paramref name="word"/>, each with how many it is away.</summary>
     private static Dictionary<string, int> Within(int edits, string word, IEnumerable<string> words) =>
-        new Vocabulary(words.Select(w => (w, 1))).Near(word, edits).Found.ToDictionary(n => n.Word, n => n.Edits, StringComparer.Ordinal);
+        new Vocabulary(words.Select(w => (w, 1))).Near(word, edits).Found
+            .ToDictionary(n => n.Word, n => n.Edits, StringComparer.Ordinal);
 }

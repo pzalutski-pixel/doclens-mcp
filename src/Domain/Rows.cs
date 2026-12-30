@@ -11,7 +11,9 @@ internal sealed record SourceRow(string Id, string Connector, string? Uri, strin
     string Version, string ContentHash, string? Status, string? Warnings, string LastVerifiedAt,
     string ContentType, string Metadata, string? Failure,
     // When the source says the version read was saved (a file's modification time), or empty when it says nothing.
-    string SignalTime, string? Date)
+    string SignalTime, string? Date,
+    // How many lines the file has; null when its text could not be read.
+    int? Lines)
 {
     /// <summary>Listed, never read: there is nothing stored for it to keep.</summary>
     public bool NeverRead => ContentHash.Length == 0;

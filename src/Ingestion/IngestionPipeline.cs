@@ -196,7 +196,7 @@ internal sealed class IngestionPipeline
         var current = _context.Sources.Find(item.Id);
         var before = counters.Snapshot();
         _context.Sources.Upsert(item.Id, _connector.Name, item.Uri, FailedSourceRecorder.DefaultTitle(item.Id), item.Signal, "",
-            ContentHash.Of(""), item.ContentType, "{}", null, null,
+            ContentHash.Of(""), item.ContentType, "{}", null, null, null,
             JsonSerializer.Serialize(new[] { DocumentParser.Unsupported(item.Id, item.ContentType) }), now);
         _units.Reconcile(item.Id, "", Array.Empty<Piece>(), counters, cancellationToken);
         Commit(tx, item.Id, current, before, counters);
@@ -254,7 +254,7 @@ internal sealed class IngestionPipeline
             warnings.AddRange(document.Warnings);
         _context.Sources.Upsert(payload.Id, _connector.Name, payload.Uri, title, payload.Signal, TimeOf(payload),
             ContentHash.Of(payload.Content.Span), payload.ContentType, SourceFields.Metadata(document),
-            SourceFields.Status(document), SourceFields.Date(document),
+            SourceFields.Status(document), SourceFields.Date(document), SourceFields.Lines(document),
             warnings.Count == 0 ? null : JsonSerializer.Serialize(warnings), now);
         if (storedTitle != null && storedTitle != title)
             _context.Units.Retitle(payload.Id);

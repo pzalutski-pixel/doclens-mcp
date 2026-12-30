@@ -1,10 +1,10 @@
 namespace DocLensMcp.Contracts;
 
-// One record per tool answer. Property order is the wire order; a shape that differs by `detail`
-// or by branch is its own record rather than one with nullable fields, so no answer carries keys
-// it does not use. Strings are bounded as they are written: a [Quoted] label at 200 characters,
-// anything unmarked at 2,000, and [WholeText] and [Identifier] fields not at all, since the first
-// is sized where it is made and the second is bounded where it enters.
+// One record per tool answer. Property order is the wire order; a shape that differs by branch is
+// its own record, and a field only some answers have is left out of the others, so no answer
+// carries keys it does not use. Strings are bounded as they are written: a [Quoted] label at 200
+// characters, anything unmarked at 2,000, and [WholeText] and [Identifier] fields not at all, since
+// the first is sized where it is made and the second is bounded where it enters.
 
 /// <summary>
 /// What an answer says about a document, the same wherever it speaks of one: the status and the date the document states
@@ -20,22 +20,37 @@ internal sealed record DocumentFacts(
 
 // ---- map -------------------------------------------------------------------
 
-/// <summary>Which corpus answered, and under which sync mode.</summary>
-internal sealed record MapCorpus(string? Id, string Path, string Sync);
+/// <summary>Which corpus answered, under which sync mode, and the totals of the whole of it.</summary>
+internal sealed record MapCorpus(string? Id, string Path, string Sync, CorpusCounts Totals);
 
+/// <summary>
+/// One folder: its path, which map and search take as theirs, how many documents lie under it, how many of those lie in it
+/// directly (omitted when all do, as in a folder that holds no other), how many pieces they are cut into, and the day one
+/// of them was last saved.
+/// </summary>
+internal sealed record MapFolder([property: Identifier] string Folder, int Documents, [property: OmittedWhenNull] int? Direct,
+    int Pieces, [property: OmittedWhenNull] string? Modified);
+
+/// <summary>
+/// One document: what is known of it, how many lines its file has (null when it could not be read), how many pieces it is
+/// cut into, and what reading it left out, if anything. Its headings are given when the map goes as deep; the other fields
+/// its front matter states, none or more, only in the map of the document alone.
+/// </summary>
 internal sealed record MapDocument(
     [property: Identifier] string Source,
     [property: Quoted] string Title,
     [property: Inlined] DocumentFacts Facts,
-    // The other fields the document states about itself in its front matter. Empty when it states none.
-    [property: Quoted] IReadOnlyDictionary<string, string> Metadata,
-    IReadOnlyList<MapHeading> Headings,
-    IReadOnlyList<string> Warnings);
+    int? Lines,
+    int Pieces,
+    [property: Quoted, OmittedWhenNull] IReadOnlyDictionary<string, string>? Metadata,
+    [property: OmittedWhenNull] IReadOnlyList<string>? Warnings,
+    [property: OmittedWhenNull] IReadOnlyList<MapHeading>? Headings);
 
 /// <summary>
 /// One section of a document that has a heading: its heading path, the lines of the file it occupies from its
 /// heading to its last line (null when they cannot be traced), how many pieces it is cut into, and the pieces of it
-/// that are pieces of numbered list items, each with its label; omitted when none is.
+/// that are pieces of numbered list items, each with its label; omitted when none is, and in the map of more than one
+/// document.
 /// </summary>
 internal sealed record MapHeading([property: Identifier] string Heading, LineRange? Lines, int Pieces,
     [property: OmittedWhenNull] IReadOnlyList<MapItem>? Items);
@@ -43,20 +58,16 @@ internal sealed record MapHeading([property: Identifier] string Heading, LineRan
 /// <summary>A piece of a numbered list item: its position under its heading path, which its key carries, and its label.</summary>
 internal sealed record MapItem(int Position, [property: Quoted] string Label);
 
-internal sealed record MapDocumentConcise([property: Identifier] string Source, [property: Quoted] string Title,
-    [property: Inlined] DocumentFacts Facts, int Warnings);
-
 /// <summary>
-/// One page of the corpus outline: its documents, with their headings at <c>detail=full</c>, how many documents the
-/// corpus holds, whether the outline goes on past this page, exact totals, and, when the page opens inside a document
-/// or stops before the outline ends, notes that say where and why.
+/// The corpus, or the part of it under a path, at one level of detail, which <paramref name="Detail"/> names: its folders,
+/// its documents, or its documents with their headings; the exact totals of what lies under the path; and notes that say how
+/// to see more, and where a page starts and stops when the level takes more than one.
 /// </summary>
 internal sealed record MapResponse(
     MapCorpus Corpus,
     string Detail,
-    IReadOnlyList<object> Documents,
-    int DocumentsTotal,
-    bool Truncated,
+    [property: OmittedWhenNull] IReadOnlyList<MapFolder>? Folders,
+    [property: OmittedWhenNull] IReadOnlyList<MapDocument>? Documents,
     CorpusCounts Totals,
     [property: OmittedWhenNull] IReadOnlyList<string>? Notes);
 

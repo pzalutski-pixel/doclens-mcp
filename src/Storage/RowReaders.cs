@@ -10,12 +10,14 @@ namespace DocLensMcp.Storage;
 internal static class RowReaders
 {
     public const string SourceColumns =
-        "id, connector, uri, title, version, content_hash, status, warnings, last_verified_at, content_type, metadata, failure, signal_time, date";
+        "id, connector, uri, title, version, content_hash, status, warnings, last_verified_at, content_type, metadata, failure, "
+        + "signal_time, date, lines";
 
     public static SourceRow Source(SqliteDataReader r) => new(
         r.GetString(0), r.GetString(1), Text(r, 2), r.GetString(3), r.GetString(4),
         r.GetString(5), Text(r, 6), Text(r, 7), r.GetString(8),
-        r.GetString(9), r.GetString(10), Text(r, 11), r.GetString(12), Text(r, 13));
+        r.GetString(9), r.GetString(10), Text(r, 11), r.GetString(12), Text(r, 13),
+        r.IsDBNull(14) ? null : r.GetInt32(14));
 
     public const string UnitColumns =
         "id, source_id, heading_path, ordinal, body_hash, text, char_start, char_end, section, position, joint, "

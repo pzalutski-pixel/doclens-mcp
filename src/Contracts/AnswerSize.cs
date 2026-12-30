@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace DocLensMcp.Contracts;
 
 /// <summary>
@@ -42,6 +44,28 @@ internal sealed record AnswerSize(int Tokens)
     /// after it and <paramref name="value"/>, or none.
     /// </summary>
     public static int Field(string name, string? value) => value == null ? 0 : name.Length + 4 + Characters(value);
+
+    /// <summary>
+    /// How many characters a field that holds a number, or null when there is none, takes of an answer, the comma after it
+    /// included.
+    /// </summary>
+    public static int Number(string name, int? value) => name.Length + 4 + (value?.ToString(CultureInfo.InvariantCulture).Length ?? 4);
+
+    /// <summary>How many characters a field that holds a range of lines, or null, takes of an answer, the comma after it included.</summary>
+    public static int Lines(string name, LineRange? range) =>
+        name.Length + 4 + (range == null ? 4 : Number("first", range.First) + Number("last", range.Last) + 1);
+
+    /// <summary>
+    /// How many characters a field that holds a list, or values by name, takes of an answer, the comma after it included,
+    /// when each of its <paramref name="items"/> takes that many with the comma after it.
+    /// </summary>
+    public static int List(string name, IEnumerable<int> items) => name.Length + 6 + items.Sum();
+
+    /// <summary>
+    /// How many characters an object of a list takes of an answer, the comma after it included, when each of its
+    /// <paramref name="fields"/> takes that many with the comma after it.
+    /// </summary>
+    public static int Item(params int[] fields) => 2 + fields.Sum();
 
     /// <summary>How many characters <paramref name="facts"/> take of an answer.</summary>
     public static int Facts(DocumentFacts facts) =>

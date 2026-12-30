@@ -121,7 +121,7 @@ internal sealed class CorpusCatalog : IDisposable
         _guard.Claim(location!.Folder);
 
         return (new LoadCorpusResponse(id, CorpusLocation.Slashes(full), CorpusLocation.Slashes(file), connector.Name,
-            _sync.LastSyncReport, _statistics.Counts()), null);
+            _sync.LastSyncReport, _statistics.Counts(Scope.Corpus)), null);
     }
 
     /// <summary>Releases what one opened corpus holds: its index connection, its vector cache and its connector.</summary>

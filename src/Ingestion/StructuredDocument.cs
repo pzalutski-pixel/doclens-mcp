@@ -33,6 +33,9 @@ internal sealed record StructuredDocument(
     /// <summary>The other fields the document states about itself, a front matter's scalar keys; empty when it states none.</summary>
     public IReadOnlyDictionary<string, string> Metadata { get; init; } = new Dictionary<string, string>(StringComparer.Ordinal);
 
+    /// <summary>How many lines the file has, as <see cref="Domain.FileLines"/> counts them.</summary>
+    public int FileLines { get; init; }
+
     /// <summary>Where each line of <see cref="NormalizedText"/> came from in the file as written; null when the format does not say.</summary>
     public SourceLines? Lines { get; init; }
 

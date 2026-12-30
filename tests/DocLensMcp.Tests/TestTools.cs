@@ -51,13 +51,8 @@ internal sealed class TestTools : IDisposable
             new JsonObject { ["corpusPath"] = corpusPath, ["corpusId"] = corpusId, ["force"] = force },
             cancellationToken);
 
-    public Task<ToolResult> MapAsync(CancellationToken cancellationToken) => MapAsync("full", null, cancellationToken);
-
-    public Task<ToolResult> MapAsync(string detail, int? limit, CancellationToken cancellationToken) =>
-        MapAsync(detail, limit, null, cancellationToken);
-
-    public Task<ToolResult> MapAsync(string detail, int? limit, string? cursor, CancellationToken cancellationToken) =>
-        Call("map", new JsonObject { ["detail"] = detail, ["limit"] = limit, ["cursor"] = cursor }, cancellationToken);
+    public Task<ToolResult> MapAsync(CancellationToken cancellationToken, string? path = null, string? detail = null, string? cursor = null) =>
+        Call("map", new JsonObject { ["path"] = path, ["detail"] = detail, ["cursor"] = cursor }, cancellationToken);
 
     public Task<ToolResult> SearchAsync(string query, int? limit, string? cursor, CancellationToken cancellationToken, string? path = null) =>
         Call("search", new JsonObject { ["query"] = query, ["path"] = path, ["limit"] = limit, ["cursor"] = cursor }, cancellationToken);

@@ -51,10 +51,11 @@ public sealed class NumberedListTests : IDisposable
     }
 
     [Fact]
-    public async Task TheMap_NamesEachPieceOfTheRulingsByItsLabel()
+    public async Task TheDocumentsOwnMap_NamesEachPieceOfTheRulingsByItsLabel()
     {
         using var tools = await _corpus.LoadedAsync();
-        var data = TestCorpus.Data(await tools.MapAsync(CancellationToken.None));
+        var source = TestCorpus.Data(await tools.MapAsync(CancellationToken.None))["documents"]!.Single()["source"]!.Value<string>();
+        var data = TestCorpus.Data(await tools.MapAsync(CancellationToken.None, path: source));
 
         var headings = data["documents"]!.Single()["headings"]!.ToList();
         var rulings = headings.Single(h => h["heading"]!.Value<string>() == Rulings);
