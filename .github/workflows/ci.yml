@@ -133,6 +133,56 @@ jobs:
           if echo "$out" | grep -q 'did not load'; then echo "::error::the published binary did not load llama.cpp"; exit 1; fi
           echo "$out" | grep -q '^bge-small-en-v1.5: 384 dimensions' || { echo "::error::the published binary embedded nothing"; exit 1; }
 
+      # The tests that run the server with the default model, as a user does.
+      # The Test step above skips them. Here a skip, or a filter that matches
+      # nothing, leaves none passed, which fails the step.
+      - name: Test with the default embedding model
+        shell: bash
+        env:
+          DOCLENS_TEST_MODEL_DIR: ${{ runner.temp }}/doclens-data/models
+        run: |
+          set -euo pipefail
+          out="$(dotnet test tests/DocLensMcp.Tests --configuration Release --no-build --filter 'FullyQualifiedName~RealModelTests' 2>&1)" || { echo "$out"; echo "::error::a test with the model failed"; exit 1; }
+          echo "$out"
+          echo "$out" | grep -Eq 'Passed: +[1-9]' || { echo "::error::no test ran with the model"; exit 1; }
+
+  eval-with-model:
+    # Every public fixture against its baselines without a model and with the
+    # default one, the Rust RFCs among them, which are fetched at the commit
+    # their corpus file names. build-and-test scores without a model only.
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
+        with:
+          global-json-file: global.json
+      - name: Restore
+        run: dotnet restore DocLensMcp.slnx --locked-mode
+      - name: Build
+        run: dotnet build DocLensMcp.slnx --configuration Release --no-restore
+
+      - name: Cache the default embedding model
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ${{ runner.temp }}/doclens-data/models
+          key: doclens-models-${{ hashFiles('src/Configuration/ModelProfile.cs') }}
+
+      # Vectors are kept under the text they were made from, so a run embeds only
+      # the pieces no earlier run did. The key is what decides the pieces; when it
+      # moves, the newest vectors before it are restored and the rest are made.
+      - name: Cache the vectors
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: artifacts/eval/data/corpora/*/vectors-*
+          key: doclens-vectors-${{ hashFiles('src/Configuration/ModelProfile.cs', 'src/Ingestion/**', 'eval/fixtures/**', 'eval/fetched/**', 'examples/**') }}
+          restore-keys: doclens-vectors-
+
+      - name: Evaluate against baselines, without and with the model
+        env:
+          DOCLENS_DATA_DIR: ${{ runner.temp }}/doclens-data
+        run: bash eval/run.sh
+
   nuget-tool:
     # The .NET tool installed the way a user installs it: `dotnet pack` makes
     # one package per RID and the package that names them, and the tool
