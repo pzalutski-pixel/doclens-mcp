@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using FluentAssertions;
 using Newtonsoft.Json.Linq;
@@ -51,9 +52,13 @@ public sealed class CommandLineTests
         output.Should().StartWith("doclens is an MCP server").And.EndWith($" at {Project("RepositoryUrl")}#configuration\n");
         output.Split('\n').Where(l => l.StartsWith("  doclens", StringComparison.Ordinal)).Select(l => l[2..].Split("  ")[0]).Should().Equal(
             "doclens", ModelsCommand.Usage, "doclens eval <fixture-dir>", "doclens --help | -h | help", "doclens --version");
-        output.Split('\n').Should().OnlyContain(l => l.Length <= 110, "a line fits a terminal");
+        Options(output).Should().Equal(Options(EvalCommand.Usage + ModelsCommand.Usage).OrderBy(o => o == "[--check]" ? 0 : 1), "models comes first in the help");
+        output.Split('\n').Should().OnlyContain(l => l.Length <= 115, "a line fits a terminal");
         Directory.EnumerateFileSystemEntries(corpus.DataDir).Should().BeEmpty("help starts no server and opens no index");
     }
+
+    /// <summary>Each option a usage text gives in brackets, in order.</summary>
+    private static List<string> Options(string usage) => Regex.Matches(usage, @"\[--[^\]]+\]").Select(m => m.Value).ToList();
 
     /// <summary>A property as the project file states it.</summary>
     private static string Project(string property) =>

@@ -16,8 +16,9 @@ internal static class CommandLineHelp
         usage:
           doclens                       start the server on stdin and stdout, for an MCP client
           doclens models [--check]      download the configured local models; --check also runs each once
-          doclens eval <fixture-dir>    score search against a fixture's gold questions;
-                                        `doclens eval` alone lists its options
+          doclens eval <fixture-dir>    score search against a fixture's gold questions, with any of
+                                        [--corpus <folder>] [--baseline <file>] [--write-baseline <file>]
+                                        [--configurations <file>] [--only <name,...>] [--data <folder>] [--json]
           doclens --help | -h | help    print this
           doclens --version             print the version
 
