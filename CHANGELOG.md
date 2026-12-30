@@ -25,7 +25,9 @@ are written, each cited to its file, heading and lines. Nothing in an answer is 
 - **`search` says how good its evidence is.** Each passage's `found` names the searches that ranked it:
   `words`, `spelling` or `meaning`. A note says when no piece holds any of the question's words, and
   another names the words no document holds and what each was read as.
-- **`path` on `search`** limits it to one folder or document.
+- **`path` on `search` and `map`** limits them to one folder or document.
+- **A key or path that names nothing** is answered with up to five closest ones, and a folder with no
+  documents with the files it holds instead, by extension.
 - **A document's `status` and `date`, as its front matter states them,** in every answer that speaks of
   the document.
 - **`doclens --help` and `doclens --version`.**
@@ -34,6 +36,9 @@ are written, each cited to its file, heading and lines. Nothing in an answer is 
 
 ### Changed
 
+- **`map` is an overview, not a listing.** It answers in one page of about 4,000 tokens whatever the
+  folder's size, at the deepest level that fits: headings, documents or folders. A folder of 231
+  documents that took 23 pages takes one.
 - **Tables are cut only between their rows**, in Markdown and HTML, and each later piece carries the
   table's header row, which searches match too. A term of an HTML definition list stays with its
   definitions.
@@ -49,6 +54,10 @@ are written, each cited to its file, heading and lines. Nothing in an answer is 
 
 - **Text deleted from a document is erased from the index**, not only hidden from the answers.
 - **A question about nothing in the documents** no longer returns the nearest passages without a word.
+- **Folders the exclude list covers whole are not entered.** Beside a `node_modules` of 30,000 files a
+  search took about 600 milliseconds and now takes about 4.
+- **A search cursor used with another question is refused**, instead of being answered as if the
+  ranking had moved.
 - **The build no longer fails when a security advisory is published** for a dependency: a weekly run
   reports it instead. YamlDotNet is updated to 18.1.2 for GHSA-r5w3-c3gf-w53h.
 

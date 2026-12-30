@@ -105,8 +105,9 @@ Without the model the server still runs: it searches by words alone and says so 
 
 ## How it works
 
-1. **Orient.** `map` lists every document with its title, status and headings, each heading with its
-   line range and piece count, and exact totals, a page of about 4,000 tokens at a time.
+1. **Orient.** `map` answers in one page of about 4,000 tokens, however large the folder, at the
+   deepest level that fits: every document with its headings, or every document, or the folders they lie
+   in. Pass a folder or a document as `path` to see that part deeper.
 2. **Find.** `search` takes the question as an agent would ask it and returns up to 8 passages, each a
    whole piece as written, then one-line pointers to the next pieces.
 3. **Read.** `get` reads a key from `map` or `search` — a piece, its section, the whole document — or
@@ -196,7 +197,7 @@ Five tools; four of them only read.
 
 | Tool | Description |
 |------|-------------|
-| `map` | Every document with its title, status and headings, each heading with its line range, piece count and the labels of its pieces that are numbered list items, and exact totals. Call it first. Each page stays within about 4,000 tokens and says where it stopped; `cursor` turns it, `limit` sets the documents on a page, and `detail: "concise"` fits more on one. |
+| `map` | An overview of the corpus, or of the folder or document `path` names, in about 4,000 tokens: every document with its headings if they fit, else every document, else the folders, each with how many documents are under it. Call it first. A document's own map adds its numbered items and its front matter's other fields. `detail` asks for a level (`headings`, `documents` or `folders`), paged with `cursor` when it is long. Totals are exact. |
 | `search` | Up to 8 passages for a question, each a whole piece with its key, lines, what found it, and its document's `status`, `date` and `modified` day, then one-line pointers to the next pieces, all within about 4,000 tokens. `path` searches one folder or document, `limit` sets the pieces on a page (20 by default) and `cursor` turns it. Notes say what was left out and which words were not found. Always `best_effort`. |
 | `get` | The text of a key: `docs/a.md` for the whole document, `docs/a.md#Heading / Sub` for a section, `docs/a.md#Heading / Sub@2` for its second piece, `docs/a.md:120-140` for those lines of the file as written. Cut at `maxChars` (20,000 by default), saying so. |
 | `load_corpus` | Opens a folder as the corpus and synchronizes its index; `force: true` reads every file again. Not needed when `DOCLENS_CORPUS_PATH` is set. |
@@ -207,7 +208,9 @@ Five tools; four of them only read.
 `**/*.md`, `**/*.markdown`, `**/*.txt`, `**/*.html`, `**/*.htm`, and DocLens reads
 `text/markdown`, `text/plain`, `text/html`. A document's key starts with its path in the folder, with
 forward slashes. A file the globs take in that is in no format DocLens reads is listed with a warning,
-never skipped in silence.
+never skipped in silence. A folder with no documents says which files it holds instead, by extension.
+A folder that `DOCLENS_EXCLUDE` covers whole, as it does `node_modules` by default, is never entered.
+A key or a path that names nothing is answered with the closest ones there are.
 
 A Markdown document's title is the `title` of its YAML or TOML front matter, or else its first
 top-level heading. Its front matter's `status` and `date` are given as written in every answer that
