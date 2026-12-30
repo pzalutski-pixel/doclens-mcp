@@ -260,6 +260,52 @@ public sealed class TableCuttingTests
         document.TextsOf(BlockKind.Row).Should().Equal(row);
     }
 
+    /// <summary>
+    /// A cell that spans rows or columns leaves the places it covers empty, so each value stands under its own column's name:
+    /// a row of the table has a bar for every column before its last cell. A span ends with its group of rows, one past the
+    /// table's end covers nothing more, and an attribute that is no number is one.
+    /// </summary>
+    [Theory]
+    [InlineData("a rowspan", "<tr><td rowspan=2>Linux</td><td>30</td></tr><tr><td>40</td></tr>", "Linux | 30", "| 40")]
+    [InlineData("a rowspan in the middle", "<tr><td>a</td><td rowspan=2>b</td><td>c</td></tr><tr><td>d</td><td>e</td></tr>", "a | b | c", "d | | e")]
+    [InlineData("a colspan", "<tr><td colspan=2>a</td><td>b</td></tr><tr><td colspan=3>all</td></tr>", "a | | b", "all")]
+    [InlineData("both", "<tr><td colspan=2 rowspan=2>a</td><td>b</td></tr><tr><td>c</td></tr><tr><td>d</td><td>e</td><td>f</td></tr>", "a | | b", "| | c", "d | e | f")]
+    [InlineData("two rowspans, one longer", "<tr><td rowspan=3>a</td><td rowspan=2>b</td><td>c</td></tr><tr><td>d</td></tr><tr><td>e</td></tr>", "a | b | c", "| | d", "| e")]
+    [InlineData("a rowspan past the table's end", "<tr><td rowspan=9>a</td><td>b</td></tr>", "a | b")]
+    [InlineData("a rowspan of 100,000", "<tr><td rowspan=100000>a</td><td>b</td></tr><tr><td>c</td></tr>", "a | b", "| c")]
+    [InlineData("a rowspan of 0, to the group's end", "<tbody><tr><td rowspan=0>a</td><td>b</td></tr><tr><td>c</td></tr></tbody><tbody><tr><td>d</td><td>e</td></tr></tbody>", "a | b", "| c", "d | e")]
+    [InlineData("a rowspan past its group", "<thead><tr><th rowspan=3>A</th><th>B</th></tr></thead><tbody><tr><td>c</td><td>d</td></tr></tbody>", "A | B", "c | d")]
+    [InlineData("spans that are no numbers", "<tr><td rowspan=x colspan=-2>a</td><td colspan=0>b</td><td colspan=\" 2px\">c</td><td>d</td></tr><tr><td>e</td></tr>", "a | b | c | | d", "e")]
+    [InlineData("a table in a spanning cell", "<tr><td rowspan=2><table><tr><td>i</td></tr></table></td><td>a</td></tr><tr><td>b</td></tr>", "i\n\n| a", "i", "| b")]
+    public void ACellThatSpans_LeavesThePlacesItCoversEmpty(string what, string rows, params string[] read)
+    {
+        Html($"<table>{rows}</table>").TextsOf(BlockKind.Row).Should().Equal(read, $"the table has {what}");
+    }
+
+    /// <summary>A header of two rows whose first names a column for both, as a comparison's does, still names each column.</summary>
+    [Fact]
+    public void AHeaderThatSpans_NamesTheColumnItStandsOver()
+    {
+        var document = Html("<table><thead><tr><th rowspan=2>Plan</th><th colspan=2>Limits</th></tr><tr><th>Requests</th><th>Storage</th></tr></thead>"
+            + HtmlRows(30) + "</table>");
+
+        Headers(Cut(document, maxTokens: 40)).Skip(1).Should().NotBeEmpty().And.OnlyContain(h => h == "Plan | Limits\n| Requests | Storage");
+    }
+
+    /// <summary>
+    /// Spans that claim a thousand columns, in every one of a hundred thousand rows, cost the page no more than a bar for each of
+    /// the hundred columns told apart, and no time that grows with what they claim.
+    /// </summary>
+    [Fact]
+    public void SpansOfAThousandColumns_CostTheTextAHundredBarsARow()
+    {
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        var document = Html("<table><tr><td colspan=1000 rowspan=65534>a</td></tr>" + string.Concat(Enumerable.Repeat("<tr><td colspan=1000 rowspan=9>b<td>c", 20_000)) + "</table>");
+
+        document.TextsOf(BlockKind.Row).Skip(1).Should().HaveCount(20_000).And.OnlyContain(row => row.Count(c => c == '|') == HtmlColumns.Max + 1);
+        clock.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(20));
+    }
+
     /// <summary>An empty row, as pages use for space, is nothing.</summary>
     [Fact]
     public void ARowOfEmptyCells_IsNoText()
