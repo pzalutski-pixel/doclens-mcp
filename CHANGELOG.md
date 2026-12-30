@@ -52,6 +52,11 @@ are written, each cited to its file, heading and lines. Nothing in an answer is 
 
 ### Fixed
 
+- **Servers set to read different files of one folder no longer share an index.** One told to leave
+  files out could answer from them while another server read them.
+- **A damaged index is built again** from the documents, instead of failing every load.
+- **A `DOCLENS_CORPUS_PATH` that cannot be opened** is explained in every tool's answer, with what to
+  write instead, and the hint for a missing model names the npx command too.
 - **Text deleted from a document is erased from the index**, not only hidden from the answers.
 - **A question about nothing in the documents** no longer returns the nearest passages without a word.
 - **Folders the exclude list covers whole are not entered.** Beside a `node_modules` of 30,000 files a

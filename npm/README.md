@@ -126,7 +126,7 @@ because ranking is not enumeration.
 | `DOCLENS_KEYWORD_WEIGHTS` | `text:1,title:1,heading:0.5` | How much a keyword match counts in each part of a piece: its `text`, its document's `title` and its `heading` path, as comma-separated `column:weight`, each from 0 to 1000 |
 | `DOCLENS_MODEL_DIR` | None | A folder already holding the model files; doclens then reads them there and never downloads |
 | `DOCLENS_EMBED_THREADS` | half the processors, at most 8 | CPU threads each local model works with; at most the processors this machine has |
-| `DOCLENS_ONE_SERVER_PER_CLIENT` | `on` | `on`: when one process starts a second server on a corpus, the newer asks the older to stop, and ends it if it still runs 30 seconds later; `off` keeps every server running, for a host that runs several sessions from one process |
+| `DOCLENS_ONE_SERVER_PER_CLIENT` | `on` | `on`: when one process starts a second server on a corpus, set to list the same files, the newer asks the older to stop, and ends it if it still runs 30 seconds later; `off` keeps every server running, for a host that runs several sessions from one process |
 
 Two more variables belong to this launcher rather than to the server:
 

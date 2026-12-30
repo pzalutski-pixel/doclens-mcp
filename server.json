@@ -141,7 +141,7 @@
         },
         {
           "name": "DOCLENS_ONE_SERVER_PER_CLIENT",
-          "description": "on: when one process starts a second server on a corpus, the newer asks the older to stop, and ends it if it still runs 30 seconds later; off keeps every server running, for a host that runs several sessions from one process",
+          "description": "on: when one process starts a second server on a corpus, set to list the same files, the newer asks the older to stop, and ends it if it still runs 30 seconds later; off keeps every server running, for a host that runs several sessions from one process",
           "format": "string",
           "default": "on"
         }
@@ -279,7 +279,7 @@
         },
         {
           "name": "DOCLENS_ONE_SERVER_PER_CLIENT",
-          "description": "on: when one process starts a second server on a corpus, the newer asks the older to stop, and ends it if it still runs 30 seconds later; off keeps every server running, for a host that runs several sessions from one process",
+          "description": "on: when one process starts a second server on a corpus, set to list the same files, the newer asks the older to stop, and ends it if it still runs 30 seconds later; off keeps every server running, for a host that runs several sessions from one process",
           "format": "string",
           "default": "on"
         }

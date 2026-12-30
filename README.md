@@ -190,9 +190,11 @@ Two conventions apply throughout:
   ranking is not enumeration.
 - **Every answer states its size** in `meta.size`, approximately: one token for every four characters.
 
-Several servers can open one corpus at once, one per client session. Servers that cut pieces the same
-way (the same build of DocLens and the same embedding model, or none) share its index, and servers with
-the same model share its vectors; a server that cuts another way keeps an index of its own.
+Several servers can open one corpus at once, one per client session. Servers that would fill an index
+alike share one: the same build of DocLens, the same embedding model or none, and the same
+`DOCLENS_INCLUDE`, `DOCLENS_EXCLUDE` and `DOCLENS_MAX_FILE_BYTES`. Any other keeps an index of its own,
+so no server ever answers from files it was told to leave out. Servers with the same model share the
+corpus's vectors, so no text is embedded twice.
 
 ## Tools
 
@@ -206,8 +208,9 @@ Five tools; four of them only read.
 | `load_corpus` | Opens a folder as the corpus and synchronizes its index; `force: true` reads every file again. Not needed when `DOCLENS_CORPUS_PATH` is set. |
 | `health_check` | Server and corpus status: counts, sync mode and last verification, the formats this build reads, each model with the state of its file, and how many pieces wait for a vector. Does not synchronize. |
 
-`DOCLENS_CORPUS_PATH` is a folder (`/srv/handbook`, `C:\docs`); a URL or a file is refused with
-"A corpus is a directory." `DOCLENS_INCLUDE` decides which files in it are documents, by default
+`DOCLENS_CORPUS_PATH` is a folder, written as a full path (`/srv/handbook`, `C:\docs`). A URL is refused:
+"A corpus is a directory." For a file, or a folder that is not there, every tool's answer says so and
+what to write instead. `DOCLENS_INCLUDE` decides which files in it are documents, by default
 `**/*.md`, `**/*.markdown`, `**/*.txt`, `**/*.html`, `**/*.htm`, and DocLens reads
 `text/markdown`, `text/plain`, `text/html`. A document's key starts with its path in the folder, with
 forward slashes. A file the globs take in that is in no format DocLens reads is listed with a warning,
@@ -275,7 +278,7 @@ words alone.
 | `DOCLENS_KEYWORD_WEIGHTS` | How much a keyword match counts in each part of a piece: its `text`, its document's `title` and its `heading` path, as comma-separated `column:weight`, each from 0 to 1000 | `text:1,title:1,heading:0.5` |
 | `DOCLENS_MODEL_DIR` | A folder already holding the model files; doclens then reads them there and never downloads | None |
 | `DOCLENS_EMBED_THREADS` | CPU threads each local model works with; at most the processors this machine has | half the processors, at most 8 |
-| `DOCLENS_ONE_SERVER_PER_CLIENT` | `on`: when one process starts a second server on a corpus, the newer asks the older to stop, and ends it if it still runs 30 seconds later; `off` keeps every server running, for a host that runs several sessions from one process | `on` |
+| `DOCLENS_ONE_SERVER_PER_CLIENT` | `on`: when one process starts a second server on a corpus, set to list the same files, the newer asks the older to stop, and ends it if it still runs 30 seconds later; `off` keeps every server running, for a host that runs several sessions from one process | `on` |
 
 A value that cannot be used is replaced, by its default or the nearest value allowed, with a warning on
 stderr at startup that `health_check` repeats.
@@ -291,17 +294,18 @@ corpus is refused.
 <data directory>/
 ├── corpora/
 │   └── <corpus id>/                        one folder per corpus, such as handbook-0e21921c
-│       ├── index.build-<tag>.cut-<tag>.db  its SQLite index, one per build and way of cutting pieces
+│       ├── index.<tag>.db                  its SQLite index, one per build, model and set of files
 │       ├── vectors-<tag>-v<n>.db           its vectors, one per embedding model
 │       └── server-<pid>.json               a record of each server running on it
 └── models/                                 the model files, shared by every corpus
 ```
 
-A corpus id is the folder's name and a short hash of its full path, so two folders of one name never
-share an index; `load_corpus` takes a `corpusId` of your own instead. The index and the vectors are
-caches, rebuilt from the documents when they are missing. A server tidies only the folder of the
-corpus it opens: an index of another build or cut another way, or vectors of another model, goes once
-nothing has written to it for 14 days.
+A corpus id is the folder's name and a short hash of the folder's real path, so two folders never share
+anything and one folder reached two ways is one corpus; `load_corpus` takes a `corpusId`, a name of your
+own in place of the folder's. The index and the vectors are caches, built again from the documents when
+they are missing or damaged. A server tidies only the folder of the corpus it opens: an index of another
+build, model or set of files, or vectors of another model, goes once nothing has written to it for 14
+days.
 
 What you delete from a document leaves the index too: the next call that reads the change erases the
 text from the index's files. In an index of more than 8 MB a fragment can stay in unused space until
@@ -309,12 +313,12 @@ the corpus is next loaded. The vector file never holds text; the vector of a del
 for up to 14 days.
 
 A server stops when its input ends, when the process that started it ends, or when it gets SIGINT,
-SIGTERM or SIGHUP, and answers the call in progress first. When one process starts a second server on
-a corpus, as a client restarting its MCP connection can without stopping the first, the newer server
-asks the older one to stop, and ends it 30 seconds later if it is still running. Servers started by
-other processes, such as another client session, are left alone. Under the npm launcher, or `cmd /c`,
-each server is started by a process of its own, so this applies only when the client starts `doclens`
-itself.
+SIGTERM or SIGHUP, and answers the call in progress first. When one process starts a second server on a
+corpus with the same files, as a client restarting its MCP connection can without stopping the first,
+the newer server asks the older one to stop, and ends it 30 seconds later if it is still running.
+Servers started by other processes, such as another client session, are left alone. Under the npm
+launcher, or `cmd /c`, each server is started by a process of its own, so this applies only when the
+client starts `doclens` itself.
 
 ## Measuring search
 
