@@ -25,7 +25,7 @@ internal sealed class GetOperation : ToolOperation
                 type = "object",
                 properties = new
                 {
-                    key = new { type = "string", description = "docs/file.md | docs/file.md#Heading / Sub | docs/file.md#Heading / Sub@2 | docs/file.md#@1 (text before the first heading) | docs/file.md:120-140 (lines as written) | docs/file.md:120" },
+                    key = new { type = "string", description = "docs/file.md | docs/file.md#Heading / Sub | docs/file.md#Heading / Sub@2 | docs/file.md#@1 (front matter, or text before the first heading) | docs/file.md:120-140 (lines as written) | docs/file.md:120" },
                     maxChars = new { type = "integer", description = "Cap on returned text (default 20000)" }
                 },
                 required = new[] { "key" }

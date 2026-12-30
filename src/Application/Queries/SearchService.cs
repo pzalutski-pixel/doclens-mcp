@@ -4,12 +4,13 @@ using DocLensMcp.Storage;
 namespace DocLensMcp.Application.Queries;
 
 /// <summary>
-/// What one search returned, with the numbers the answer contract needs, the documents its pieces are of, by id, and what
-/// limited its ranking for the answer to state: no embedder for its vector list, a question the model could not embed, or a
-/// reranker that ran out of time or failed.
+/// What one search returned, with the numbers the answer contract needs, the documents it answers from, by id (those its
+/// pieces are of, or null for the whole corpus, when it says of words that no document holds them), and what limited its
+/// ranking for the answer to state: no embedder for its vector list, a question the model could not embed, or a reranker that
+/// ran out of time or failed.
 /// </summary>
 internal sealed record SearchOutcome(SearchResponse Response, int Total, int Returned, string? NextCursor,
-    IReadOnlyCollection<string> Documents, IReadOnlyList<string> Problems);
+    IReadOnlyCollection<string>? Documents, IReadOnlyList<string> Problems);
 
 /// <summary>
 /// Search over the pieces of a <see cref="Scope"/>, the corpus or a part of it: ranked lists merged by weighted
@@ -65,7 +66,7 @@ internal sealed class SearchService
     /// not, the page says so; null when both moved. The next page's cursor marks the pieces this page shows as well.
     /// </summary>
     public async Task<SearchOutcome?> RunAsync(string query, IReadOnlyList<string> words, Scope scope, int pageSize, SearchCursor? cursor,
-        Func<IReadOnlyCollection<string>, IReadOnlyList<string>> reasons, CancellationToken cancellationToken)
+        Func<IReadOnlyCollection<string>?, IReadOnlyList<string>> reasons, CancellationToken cancellationToken)
     {
         var corpus = Corpus;
         // Taken before the ranking, so a write made while it is ranked counts as a change at the next page.
@@ -107,17 +108,19 @@ internal sealed class SearchService
             .Select(h => new SearchPassage(KeyOf(h), h.Item.Label, h.Item.TableHeader, h.Item.Lines,
                 DocumentFacts.Of(documents[h.Item.SourceId]), h.Found, texts[h.Item.Id]))
             .ToList();
-        var lead = (moved ? new[] { SearchNotes.Moved(offset) } : Array.Empty<string>())
-            .Concat(OfTheWords(words, scope, queries, lists, hits.Count)).ToList();
+        var missing = OfTheWords(words, scope, queries, lists, hits.Count).ToList();
+        var lead = (moved ? new[] { SearchNotes.Moved(offset) } : Array.Empty<string>()).Concat(missing).ToList();
+        // A word said to be nowhere may stand in a document that could not be read, whichever that is.
+        IReadOnlyCollection<string>? From(IEnumerable<string> ids) => missing.Count > 0 ? null : ids.ToHashSet(StringComparer.Ordinal);
         // The notes the page opens with are sized as reasons are, and the cursor as it would be were every entry shown.
         var cut = SearchPage.Cut(entries,
-            SearchPage.Room(asked, reasons(documents.Keys).Concat(problems).Concat(lead),
+            SearchPage.Room(asked, reasons(From(documents.Keys)).Concat(problems).Concat(lead),
                 SearchCursor.MostCharacters(offset + page.Count)));
         var returned = cut.Passages.Count + cut.Pointers.Count;
         var notes = lead.Concat(cut.Notes).ToList();
         var next = returned < rest.Count ? SearchCursor.Next(asked, scope, cursor, page.Take(returned).Select(KeyOf).ToList(), ranking, text) : null;
         return new SearchOutcome(new SearchResponse(asked, cut.Passages, cut.Pointers, notes.Count == 0 ? null : notes), offset + rest.Count,
-            returned, next, page.Take(returned).Select(h => h.Item.SourceId).ToHashSet(StringComparer.Ordinal), problems);
+            returned, next, From(page.Take(returned).Select(h => h.Item.SourceId)), problems);
     }
 
     /// <summary>

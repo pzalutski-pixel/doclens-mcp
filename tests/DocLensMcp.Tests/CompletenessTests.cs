@@ -69,6 +69,27 @@ public sealed class CompletenessTests : IDisposable
         Reasons(await service.SearchAsync("heartbeats", null, null, CancellationToken.None)).Should().NotContain(r => r!.Contains("bad.md", StringComparison.Ordinal));
     }
 
+    /// <summary>
+    /// A search that says a word is in no document speaks of the whole corpus, so it tells of every document whose text could
+    /// not all be read, and of those of types that are not read: the word may stand there.
+    /// </summary>
+    [Fact]
+    public async Task ASearchThatMissesAWord_TellsOfWhateverCouldNotBeRead()
+    {
+        _corpus.WriteSource("docs/bad.md", "---\ntitle: Bad\n\n# Bad\n\nThe quokka's front matter never closes.\n");
+        _corpus.WriteSource("docs/more.mdx", "The numbat.\n");
+        using var service = await _corpus.LoadedAsync();
+
+        foreach (var query in new[] { "numbat", "heartbeats numbat" })
+        {
+            Reasons(await service.SearchAsync(query, null, null, CancellationToken.None)).Should()
+                .Contain(r => r!.StartsWith("corpus-wide: 1 source has format warnings", StringComparison.Ordinal) && r.EndsWith(": docs/bad.md", StringComparison.Ordinal))
+                .And.Contain(r => r!.Contains("doclens does not read: 1 .mdx", StringComparison.Ordinal));
+        }
+        Reasons(await service.SearchAsync("heartbeats", null, null, CancellationToken.None)).Should()
+            .NotContain(r => r!.StartsWith("corpus-wide: 1 ", StringComparison.Ordinal), "every word was found");
+    }
+
     /// <summary>A page tells of a document whose piece it shows, though another page of the same search holds the rest.</summary>
     [Fact]
     public async Task APageOfASearch_TellsOfTheDocumentsItShows()

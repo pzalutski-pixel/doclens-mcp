@@ -28,7 +28,7 @@ internal sealed class SearchOperation : ToolOperation
         new
         {
             name = "search",
-            description = "Search the corpus by words, spelling (misspellings corrected) and meaning: up to 8 passages, each piece whole and verbatim, then one-line pointers to more, which get reads by key. found: which of the three ranked the passage. status and date are the document's own; modified is the day its file was saved. tableHeader heads the table a passage starts in. Notes say what was left out or not found.",
+            description = "Search the corpus by words, spelling (misspellings corrected) and meaning: up to 8 passages, each a whole piece, then one-line pointers to more, which get reads by key. found: which of the three ranked the passage. status and date are the document's own; modified is the day its file was saved. tableHeader heads the table a passage starts in. Notes say what was left out or not found.",
             inputSchema = new
             {
                 type = "object",
@@ -74,13 +74,13 @@ internal sealed class SearchOperation : ToolOperation
         }
 
         // The page is sized to the answer it is written in, so it asks for the reasons an answer from its documents carries.
-        IReadOnlyList<string> Reasons(IReadOnlyCollection<string> documents) =>
-            Completeness.Build(exactOperation: false, verified, documents: documents).Reasons;
+        IReadOnlyList<string> Reasons(IReadOnlyCollection<string>? documents) =>
+            Completeness.Build(exactOperation: false, verified, wholeCorpus: documents == null, documents: documents).Reasons;
         // A next page is refused only when the corpus's text, and with it the ranking, changed since the cursor was issued.
         if (await _search.RunAsync(query, words, scope, pageSize, from, Reasons, budget.Token) is not { } outcome)
             return Invalid(Cursor.Stale(cursor!), Cursor.StaleHint);
         var meta = Completeness.Build(exactOperation: false, verified, outcome.Total, outcome.Returned, outcome.NextCursor,
-            outcome.Problems, documents: outcome.Documents);
+            outcome.Problems, wholeCorpus: outcome.Documents == null, documents: outcome.Documents);
         return Answer(outcome.Response, meta, "get", "map");
     }
 }
