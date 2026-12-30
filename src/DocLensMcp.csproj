@@ -79,6 +79,9 @@
          file to fetch. The tool packages hold these executables and the
          DocLensMcp package holds no code, so no package has a .snupkg. -->
     <DebugType>embedded</DebugType>
+    <!-- The build writes doclens.xml for its own analyzers (Directory.Build.props);
+         nothing references doclens as a library, so no one it ships to reads it. -->
+    <PublishDocumentationFile>false</PublishDocumentationFile>
   </PropertyGroup>
 
   <ItemGroup>
