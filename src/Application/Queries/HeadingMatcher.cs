@@ -5,7 +5,10 @@ namespace DocLensMcp.Application.Queries;
 /// <summary>How a caller's heading text finds the sections it names.</summary>
 internal static class HeadingMatcher
 {
-    /// <summary>The sections of the exact heading path first; else those of every path it is the trailing segment of (the last heading alone, or "Parent / Child").</summary>
+    /// <summary>
+    /// The sections of the exact heading path first; else those of every path it is the trailing segment of (the last heading
+    /// alone, or "Parent / Child").
+    /// </summary>
     public static List<DocumentSection> Match(IReadOnlyList<DocumentSection> sections, string heading)
     {
         var wanted = heading.Trim();

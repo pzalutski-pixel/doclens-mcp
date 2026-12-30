@@ -220,7 +220,8 @@ internal sealed class CompletenessPolicy
     private string? Misread(IReadOnlyList<string> ids, IReadOnlyCollection<string>? documents, string one, string many)
     {
         var told = documents == null ? ids : ids.Where(documents.Contains).ToList();
-        return told.Count == 0 ? null : $"{(documents == null ? CorpusWide : "")}{(told.Count == 1 ? one : $"{told.Count} {many}")}: {Named(told)}";
+        return told.Count == 0 ? null
+            : $"{(documents == null ? CorpusWide : "")}{(told.Count == 1 ? one : $"{told.Count} {many}")}: {Named(told)}";
     }
 
     private string Named(IReadOnlyList<string> ids)

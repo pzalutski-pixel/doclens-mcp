@@ -69,7 +69,10 @@ internal sealed class ContentResolver
             if (HeadingMatcher.Match(sections, parsed.Fragment!).Count > 0)
                 return OneSection(source, sections, parsed.Fragment!, parsed, cap);
             if (HeadingMatcher.Match(sections, parsed.HeadingPath).Count > 0)
-                return NotFound($"No piece @{position} under the heading '{QuotedText.Of(parsed.HeadingPath)}' in {QuotedText.Of(parsed.SourceId)}", sections);
+            {
+                return NotFound($"No piece @{position} under the heading '{QuotedText.Of(parsed.HeadingPath)}' in "
+                    + QuotedText.Of(parsed.SourceId), sections);
+            }
         }
         return OneSection(source, sections, parsed.HeadingPath, parsed, cap);
     }
@@ -78,7 +81,8 @@ internal sealed class ContentResolver
     {
         var id = Corpus.Keys.SourceId(source.Id);
         var cut = CitedText.Of(sections, headed: true).Cut(cap, id, source.Lines);
-        var data = new GetDocumentResponse(id, source.Title, source.Version, DocumentFacts.Of(source), SourceMetadataJson.Parse(source.Metadata),
+        var data = new GetDocumentResponse(id, source.Title, source.Version, DocumentFacts.Of(source),
+            SourceMetadataJson.Parse(source.Metadata),
             sections.Select(s => new DocumentSectionView(s.Path, s.Lines, s.Pieces.Count, s.Chars)).ToList(),
             cut.Text, cut.Shortfall != null, FailureOf(source));
         return new ResolvedContent(data, new[] { "search", "map" }, null, LeftOut(null, cut), source.Id);
@@ -124,7 +128,10 @@ internal sealed class ContentResolver
         return new ResolvedContent(data, new[] { "search", "get" }, null, LeftOut(ambiguity, cut), source.Id);
     }
 
-    /// <summary>The lines an answer gives of the <paramref name="lines"/> its key names: all of them, or, of a text that was cut, those it reaches.</summary>
+    /// <summary>
+    /// The lines an answer gives of the <paramref name="lines"/> its key names: all of them, or, of a text that was cut, those
+    /// it reaches.
+    /// </summary>
     private static LineRange? Given(LineRange? lines, TextCut cut) =>
         cut.Through is { } through && lines != null ? lines with { Last = through } : lines;
 

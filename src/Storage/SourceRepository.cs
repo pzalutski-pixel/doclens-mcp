@@ -43,7 +43,8 @@ internal sealed class SourceRepository : Repository
     public List<string> IdsWithFormatWarnings(IReadOnlyList<string> supported)
     {
         var (clause, args) = InList("$t", supported);
-        return Store.Query($"SELECT id FROM sources WHERE warnings IS NOT NULL AND content_type IN ({clause}) ORDER BY id", r => r.GetString(0), args);
+        return Store.Query($"SELECT id FROM sources WHERE warnings IS NOT NULL AND content_type IN ({clause}) ORDER BY id",
+            r => r.GetString(0), args);
     }
 
     public void TouchVerified(string id, string now) =>

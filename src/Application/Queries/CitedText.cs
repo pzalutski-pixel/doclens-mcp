@@ -36,7 +36,8 @@ internal sealed record CitedText(string Text, IReadOnlyList<(int First, int Last
 
     /// <summary>Lines <paramref name="range"/> of a file, whose lines are <paramref name="file"/>.</summary>
     public static CitedText Of(IReadOnlyList<string> file, LineRange range) =>
-        Joined(Enumerable.Range(range.First, range.Last - range.First + 1).Select(line => new Part("\n", file[line - 1], new[] { (line, line) })));
+        Joined(Enumerable.Range(range.First, range.Last - range.First + 1)
+            .Select(line => new Part("\n", file[line - 1], new[] { (line, line) })));
 
     private static IEnumerable<Part> PartsOf(DocumentSection section, bool headed)
     {
@@ -54,7 +55,10 @@ internal sealed record CitedText(string Text, IReadOnlyList<(int First, int Last
     private static Part PartOf(string joint, UnitRow piece) =>
         new(joint, piece.Text, SourceLines.Read(piece.Lines, piece.LineMap, piece.Text.Count(c => c == '\n') + 1));
 
-    /// <summary>The parts one after another, each after its joint but the first. A joint that ends no line puts the part's first line on the text's last.</summary>
+    /// <summary>
+    /// The parts one after another, each after its joint but the first. A joint that ends no line puts the part's first line
+    /// on the text's last.
+    /// </summary>
     private static CitedText Joined(IEnumerable<Part> parts)
     {
         var (text, lines) = (new StringBuilder(), new List<(int First, int Last)>());
@@ -85,7 +89,8 @@ internal sealed record CitedText(string Text, IReadOnlyList<(int First, int Last
     /// when it ends in text that cannot be traced, the file's last.
     /// </summary>
     public int? End(int? fileLines) =>
-        Lines.LastOrDefault(l => l.First != SourceLines.None).First == SourceLines.Untraced ? fileLines : Lines.Select(l => l.Last).DefaultIfEmpty().Max();
+        Lines.LastOrDefault(l => l.First != SourceLines.None).First == SourceLines.Untraced ? fileLines
+            : Lines.Select(l => l.Last).DefaultIfEmpty().Max();
 
     /// <summary>
     /// The text whole when it fits in <paramref name="cap"/> characters. Else as much of it as reading on from a line of the
@@ -124,15 +129,21 @@ internal sealed record CitedText(string Text, IReadOnlyList<(int First, int Last
         var inside = Fit(Text, from, cap);
         if (stop > 0 && (edge - from <= cap || inside == from))
             return new TextCut(Text[..stop], whole, Shortfall(Invariant($"stops after line {whole}"), whole));
-        var where = through == 0 ? "stops" : first == through ? Invariant($"stops inside line {through}") : Invariant($"stops inside lines {first}-{through}");
+        var where = through == 0 ? "stops"
+            : first == through ? Invariant($"stops inside line {through}")
+            : Invariant($"stops inside lines {first}-{through}");
         return new TextCut(Text[..inside], through == 0 ? null : through,
             Shortfall(where + Invariant($", leaving out {edge - inside} characters") + (cap < Most ? "; a larger maxChars gives more" : ""), through));
 
         string Shortfall(string stops, int given) => Invariant($"the text is cut at maxChars {cap}: it {stops}")
-            + (given > 0 && given < end ? $"; get {new SourceKey(id, null) { Lines = new LineRange(given + 1, end.Value) }.Format()} reads on" : "");
+            + (given > 0 && given < end
+                ? $"; get {new SourceKey(id, null) { Lines = new LineRange(given + 1, end.Value) }.Format()} reads on" : "");
     }
 
-    /// <summary>Where the characters of <paramref name="text"/> from <paramref name="from"/> on that end within the first <paramref name="cap"/> end.</summary>
+    /// <summary>
+    /// How far <paramref name="text"/> is read from <paramref name="from"/> on, one character as a reader sees it at a time,
+    /// without going past the first <paramref name="cap"/>.
+    /// </summary>
     private static int Fit(string text, int from, int cap)
     {
         var at = from;

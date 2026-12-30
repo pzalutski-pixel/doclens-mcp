@@ -39,15 +39,18 @@ internal sealed record SearchQueries(string Keyword, string? Fuzzy, IReadOnlyLis
 /// <summary>
 /// The corpus words a word the index does not hold was likely meant as. The index holds stems, so the word's stem is
 /// compared with the vocabulary's: within one edit for a stem of three to five letters and two for a longer one, and none
-/// for a shorter one, which is near too many. The closest come first, then the most widely held, then in ordinal order; at most <see cref="PerWord"/>, never a
-/// function word, each written as a word the index's tokenizer turns into that stem.
+/// for a shorter one, which is near too many. The closest come first, then the most widely held, then in ordinal order; at
+/// most <see cref="PerWord"/>, never a function word, each written as a word the index's tokenizer turns into that stem.
 /// </summary>
 internal static class Corrections
 {
     /// <summary>The most corrections one word is replaced by.</summary>
     public const int PerWord = 3;
 
-    /// <summary>How many edits from <paramref name="word"/>, as it is compared, what it was meant as may be; none from one too short to tell.</summary>
+    /// <summary>
+    /// How many edits from <paramref name="word"/>, as it is compared, what it was meant as may be; none from one too short to
+    /// tell.
+    /// </summary>
     public static int MaxEdits(string word) => word.Length < FtsQueryBuilder.MinLength ? 0 : word.Length <= 5 ? 1 : 2;
 
     /// <summary>The corrections of a word of at least three letters a to z, best first; none for any other word.</summary>

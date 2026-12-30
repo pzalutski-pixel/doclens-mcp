@@ -61,7 +61,10 @@ internal sealed record Section(string HeadingPath, string Text, int CharStart, i
     /// <summary>Where the section's heading starts in the normalized text, or -1 for a section with no heading.</summary>
     public int HeadingStart { get; init; } = -1;
 
-    /// <summary>The section's own heading as <see cref="HeadingLine"/> writes it, which says its level; empty for a section with no heading.</summary>
+    /// <summary>
+    /// The section's own heading as <see cref="HeadingLine"/> writes it, which says its level; empty for a section with no
+    /// heading.
+    /// </summary>
     public string Heading { get; init; } = "";
 
     /// <summary>A heading of <paramref name="level"/> as Markdown writes it on one line: <c>## Retries</c>.</summary>

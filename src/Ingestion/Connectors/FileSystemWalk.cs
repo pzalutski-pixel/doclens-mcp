@@ -23,7 +23,10 @@ internal sealed class FileSystemWalk
     private readonly ILog _log;
     private readonly List<string> _warnings = new();
 
-    /// <summary>The files no include glob claims, by id: every one until the walk finds a document, then those of a document type no format reads.</summary>
+    /// <summary>
+    /// The files no include glob claims, by id: every one until the walk finds a document, then those of a document type no
+    /// format reads.
+    /// </summary>
     private readonly List<string> _unclaimed = new();
 
     /// <summary>Whether the walk has found a document.</summary>

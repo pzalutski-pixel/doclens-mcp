@@ -59,7 +59,10 @@ internal sealed class SyncReporter
         return "the folder holds no documents" + (left.Count == 0 ? "" : ": " + string.Join("; ", left));
     }
 
-    /// <summary>What lies beside the documents that is a document too, of a type no format reads; null when nothing does, or there is no document.</summary>
+    /// <summary>
+    /// What lies beside the documents that is a document too, of a type no format reads; null when nothing does, or there is
+    /// no document.
+    /// </summary>
     private static string? UnreadTypes(SourceListing listing)
     {
         var files = listing.LeftOut.Sum(e => e.Files);

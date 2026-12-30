@@ -78,10 +78,13 @@ internal sealed class SourceLines
         if (end <= start)
             return null;
         var from = _lines.LineOf(start);
-        var lines = Enumerable.Range(from, _lines.LineOf(end - 1) - from + 1).Select(line => (First: _first[line], Last: _last[line])).ToList();
+        var lines = Enumerable.Range(from, _lines.LineOf(end - 1) - from + 1)
+            .Select(line => (First: _first[line], Last: _last[line])).ToList();
         if (Of(start, end) is { } range && !lines.Where((l, i) => l.First != None && l != (range.First + i, range.First + i)).Any())
             return null;
-        return string.Join(' ', lines.Select(l => l.First == Untraced ? "?" : l.First == l.Last ? Invariant($"{l.First}") : Invariant($"{l.First}-{l.Last}")));
+        return string.Join(' ', lines.Select(l => l.First == Untraced ? "?"
+            : l.First == l.Last ? Invariant($"{l.First}")
+            : Invariant($"{l.First}-{l.Last}")));
     }
 
     /// <summary>

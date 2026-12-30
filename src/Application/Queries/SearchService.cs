@@ -60,9 +60,9 @@ internal sealed class SearchService
     /// <summary>
     /// One page of a search in <paramref name="scope"/> for <paramref name="words"/>, the words of
     /// <paramref name="query"/>, in an answer whose envelope carries the <paramref name="reasons"/> of one from its
-    /// documents and the outcome's problems: the pieces of the ranking the search makes now that the pages before, which <paramref name="cursor"/>
-    /// marks, did not show. When the ranking moved since the page before while the corpus's text did not, the page says
-    /// so; null when both moved. The next page's cursor marks the pieces this page shows as well.
+    /// documents and the outcome's problems: the pieces of the ranking the search makes now that the pages before, which
+    /// <paramref name="cursor"/> marks, did not show. When the ranking moved since the page before while the corpus's text did
+    /// not, the page says so; null when both moved. The next page's cursor marks the pieces this page shows as well.
     /// </summary>
     public async Task<SearchOutcome?> RunAsync(string query, IReadOnlyList<string> words, Scope scope, int pageSize, SearchCursor? cursor,
         Func<IReadOnlyCollection<string>, IReadOnlyList<string>> reasons, CancellationToken cancellationToken)
@@ -111,7 +111,8 @@ internal sealed class SearchService
             .Concat(OfTheWords(words, scope, queries, lists, hits.Count)).ToList();
         // The notes the page opens with are sized as reasons are, and the cursor as it would be were every entry shown.
         var cut = SearchPage.Cut(entries,
-            SearchPage.Room(asked, reasons(documents.Keys).Concat(problems).Concat(lead), SearchCursor.MostCharacters(offset + page.Count)));
+            SearchPage.Room(asked, reasons(documents.Keys).Concat(problems).Concat(lead),
+                SearchCursor.MostCharacters(offset + page.Count)));
         var returned = cut.Passages.Count + cut.Pointers.Count;
         var notes = lead.Concat(cut.Notes).ToList();
         var next = returned < rest.Count ? SearchCursor.Next(asked, scope, cursor, page.Take(returned).Select(KeyOf).ToList(), ranking, text) : null;
