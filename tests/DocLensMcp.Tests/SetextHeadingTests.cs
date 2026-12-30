@@ -17,7 +17,8 @@ public sealed class SetextHeadingTests
         var document = Read("Retry policy\n============\n\nRetries back off.\n");
 
         document.Title.Should().Be("Retry policy");
-        document.Sections.Should().ContainSingle().Which.Should().Be(new Section("Retry policy", "Retries back off.", 27, 44) { HeadingStart = 0 });
+        document.Sections.Should().ContainSingle().Which.Should().Be(
+            new Section("Retry policy", "Retries back off.", 27, 44) { HeadingStart = 0, Heading = "# Retry policy" });
     }
 
     [Fact]

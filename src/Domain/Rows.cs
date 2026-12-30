@@ -24,13 +24,15 @@ internal sealed record SourceRow(string Id, string Connector, string? Uri, strin
 /// the index of the section it was cut from (<paramref name="SectionOrdinal"/>), its position under its
 /// heading path, counted from 1, which its key carries; the whitespace between it and the piece before it in
 /// its section (<paramref name="Joint"/>, empty for a section's first), its offsets in the normalized text,
-/// the lines of the file its own text and its whole section, heading included, occupy, or null when
-/// they cannot be traced, the label of the numbered list item it is a piece of (its number and first
+/// the lines of the file its text occupies, or null when they cannot be traced, and which of them each line of
+/// its text came from, or null when each is the one after the last (<paramref name="LineMap"/>), its section's own
+/// heading, which says its level, or empty for none, and the lines of the file the whole section, heading
+/// included, occupies, or null, the label of the numbered list item it is a piece of (its number and first
 /// words), or null when it is none, and the header row of the table it goes on with when that table was cut
 /// before it, or null.
 /// </summary>
 internal sealed record UnitPlace(int Ordinal, int SectionOrdinal, int Position, string Joint, int CharStart, int CharEnd,
-    LineRange? Lines, LineRange? SectionLines, string? Label, string? TableHeader);
+    LineRange? Lines, string? LineMap, string Heading, LineRange? SectionLines, string? Label, string? TableHeader);
 
 /// <summary>
 /// One stored piece. <paramref name="EmbedKey"/> is the hash of the text it is embedded from, its document's title,
@@ -38,10 +40,12 @@ internal sealed record UnitPlace(int Ordinal, int SectionOrdinal, int Position, 
 /// </summary>
 internal sealed record UnitRow(long Id, string SourceId, string HeadingPath, int Ordinal, string BodyHash,
     string Text, int CharStart, int CharEnd, int SectionOrdinal, int Position,
-    string Joint, LineRange? Lines, LineRange? SectionLines, string EmbedKey, string? Label, string? TableHeader)
+    string Joint, LineRange? Lines, string? LineMap, string Heading, LineRange? SectionLines, string EmbedKey, string? Label,
+    string? TableHeader)
 {
     /// <summary>Where the piece sits, as one value a fresh cut compares against.</summary>
-    public UnitPlace Place => new(Ordinal, SectionOrdinal, Position, Joint, CharStart, CharEnd, Lines, SectionLines, Label, TableHeader);
+    public UnitPlace Place => new(Ordinal, SectionOrdinal, Position, Joint, CharStart, CharEnd, Lines, LineMap, Heading, SectionLines, Label,
+        TableHeader);
 }
 
 /// <summary>

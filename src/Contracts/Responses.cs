@@ -129,9 +129,10 @@ internal sealed record GetDocumentResponse(
     SourceFailureView? Failure);
 
 /// <summary>
-/// One piece by its key: its document, key and heading path, the lines of the file it occupies, what is known of its
-/// document, the header row of the table it goes on with when that table was cut before it (omitted otherwise), its
-/// text, and the heading paths a key's heading matched when it matched more than one.
+/// One piece by its key: its document, key and heading path, the lines of the file its text here holds, what is known of
+/// its document, the header row of the table it goes on with when that table was cut before it (omitted otherwise), its
+/// text, whether that stops before the piece does, and the heading paths a key's heading matched when it matched more than
+/// one.
 /// </summary>
 internal sealed record GetPieceResponse(
     [property: Identifier] string Source,
@@ -159,10 +160,11 @@ internal sealed record GetLinesResponse(
     bool Truncated);
 
 /// <summary>
-/// One section by its key: its document, key and heading path, the lines of the file it occupies from its
-/// heading on, what is known of its document, its pieces (their keys are its key with @ and each position from
-/// <paramref name="FirstPiece"/> on, one for each of <paramref name="Pieces"/>), its text (its pieces joined as the
-/// document joins them), and the heading paths a key's heading matched when it matched more than one section.
+/// One section by its key, with the sections under its heading: its document, key and heading path, the lines of the file
+/// given, from its heading on, what is known of its document, its own pieces (their keys are its key with @ and each
+/// position from <paramref name="FirstPiece"/> on, one for each of <paramref name="Pieces"/>), the text under its heading as
+/// the document has it, its subsections with their headings, whether that stops before the last of them does, and the
+/// heading paths a key's heading matched when it matched sections not given.
 /// </summary>
 internal sealed record GetSectionResponse(
     [property: Identifier] string Source,

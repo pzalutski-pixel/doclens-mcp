@@ -81,14 +81,14 @@ public sealed class CompletenessPolicyTests : IAsyncLifetime
     {
         // get retrieves exactly and qualifies an answer that shows one of several sections: the
         // ranked-search reason must never be stated, so the policy never states it on this path.
-        var meta = _policy.ForExactRetrieval(verifiedThisQuery: true, "the heading names 2 sections; the first of them is shown");
+        var meta = _policy.ForExactRetrieval(verifiedThisQuery: true, new[] { "the heading names 2 sections; the first of them is shown" });
 
         meta.Completeness.Should().Be(Completeness.BestEffort, "an answer that shows one of several is never complete");
         meta.Reasons.Should().Equal("the heading names 2 sections; the first of them is shown");
 
         // The corpus-level reasons still follow the caller's, in that order.
         _tools.Store.Execute("UPDATE sources SET failure = 'IOException: gone' WHERE id = 'notes/glossary.md'").Should().Be(1);
-        _policy.ForExactRetrieval(true, "the first is shown").Reasons.Should().Equal(
+        _policy.ForExactRetrieval(true, new[] { "the first is shown" }).Reasons.Should().Equal(
             "the first is shown",
             "corpus-wide: 1 source could not be read in the last sync: notes/glossary.md");
     }

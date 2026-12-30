@@ -66,14 +66,14 @@ internal sealed class CompletenessPolicy
     }
 
     /// <summary>
-    /// The contract of a tool whose retrieval is exact but whose answer is qualified anyway, such as get
-    /// answering the first of several sections a key names. The caller's reason leads, the corpus's
-    /// follow, and it is never complete.
+    /// The contract of get, whose retrieval is exact but whose answer may still leave out part of what its key names:
+    /// <paramref name="leftOut"/>, one reason each, leads, the corpus's reasons follow, and with any of them it is not complete.
     /// </summary>
-    public ResponseMetadata ForExactRetrieval(bool verifiedThisQuery, string reason)
+    public ResponseMetadata ForExactRetrieval(bool verifiedThisQuery, IReadOnlyList<string> leftOut)
     {
         var built = Build(exactOperation: true, verifiedThisQuery);
-        return built with { Completeness = Completeness.BestEffort, Reasons = built.Reasons.Prepend(reason).ToArray() };
+        return leftOut.Count == 0 ? built
+            : built with { Completeness = Completeness.BestEffort, Reasons = leftOut.Concat(built.Reasons).ToArray() };
     }
 
     /// <summary>

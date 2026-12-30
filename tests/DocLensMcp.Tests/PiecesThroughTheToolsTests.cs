@@ -5,7 +5,7 @@ namespace DocLensMcp.Tests;
 
 /// <summary>
 /// Pieces as an agent meets them: search names a piece by its key, get resolves a piece key, a section
-/// key (its pieces joined) and a heading that itself ends in @ and a number, map gives each heading's
+/// key (its pieces joined, and the sections under it) and a heading that itself ends in @ and a number, map gives each heading's
 /// lines and piece count, and a sync matches pieces by key and text, so an edit rewrites only the
 /// pieces it changed. docs/long.md's lines are counted by hand: the heading on 1, the paragraphs on 3,
 /// 5, 7, 9 and 11, the second heading on 13 and its text on 15.
@@ -69,14 +69,14 @@ public sealed class PiecesThroughTheToolsTests : IDisposable
     }
 
     [Fact]
-    public async Task Get_ASectionKey_IsItsPiecesJoined()
+    public async Task Get_ASectionKey_IsItsPiecesJoined_AndWhatIsUnderIt()
     {
         using var tools = await LoadedAsync(Paragraphs());
 
         var section = await Get(tools, "docs/long.md#Long");
 
-        section["text"]!.Value<string>().Should().Be(string.Join("\n\n", Paragraphs()), "the section reads as the file does");
-        LinesOf(section).Should().Be((1, 11));
+        section["text"]!.Value<string>().Should().Be(string.Join("\n\n", Paragraphs()) + "\n\n## Tail\n\nTail text.", "the section reads as the file does");
+        LinesOf(section).Should().Be((1, 15));
         section["firstPiece"]!.Value<int>().Should().Be(1);
         section["pieces"]!.Value<int>().Should().Be(3);
         (await Get(tools, "docs/long.md"))["text"]!.Value<string>().Should().Be(

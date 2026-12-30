@@ -30,7 +30,7 @@ public sealed class FrontMatterTests
         document.Metadata.Should().Equal(new Dictionary<string, string> { ["owner"] = "hr" });
         document.Sections.Should().Equal(
             new Section("", "Staff get 25 days.", 56, 74),
-            new Section("Carry-over", "Five days carry over.", 91, 112) { HeadingStart = 76 });
+            new Section("Carry-over", "Five days carry over.", 91, 112) { HeadingStart = 76, Heading = "## Carry-over" });
         document.NormalizedText[56..74].Should().Be("Staff get 25 days.", "spans index into the text the format returns, the whole file");
         document.Warnings.Should().BeEmpty();
     }
@@ -175,7 +175,7 @@ public sealed class FrontMatterTests
         document.Title.Should().Be("Leave");
         document.Status.Should().BeNull();
         document.Metadata.Should().BeEmpty();
-        document.Sections.Should().Equal(new Section("Leave", "---\n\nBody.", 9, 19) { HeadingStart = 0 });
+        document.Sections.Should().Equal(new Section("Leave", "---\n\nBody.", 9, 19) { HeadingStart = 0, Heading = "# Leave" });
     }
 
     // ---- front matter only where it is front matter ---------------------

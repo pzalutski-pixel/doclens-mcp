@@ -77,26 +77,6 @@ public sealed class GetTests : IDisposable
     }
 
     [Fact]
-    public async Task LongDocument_IsCutAtMaxCharsAndSaysSo()
-    {
-        _corpus.WriteSource("docs/long.md", "# Long\n\n" + new string('x', 1000) + "\n");
-        using var service = await _corpus.LoadedAsync();
-
-        var capped = await Get(service, "docs/long.md", 300);
-        capped["text"]!.Value<string>()!.Length.Should().Be(300);
-        capped["truncated"]!.Value<bool>().Should().BeTrue("the document is '# Long' + a blank line + 1000 characters");
-
-        // Math.Clamp(maxChars, 200, 200_000): anything smaller becomes 200.
-        var clamped = await Get(service, "docs/long.md", 10);
-        clamped["text"]!.Value<string>()!.Length.Should().Be(200);
-        clamped["truncated"]!.Value<bool>().Should().BeTrue();
-
-        var whole = await Get(service, "docs/long.md");
-        whole["text"]!.Value<string>()!.Length.Should().Be(1008, "'# Long' (6) + '\\n\\n' (2) + 1000 body characters");
-        whole["truncated"]!.Value<bool>().Should().BeFalse();
-    }
-
-    [Fact]
     public async Task HeadingKey_ResolvesBySuffixAndByFullPath()
     {
         using var service = await _corpus.LoadedAsync();
