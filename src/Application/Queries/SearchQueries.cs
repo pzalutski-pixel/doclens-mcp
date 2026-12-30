@@ -2,39 +2,37 @@ using DocLensMcp.Storage;
 
 namespace DocLensMcp.Application.Queries;
 
+/// <summary>A word of a question the index holds in no form, and the FTS5 terms the lists look for in its place.</summary>
+internal sealed record MissingWord(string Word, IReadOnlyList<string> Terms);
+
 /// <summary>
 /// The FTS5 queries one search runs, written against the open index. <see cref="Keyword"/> asks for each word as written:
 /// a word the index holds matches its stem alone, since a prefix of a stem would add only longer words that merely begin
 /// with it (<c>organ</c> for <c>organization</c>), and a word of three or more letters it does not hold matches as a
 /// prefix (<c>config</c> for <c>configuration</c>), the one way such a word can match. <see cref="Fuzzy"/> is the same
 /// query with every word of the letters a to z the index does not hold replaced by its <see cref="Corrections"/>; it is
-/// null when no word has a correction, as when the index holds every word.
+/// null when no word has a correction, as when the index holds every word. <see cref="Missing"/> are the words of three or
+/// more letters it does not hold, in the question's order.
 /// </summary>
-internal sealed record SearchQueries(string Keyword, string? Fuzzy)
+internal sealed record SearchQueries(string Keyword, string? Fuzzy, IReadOnlyList<MissingWord> Missing)
 {
     /// <summary>
-    /// The queries for <paramref name="words"/>; the fuzzy one only when <paramref name="fuzzy"/> asks for it. A word is
-    /// looked up in the index once, and the vocabulary is read only when a word may need correcting.
+    /// The queries for <paramref name="words"/>, each once; the fuzzy one only when <paramref name="fuzzy"/> asks for it. A
+    /// word is looked up in the index once, and the vocabulary is read only when a word may need correcting.
     /// </summary>
     public static SearchQueries For(IReadOnlyList<string> words, UnitRepository units, bool fuzzy)
     {
-        var missing = words
-            .Where(w => w.Length >= FtsQueryBuilder.MinLength && !units.AnyMatch(FtsQueryBuilder.Term(w)))
-            .ToHashSet(StringComparer.Ordinal);
-        var asWritten = words.Select(w => FtsQueryBuilder.Term(w, prefix: missing.Contains(w))).ToList();
-        var keyword = FtsQueryBuilder.AnyOf(asWritten);
-
-        var correctable = fuzzy ? words.Where(w => missing.Contains(w) && Vocabulary.IsLetters(w)).ToList() : new List<string>();
-        if (correctable.Count == 0)
-            return new SearchQueries(keyword, null);
-        var vocabulary = units.Vocabulary();
-        var corrected = correctable.ToDictionary(w => w, w => Corrections.For(w, vocabulary), StringComparer.Ordinal);
-        if (corrected.Values.All(c => c.Count == 0))
-            return new SearchQueries(keyword, null);
-        var terms = words.SelectMany((w, i) => corrected.TryGetValue(w, out var c) && c.Count > 0
-            ? c.Select(word => FtsQueryBuilder.Term(word))
-            : new[] { asWritten[i] });
-        return new SearchQueries(keyword, FtsQueryBuilder.AnyOf(terms.Distinct(StringComparer.Ordinal)));
+        var missing = words.Where(w => w.Length >= FtsQueryBuilder.MinLength && !units.AnyMatch(FtsQueryBuilder.Term(w))).ToList();
+        var asWritten = words.ToDictionary(w => w, w => FtsQueryBuilder.Term(w, prefix: missing.Contains(w)), StringComparer.Ordinal);
+        var correctable = fuzzy ? missing.Where(Vocabulary.IsLetters).ToList() : new List<string>();
+        var vocabulary = correctable.Count == 0 ? null : units.Vocabulary();
+        var corrected = correctable.Select(w => (Word: w, Terms: Corrections.For(w, vocabulary!).Select(c => FtsQueryBuilder.Term(c)).ToArray()))
+            .Where(c => c.Terms.Length > 0).ToDictionary(c => c.Word, c => c.Terms, StringComparer.Ordinal);
+        return new SearchQueries(
+            FtsQueryBuilder.AnyOf(words.Select(w => asWritten[w])),
+            corrected.Count == 0 ? null
+                : FtsQueryBuilder.AnyOf(words.SelectMany(w => corrected.GetValueOrDefault(w, new[] { asWritten[w] })).Distinct(StringComparer.Ordinal)),
+            missing.Select(w => new MissingWord(w, corrected.GetValueOrDefault(w, Array.Empty<string>()).Prepend(asWritten[w]).ToList())).ToList());
     }
 }
 

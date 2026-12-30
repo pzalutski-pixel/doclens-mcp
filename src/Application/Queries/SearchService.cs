@@ -1,4 +1,3 @@
-using System.Globalization;
 using DocLensMcp.Contracts;
 using DocLensMcp.Storage;
 
@@ -105,29 +104,32 @@ internal sealed class SearchService
             .Select(h => new SearchPassage(KeyOf(h), h.Item.Label, h.Item.TableHeader, h.Item.Lines,
                 DocumentFacts.Of(documents[h.Item.SourceId]), h.Found, texts[h.Item.Id]))
             .ToList();
-        var lead = moved ? new[] { Moved(offset) } : Array.Empty<string>();
-        // The page's own note on a moved ranking is sized as a reason is, and the cursor as it would be were every entry shown.
+        var lead = (moved ? new[] { SearchNotes.Moved(offset) } : Array.Empty<string>())
+            .Concat(OfTheWords(words, queries, lists, hits.Count)).ToList();
+        // The notes the page opens with are sized as reasons are, and the cursor as it would be were every entry shown.
         var cut = SearchPage.Cut(entries,
             SearchPage.Room(asked, reasons.Concat(problems).Concat(lead), SearchCursor.MostCharacters(offset + page.Count)));
         var returned = cut.Passages.Count + cut.Pointers.Count;
-        var notes = hits.Count == 0 ? new[] { NothingMatches() } : lead.Concat(cut.Notes).ToArray();
+        var notes = lead.Concat(cut.Notes).ToList();
         var next = returned < rest.Count ? SearchCursor.Next(cursor, page.Take(returned).Select(KeyOf).ToList(), ranking, text) : null;
-        return new SearchOutcome(new SearchResponse(asked, cut.Passages, cut.Pointers, notes.Length == 0 ? null : notes), offset + rest.Count,
+        return new SearchOutcome(new SearchResponse(asked, cut.Passages, cut.Pointers, notes.Count == 0 ? null : notes), offset + rest.Count,
             returned, next, problems);
     }
 
     /// <summary>
-    /// What a page says when the ranking moved since the page before though no document's text changed, which leaves out
-    /// the <paramref name="shown"/> pieces the pages before showed.
+    /// What the page says of the question's <paramref name="words"/>: that nothing was found, or nothing but by meaning, and
+    /// else which of them no document holds. With the word list not run, nothing is known of them.
     /// </summary>
-    private static string Moved(int shown) =>
-        "the ranking moved since the page before, as pieces gained vectors or the reranker ran differently, though no document's "
-        + "text changed; this page goes on from the ranking as it is now, leaving out "
-        + (shown == 1 ? "the piece the page before showed" : $"the {shown.ToString(CultureInfo.InvariantCulture)} pieces the pages before showed")
-        + ", so none shows twice";
-
-    /// <summary>What an answer that found nothing says: no piece holds any of its words, or, with fuzzy search on, a word near one.</summary>
-    private string NothingMatches() => _weights.Fuzzy > 0
-        ? "nothing matches the query: no piece holds any of its words, or a word near one of them"
-        : "nothing matches the query: no piece holds any of its words";
+    private IEnumerable<string> OfTheWords(IReadOnlyList<string> words, SearchQueries queries, List<RankedList<UnitHit>> lists, int found)
+    {
+        var told = words.All(FtsQueryBuilder.CanBeMissed);
+        if (found == 0)
+            yield return SearchNotes.Nothing(told, spelling: _weights.Fuzzy > 0);
+        else if (_weights.Keyword <= 0)
+            yield break;
+        else if (told && lists.All(l => l.Name == Meaning || l.Ranked.Count == 0))
+            yield return SearchNotes.OnlyByMeaning;
+        else if (SearchNotes.Missing(queries.Missing, Corpus.Units.WrittenForm) is { } missing)
+            yield return missing;
+    }
 }

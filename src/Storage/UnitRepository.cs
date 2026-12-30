@@ -164,6 +164,22 @@ internal sealed class UnitRepository : Repository
     public bool AnyMatch(string ftsQuery) =>
         Store.Scalar<long>("SELECT EXISTS (SELECT 1 FROM units_fts WHERE units_fts MATCH $q)", ("$q", ftsQuery)) == 1;
 
+    /// <summary>The first match of an FTS5 term as the first piece holding it writes it, in lower case; null when no piece matches.</summary>
+    public string? WrittenForm(string term)
+    {
+        // Two code points Unicode sets apart for a program's own use, never for text.
+        const char Open = '\uFDD0', Close = '\uFDD1';
+        var marked = Store.Scalar<string>("""
+            SELECT highlight(units_fts, 0, $open, $close) || char(10) || highlight(units_fts, 1, $open, $close) || char(10)
+                || highlight(units_fts, 2, $open, $close)
+            FROM units_fts WHERE units_fts MATCH $q LIMIT 1
+            """, ("$q", term), ("$open", Open.ToString()), ("$close", Close.ToString()));
+        if (marked == null)
+            return null;
+        var start = marked.IndexOf(Open) + 1;
+        return marked[start..marked.IndexOf(Close, start)].ToLowerInvariant();
+    }
+
     /// <summary>
     /// The full-text index's stems made of the letters a to z, each with how many pieces hold it. Reading them reads
     /// the whole index, so they are read once and again only after the index has taken a write, from any process, or the
