@@ -155,7 +155,7 @@ public sealed class SourceLinesTests
     [Theory]
     [InlineData("One.\nTwo.\n\nThree.\n", null, "1 2 3 4")]
     [InlineData("One.\n\n\n\nTwo.\nThree.\n", "1 0 5 6", "1 0 5 6")]
-    [InlineData("<p>One <b>two\nthree</b></p>\n<ul><li>Four</li>\n<li></li></ul>", "1 2 0 3 0 0", "1 2 0 3 0 0")]
+    [InlineData("<p>One <b>two\nthree</b></p>\n<ul><li>Four</li>\n<li></li></ul>", "1 2 0 3 0", "1 2 0 3 0")]
     [InlineData("<p>One.</p>\n\n\n<pre>two\nthree</pre>", null, "1 2 3 4 5 0")]
     [InlineData("<p>One.</p>\n<p>Two&#10;three.</p>\n<p>Four.</p>", "1 0 ? ? 0 3", "1 0 -1 -1 0 3")]
     public void WhichLineEachLineCameFrom_IsReadBackAsItWasWritten(string file, string? map, string lines)
