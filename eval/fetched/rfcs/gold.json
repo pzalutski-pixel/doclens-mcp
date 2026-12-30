@@ -8,7 +8,9 @@
         { "kind": "misspelled", "text": "If a struct has two feilds with destructers, which one runs frist?" }
       ],
       "answers": [
-        { "document": "text/1857-stabilize-drop-order.md", "quote": "Struct fields are dropped in the same order as they are declared." }
+        { "document": "text/1857-stabilize-drop-order.md", "quote": "Struct fields are dropped in the same order as they are declared." },
+        { "document": "text/1857-stabilize-drop-order.md", "quote": "we will first execute the user's code and then drop all the fields (in the given order)" },
+        { "document": "text/1857-stabilize-drop-order.md", "quote": "(fields are dropped in FIFO order instead of LIFO)" }
       ]
     },
     {
@@ -21,7 +23,8 @@
       "answers": [
         { "document": "text/1513-less-unwinding.md", "quote": "`abort` - this will implement that `-Z no-landing-pads` does today" },
         { "document": "text/1513-less-unwinding.md", "quote": "Stabilize the `-Z no-landing-pads` flag under the name `-C panic=strategy`" },
-        { "document": "text/1513-less-unwinding.md", "quote": "`-C panic` which will configure how unwinding-related code is generated." }
+        { "document": "text/1513-less-unwinding.md", "quote": "`-C panic` which will configure how unwinding-related code is generated." },
+        { "document": "text/1513-less-unwinding.md", "quote": "If any crate in the DAG is compiled with `-C panic=abort`, then `panic_abort` will be injected." }
       ]
     },
     {
@@ -57,7 +60,8 @@
         { "kind": "misspelled", "text": "Can the top-levle Cargo.toml of a workspce leave out the pakage section?" }
       ],
       "answers": [
-        { "document": "text/1525-cargo-workspace.md", "quote": "Cargo will now allow for \"virtual manifest\" files." }
+        { "document": "text/1525-cargo-workspace.md", "quote": "Cargo will now allow for \"virtual manifest\" files." },
+        { "document": "text/1525-cargo-workspace.md", "quote": "these crates can all join the same workspace via a `Cargo.toml` file at the root looking like:" }
       ]
     },
     {
@@ -68,8 +72,7 @@
         { "kind": "misspelled", "text": "How can I keep interger overflw detection on in an optimised biuld?" }
       ],
       "answers": [
-        { "document": "text/1535-stable-overflow-checks.md", "quote": "Users can use the `-C overflow-checks` flag from their Cargo config to turn on overflow checks for an entire application." },
-        { "document": "text/1535-stable-overflow-checks.md", "quote": "Stabilize the `-C overflow-checks` command line argument." }
+        { "document": "text/1535-stable-overflow-checks.md", "quote": "Users can use the `-C overflow-checks` flag from their Cargo config to turn on overflow checks for an entire application." }
       ]
     },
     {
@@ -92,7 +95,8 @@
         { "kind": "misspelled", "text": "What wins if I decalre a function with the same name as somthing a glob improt brings in?" }
       ],
       "answers": [
-        { "document": "text/1560-name-resolution.md", "quote": "An explicit name may shadow an implicit name without causing a name resolution error." }
+        { "document": "text/1560-name-resolution.md", "quote": "An explicit name may shadow an implicit name without causing a name resolution error." },
+        { "document": "text/1561-macro-naming.md", "quote": "an explicitly declared macro would shadow a glob-imported macro with the same name" }
       ]
     },
     {
@@ -127,7 +131,8 @@
       ],
       "answers": [
         { "document": "text/1696-discriminant.md", "quote": "Add a function that extracts the discriminant from an enum variant as a comparable, hashable, printable, but (for now) opaque and unorderable type." },
-        { "document": "text/1696-discriminant.md", "quote": "a free function `fn discriminant<T>(v: &T) -> Discriminant<T>` are added to `std::mem`" }
+        { "document": "text/1696-discriminant.md", "quote": "a free function `fn discriminant<T>(v: &T) -> Discriminant<T>` are added to `std::mem`" },
+        { "document": "text/1696-discriminant.md", "quote": "This can be used to compare enums that carry data, while disregarding /// the actual data:" }
       ]
     },
     {
@@ -149,7 +154,8 @@
         { "kind": "misspelled", "text": "How do I link the C runtme staticaly so users don't need to instal a redistributable?" }
       ],
       "answers": [
-        { "document": "text/1721-crt-static.md", "quote": "A new `target-feature` flag will now be supported by the compiler for relevant targets: `crt-static`." }
+        { "document": "text/1721-crt-static.md", "quote": "A new `target-feature` flag will now be supported by the compiler for relevant targets: `crt-static`." },
+        { "document": "text/1721-crt-static.md", "quote": "an example of compiling for MSVC and linking statically to the C runtime would look like:" }
       ]
     },
     {
@@ -174,7 +180,9 @@
       "answers": [
         { "document": "text/1758-repr-transparent.md", "quote": "Extend the existing `#[repr]` attribute on newtypes with a `transparent` option specifying that the type representation is the representation of its only field." },
         { "document": "text/1758-repr-transparent.md", "quote": "This structure will still have the same representation as a raw `f64` value." },
-        { "document": "text/1758-repr-transparent.md", "quote": "functions returning a structure with a single `f64` field return nothing and take a pointer to be filled with the return value" }
+        { "document": "text/1758-repr-transparent.md", "quote": "functions returning a structure with a single `f64` field return nothing and take a pointer to be filled with the return value" },
+        { "document": "text/1758-repr-transparent.md", "quote": "// Incorrect: the wrapped value on ARM64 is indirectly returned" },
+        { "document": "text/1758-repr-transparent.md", "quote": "The representation of a transparent wrapper is the representation of its only non-zero-sized field, transitively:" }
       ]
     },
     {
@@ -199,7 +207,9 @@
       "answers": [
         { "document": "text/1845-shared-from-slice.md", "quote": "This is an RFC to add the APIs: `From<&[T]> for Rc<[T]>`" },
         { "document": "text/1845-shared-from-slice.md", "quote": "This especially applies to *controllable* [string interning]" },
-        { "document": "text/1845-shared-from-slice.md", "quote": "let rc: Rc<str> = Rc::from(slice);" }
+        { "document": "text/1845-shared-from-slice.md", "quote": "let rc: Rc<str> = Rc::from(slice);" },
+        { "document": "text/1845-shared-from-slice.md", "quote": "/// let rc: Rc<str> = slice.into();" },
+        { "document": "text/1845-shared-from-slice.md", "quote": "// Cache the slices: let rc_first = cache_str(&mut set, first);" }
       ]
     },
     {
@@ -211,7 +221,8 @@
       ],
       "answers": [
         { "document": "text/1849-non-static-type-id.md", "quote": "This means a type id for `SomeStruct<'a, 'b>` will be the same as `SomeStruct<'b, 'a>`, even though they're different types." },
-        { "document": "text/1849-non-static-type-id.md", "quote": "it's unsound for type-checking and can't be used to produce something like a lifetime parameterised `Any` trait" }
+        { "document": "text/1849-non-static-type-id.md", "quote": "`type_id` doesn't consider concrete lifetimes" },
+        { "document": "text/1849-non-static-type-id.md", "quote": "specifically designed ignore concrete lifetimes, like `type_id` does now" }
       ]
     },
     {
@@ -222,7 +233,8 @@
         { "kind": "misspelled", "text": "How does ? trun one eror type into the one my function retruns?" }
       ],
       "answers": [
-        { "document": "text/1859-try-trait.md", "quote": "if an error occurs, we will wind up returning `F::from(err)`, where `err` is the actual error" }
+        { "document": "text/1859-try-trait.md", "quote": "if an error occurs, we will wind up returning `F::from(err)`, where `err` is the actual error" },
+        { "document": "text/1859-try-trait.md", "quote": "Specifically, the value `X::from_error(From::from(e))` /// is returned, where `X` is the return type of the enclosing function." }
       ]
     },
     {
@@ -235,7 +247,9 @@
       "answers": [
         { "document": "text/1860-manually-drop.md", "quote": "Inhibits compiler from automatically calling `T`’s destructor." },
         { "document": "text/1860-manually-drop.md", "quote": "The lang item will be treated specially by the compiler to not emit any drop glue for this type." },
-        { "document": "text/1860-manually-drop.md", "quote": "as the solution to the desire of explicit control of the order in which the structure fields gets dropped" }
+        { "document": "text/1860-manually-drop.md", "quote": "as the solution to the desire of explicit control of the order in which the structure fields gets dropped" },
+        { "document": "text/1857-stabilize-drop-order.md", "quote": "you can make the fields into `Option` and have a custom drop that calls take()" },
+        { "document": "text/1860-manually-drop.md", "quote": "It is proposed that this pattern would become idiomatic for structures where fields must be dropped in a particular order." }
       ]
     },
     {
@@ -259,7 +273,9 @@
       ],
       "answers": [
         { "document": "text/1869-eprintln.md", "quote": "These are exactly the same as `print!` and `println!`, respectively, except that they write to standard error instead of standard output." },
-        { "document": "text/1869-eprintln.md", "quote": "except that both of them write to standard error instead of standard output" }
+        { "document": "text/1869-eprintln.md", "quote": "except that both of them write to standard error instead of standard output" },
+        { "document": "text/1869-eprintln.md", "quote": "Conventionally, standard output should receive the primary output and standard error should receive status reports." },
+        { "document": "text/1869-eprintln.md", "quote": "all such cases should be changed to use `eprintln!` instead" }
       ]
     },
     {
@@ -306,8 +322,7 @@
       "answers": [
         { "document": "text/1937-ques-in-main.md", "quote": "This enables the use of `?` in `main`." },
         { "document": "text/1937-ques-in-main.md", "quote": "it is guaranteed to write diagnostics to `io::stderr` that include the `Display` text for the object it is passed" },
-        { "document": "text/1937-ques-in-main.md", "quote": "print_diagnostics_for_error(err); EXIT_FAILURE" },
-        { "document": "text/1937-ques-in-main.md", "quote": "simple programs that can fail don't need to do anything special" }
+        { "document": "text/1937-ques-in-main.md", "quote": "print_diagnostics_for_error(err); EXIT_FAILURE" }
       ]
     },
     {
@@ -330,7 +345,8 @@
       ],
       "answers": [
         { "document": "text/1940-must-use-functions.md", "quote": "If a semicolon discards the result of a function or method tagged with `#[must_use]`, the compiler will emit a lint message" },
-        { "document": "text/1940-must-use-functions.md", "quote": "to make the compiler lint when a call to such a function is ignored" }
+        { "document": "text/1940-must-use-functions.md", "quote": "to make the compiler lint when a call to such a function is ignored" },
+        { "document": "text/1940-must-use-functions.md", "quote": "the compiler will print an error if a semicolon ever throws away a value of that type" }
       ]
     },
     {
@@ -355,7 +371,8 @@
       "answers": [
         { "document": "text/1951-expand-impl-trait.md", "quote": "This RFC proposes to allow `impl Trait` to be used in argument position, with \"universal\" (aka generics-style) semantics." },
         { "document": "text/1951-expand-impl-trait.md", "quote": "Expand `impl Trait` to allow use in arguments, where it behaves like an anonymous generic parameter." },
-        { "document": "text/1951-expand-impl-trait.md", "quote": "This RFC proposes to allow `impl Trait` in function arguments, in addition to return position, with the `any Trait` semantics" }
+        { "document": "text/1951-expand-impl-trait.md", "quote": "This RFC proposes to allow `impl Trait` in function arguments, in addition to return position, with the `any Trait` semantics" },
+        { "document": "text/1951-expand-impl-trait.md", "quote": "the caller picks the value of `x` and so picks the type for `impl Foo`" }
       ]
     },
     {
@@ -378,10 +395,9 @@
         { "kind": "misspelled", "text": "How do I test a locl fix to a crate that is deep in my dependancy graph?" }
       ],
       "answers": [
-        { "document": "text/1969-cargo-prepublish.md", "quote": "[patch.crates-io] xml-rs = { path = \"path/to/fork\" }" },
+        { "document": "text/1969-cargo-prepublish.md", "quote": "xml-rs = { path = \"path/to/fork\" }" },
         { "document": "text/1969-cargo-prepublish.md", "quote": "The listed dependencies have the same syntax as the normal `[dependencies]` section, but they must all come form a different source than the source being patched." },
-        { "document": "text/1969-cargo-prepublish.md", "quote": "that version's been replaced with our local copy" },
-        { "document": "text/1969-cargo-prepublish.md", "quote": "Sources can be have their existing versions of crates replaced with different copies" }
+        { "document": "text/1969-cargo-prepublish.md", "quote": "that version's been replaced with our local copy" }
       ]
     },
     {
@@ -461,7 +477,9 @@
       ],
       "answers": [
         { "document": "text/2005-match-ergonomics.md", "quote": "Under this RFC, matching a reference with a _non-reference pattern_, would shift the default binding mode to `ref` or `ref mut`." },
-        { "document": "text/2005-match-ergonomics.md", "quote": "If the reference encountered is `&val`, set the default binding mode to `ref`." }
+        { "document": "text/2005-match-ergonomics.md", "quote": "If the reference encountered is `&val`, set the default binding mode to `ref`." },
+        { "document": "text/2005-match-ergonomics.md", "quote": "`p` is read as `ref p` and given // type `&i32`." },
+        { "document": "text/2005-match-ergonomics.md", "quote": "// `y` is dereferenced, and `a` is bound like `ref a`." }
       ]
     },
     {
@@ -473,7 +491,8 @@
       ],
       "answers": [
         { "document": "text/2008-non-exhaustive.md", "quote": "Adding this hint to enums will force downstream crates to add a wildcard arm to `match` statements, ensuring that adding new variants is not a breaking change." },
-        { "document": "text/2008-non-exhaustive.md", "quote": "Outside the crate that defines the enum, users should be required to add a wildcard arm to ensure forward-compatibility" }
+        { "document": "text/2008-non-exhaustive.md", "quote": "Outside the crate that defines the enum, users should be required to add a wildcard arm to ensure forward-compatibility" },
+        { "document": "text/2008-non-exhaustive.md", "quote": "A lot of crates take advantage of `#[doc(hidden)]` variants to tell users that they should add a wildcard branch to matches." }
       ]
     },
     {
@@ -496,7 +515,8 @@
       ],
       "answers": [
         { "document": "text/2045-target-feature.md", "quote": "Calling a function on a target that does not support its features is _undefined behavior_" },
-        { "document": "text/2045-target-feature.md", "quote": "support the feature invokes undefined behavior in LLVM, the assembler, and possibly the hardware" }
+        { "document": "text/2045-target-feature.md", "quote": "support the feature invokes undefined behavior in LLVM, the assembler, and possibly the hardware" },
+        { "document": "text/2045-target-feature.md", "quote": "does not support it invokes undefined behavior. A friendly compiler could use run-time feature detection" }
       ]
     },
     {
@@ -508,7 +528,9 @@
       ],
       "answers": [
         { "document": "text/2052-epochs.md", "quote": "a crate dependency graph may involve several different editions simultaneously" },
-        { "document": "text/2052-epochs.md", "quote": "the dependencies of a crate may use older or newer editions than the crate itself" }
+        { "document": "text/2052-epochs.md", "quote": "the dependencies of a crate may use older or newer editions than the crate itself" },
+        { "document": "text/2052-epochs.md", "quote": "crates can freely mix dependencies using different editions" },
+        { "document": "text/2151-raw-identifiers.md", "quote": "Since compatibility is maintained between crates of different editions" }
       ]
     },
     {
@@ -576,7 +598,9 @@
       "answers": [
         { "document": "text/2091-inline-semantic.md", "quote": "Support the `#[track_caller]` function attribute, which guarantees a function has access to the caller information." },
         { "document": "text/2091-inline-semantic.md", "quote": "Rust 1.YY introduced the `#[track_caller]` attribute for exactly this reason:" },
-        { "document": "text/2091-inline-semantic.md", "quote": "we expect all panics being attributed to the caller (thus the attribute name)" }
+        { "document": "text/2091-inline-semantic.md", "quote": "we expect all panics being attributed to the caller (thus the attribute name)" },
+        { "document": "text/2091-inline-semantic.md", "quote": "This is supported using the method `Location::caller()`:" },
+        { "document": "text/2091-inline-semantic.md", "quote": "so it can report the caller location inside `#[track_caller]`" }
       ]
     },
     {
@@ -600,7 +624,10 @@
       ],
       "answers": [
         { "document": "text/2113-dyn-trait-syntax.md", "quote": "Because it makes traits and trait objects appear indistinguishable." },
-        { "document": "text/2113-dyn-trait-syntax.md", "quote": "The current syntax is often ambiguous and confusing, even to veterans" }
+        { "document": "text/2113-dyn-trait-syntax.md", "quote": "The current syntax is often ambiguous and confusing, even to veterans" },
+        { "document": "text/2113-dyn-trait-syntax.md", "quote": "It's strange that the more concise syntax gives you a feature that is often slower and rarely faster than its alternatives." },
+        { "document": "text/2113-dyn-trait-syntax.md", "quote": "It's strange that the more concise syntax gives you the feature that's least likely to compile." },
+        { "document": "text/2113-dyn-trait-syntax.md", "quote": "today's syntax may give the incorrect impression that trait objects are the default" }
       ]
     },
     {
@@ -612,7 +639,8 @@
       ],
       "answers": [
         { "document": "text/2126-path-clarity.md", "quote": "`extern crate` is no longer necessary, and is linted (see below); dependencies are available at the root unless shadowed." },
-        { "document": "text/2126-path-clarity.md", "quote": "Once your dependency has been added, you can bring it or its exports into scope with `use` declarations:" }
+        { "document": "text/2126-path-clarity.md", "quote": "Once your dependency has been added, you can bring it or its exports into scope with `use` declarations:" },
+        { "document": "text/2126-path-clarity.md", "quote": "After this RFC, you would no longer write `extern crate futures`." }
       ]
     },
     {
@@ -625,7 +653,8 @@
       "answers": [
         { "document": "text/2132-copy-closures.md", "quote": "`move` closures implement `Clone`/`Copy` if the values they capture" },
         { "document": "text/2132-copy-closures.md", "quote": "If a non-`move` closure doesn't mutate captured variables, then it is `Copy` and `Clone`" },
-        { "document": "text/2132-copy-closures.md", "quote": "A closure type implements `Clone` or `Copy` if and only if the all values in the closure's internal representation implement `Clone` or `Copy`" }
+        { "document": "text/2132-copy-closures.md", "quote": "A closure type implements `Clone` or `Copy` if and only if the all values in the closure's internal representation implement `Clone` or `Copy`" },
+        { "document": "text/2132-copy-closures.md", "quote": "// Even closures which mutate variables are `Clone + Copy` // if their captures are `Clone + Copy`:" }
       ]
     },
     {
@@ -637,7 +666,8 @@
       ],
       "answers": [
         { "document": "text/2136-build-systems.md", "quote": "A build plan: a series of steps that must be run in sequence, including rustc and binary invocations" },
-        { "document": "text/2136-build-systems.md", "quote": "to produce the actual `rustc` invocations from a higher-level configuration" }
+        { "document": "text/2136-build-systems.md", "quote": "to produce the actual `rustc` invocations from a higher-level configuration" },
+        { "document": "text/2136-build-systems.md", "quote": "results in a sequence of process invocations, interleaving calls to `rustc` with e.g. running the binary for a build script" }
       ]
     },
     {
@@ -649,7 +679,8 @@
       ],
       "answers": [
         { "document": "text/2137-variadic.md", "quote": "Support defining C-compatible variadic functions in Rust, via new intrinsics." },
-        { "document": "text/2137-variadic.md", "quote": "unsafe Rust code may export a function compatible with this mechanism" }
+        { "document": "text/2137-variadic.md", "quote": "unsafe Rust code may export a function compatible with this mechanism" },
+        { "document": "text/2137-variadic.md", "quote": "Sample Rust code exposing a variadic function:" }
       ]
     },
     {
@@ -674,7 +705,8 @@
         { "document": "text/2151-raw-identifiers.md", "quote": "It can instead be written as `fn r#match(needle: &str, haystack: &str)`" },
         { "document": "text/2151-raw-identifiers.md", "quote": "When written this way, it will *always* be treated as a plain identifier equivalent to a bare `ident` name, never as a keyword." },
         { "document": "text/2151-raw-identifiers.md", "quote": "Using a raw identifier, it can still be named and used." },
-        { "document": "text/2151-raw-identifiers.md", "quote": "Add a raw identifier format `r#ident`" }
+        { "document": "text/2151-raw-identifiers.md", "quote": "Add a raw identifier format `r#ident`" },
+        { "document": "text/2151-raw-identifiers.md", "quote": "player.r#catch(ball)?;" }
       ]
     },
     {
@@ -685,8 +717,7 @@
         { "kind": "misspelled", "text": "Why is -8 % 3 negitive, and how do I get a reslut that is always postive?" }
       ],
       "answers": [
-        { "document": "text/2169-euclidean-modulo.md", "quote": "((-8).div_euc(3), (-8).mod_euc(3)) // (-3, 1)" },
-        { "document": "text/2169-euclidean-modulo.md", "quote": "the addition of a modulo method with more useful and mathematically regular properties over the built-in remainder `%` operator" }
+        { "document": "text/2169-euclidean-modulo.md", "quote": "((-8).div_euc(3), (-8).mod_euc(3)) // (-3, 1)" }
       ]
     },
     {
@@ -709,7 +740,11 @@
       ],
       "answers": [
         { "document": "text/1589-rustc-bug-fix-procedure.md", "quote": "Do not report an error right away. Instead, **issue forwards-compatibility lint warnings**." },
-        { "document": "text/1589-rustc-bug-fix-procedure.md", "quote": "Once the change has been in the wild for at least one cycle, we can **stabilize the change**, converting those warnings into errors." }
+        { "document": "text/1589-rustc-bug-fix-procedure.md", "quote": "Once the change has been in the wild for at least one cycle, we can **stabilize the change**, converting those warnings into errors." },
+        { "document": "text/1589-rustc-bug-fix-procedure.md", "quote": "(a) warnings should be issued initially rather than hard errors if at all possible" },
+        { "document": "text/1589-rustc-bug-fix-procedure.md", "quote": "The best way to handle a breaking change is to begin by issuing future-compatibility warnings." },
+        { "document": "text/1589-rustc-bug-fix-procedure.md", "quote": "If the impact is not believed to be negligible (e.g., more than 10 crates are affected), then warnings are required" },
+        { "document": "text/1589-rustc-bug-fix-procedure.md", "quote": "After a change is made, we will **stabilize** the change using the same process that we use for unstable features:" }
       ]
     }
   ]

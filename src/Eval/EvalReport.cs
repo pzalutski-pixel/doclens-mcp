@@ -54,9 +54,9 @@ internal sealed record KindScore(int Searches, double RecallAtPassages, double R
 
 /// <summary>
 /// One configuration's scores: how its pieces were cut and embedded, its scores per kind of search that was asked and
-/// over all of them, the searches whose page held no relevant piece, how many searches' answers said their ranking was cut short and the first
-/// such reason, and what its run measured of the machine: the first index, the first index with every
-/// piece's vector, and the peak working set.
+/// over all of them, the searches whose page held no relevant piece, how many searches' answers said their ranking was
+/// cut short and the first such reason, and what its run measured of the machine: the first index, the first index with
+/// every piece's vector, and the peak working set.
 /// </summary>
 internal sealed record ConfigurationScore(string Name, PieceSetup Setup, int PageSize, double FirstIndexMs, double FirstIndexWithVectorsMs,
     long PeakWorkingSetBytes, IReadOnlyDictionary<string, KindScore> Kinds, IReadOnlyList<string> NoHit, int CutShort = 0,

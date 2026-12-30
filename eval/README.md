@@ -16,9 +16,18 @@ reads; the main README says what it reports.
 The first five are in [`fixtures`](fixtures) and are small, so one passage a place lower moves their scores a lot: they
 show that something changed. `rfcs` shows how search does among documents that are all about the same few subjects. Its
 questions are in [`fetched/rfcs`](fetched/rfcs); its documents are not in this repository. `run.sh` fetches them at the
-commit [`fetched/rfcs/corpus`](fetched/rfcs/corpus) names. They are their authors' work, under Apache-2.0 or MIT, as are
-the lines `gold.json` quotes from them. 7 of its 60 questions are answered in a table, 13 in a list, 6 in a code block
-and the rest in prose.
+commit [`fetched/rfcs/corpus`](fetched/rfcs/corpus) names. 7 of its 60 questions are answered in a table, 13 in a list,
+6 in a code block and the rest in prose.
+
+The RFCs are their authors' work. Their repository is moving to Apache-2.0 or MIT, and not all of it is there yet. None
+of the documents is in this repository. `gold.json` quotes single lines of them, to say where an answer stands.
+
+A question often has more than one good answer among the RFCs. Beside those found while writing it, the answers come from
+a pool: the first 8 pieces that each configuration in the tables below gave for each way of asking, put together per
+question with no note of which configuration gave them. One reader turned most of them down by their document and
+heading, read whole those that could hold an answer, and accepted a piece when it answers the question by itself. An
+answer that no configuration put in its first 8 may be missing and counts for none of them, so the scores say how these
+configurations compare, not what share of all the answers each finds.
 
 ## Running it
 
@@ -62,7 +71,7 @@ Without an embedding model:
 | `numbered` | 7 | 0.95 / 0.85 / 0.88 | 1.00 / 0.90 / 0.93 |
 | `planted` | 5 | 0.60 / 0.53 / 0.55 | 0.67 / 0.60 / 0.62 |
 | `scheduler` | 13 | 0.82 / 0.60 / 0.65 | 0.87 / 0.61 / 0.67 |
-| `rfcs` | 60 | 0.53 / 0.44 / 0.41 | 0.54 / 0.46 / 0.44 |
+| `rfcs` | 60 | 0.55 / 0.50 / 0.46 | 0.56 / 0.52 / 0.48 |
 
 With `bge-small-en-v1.5`, the default:
 
@@ -73,7 +82,9 @@ With `bge-small-en-v1.5`, the default:
 | `numbered` | 7 | 0.95 / 0.83 / 0.86 | 1.00 / 0.89 / 0.92 | 1.00 / 0.86 / 0.90 | 1.00 / 0.90 / 0.92 |
 | `planted` | 5 | 0.60 / 0.53 / 0.55 | 0.67 / 0.60 / 0.62 | 1.00 / 0.97 / 0.98 | 1.00 / 0.90 / 0.93 |
 | `scheduler` | 13 | 0.82 / 0.60 / 0.65 | 0.87 / 0.61 / 0.67 | 1.00 / 0.83 / 0.87 | 1.00 / 0.75 / 0.82 |
-| `rfcs` | 60 | 0.50 / 0.39 / 0.38 | 0.53 / 0.41 / 0.40 | 0.51 / 0.34 / 0.37 | 0.61 / 0.45 / 0.46 |
+| `rfcs` | 60 | 0.52 / 0.47 / 0.43 | 0.54 / 0.49 / 0.45 | 0.50 / 0.40 / 0.39 | 0.62 / 0.52 / 0.49 |
 
-On the small fixtures the vector list alone scores best; on the RFCs, where every document speaks of the same language,
-no single list does, and all three together find more than any of them.
+On the small fixtures the vector list alone scores best or close to it. On the RFCs, where every document speaks of the
+same language, it scores lowest, and all three lists together put more of the answers among the passages than any other
+configuration, with a model or without. How high the first answer stands is another matter: there `hybrid` with the
+model and `fuzzy` without one score the same.
