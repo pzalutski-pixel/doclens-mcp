@@ -155,8 +155,8 @@ flowchart LR
   which every piece of its section shares, half as much. Every word is folded to lower case without
   its diacritics and reduced to its Porter stem.
 - **fuzzy** is the same search with each word the corpus does not hold replaced by up to three corpus
-  words within one edit of it (two for a word of more than five letters). It is empty when no word
-  needed replacing.
+  words, compared by their stems: within one edit, or two for a stem of more than five letters, and
+  never for a stem of less than three. It is empty when no word needed replacing.
 - **vector** embeds the question with the local model and compares it with the vector of every piece.
   Pieces are embedded in the background after a load and after each edit, so no call waits for the
   model; a piece without a vector yet is still found by the other two lists. The first load of a corpus
@@ -180,13 +180,15 @@ misspelling. Notes also say what a page left out, and when the ranking moved sin
 it does while pieces gain vectors; a piece already shown is not shown again.
 
 **One folder.** `path` limits a search to a folder or a document, `docs/design` or
-`docs/design/map.md`. The whole search happens there, so a small folder still fills a page.
+`docs/design/map.md`; a key names its document. The whole search happens there, so a small folder still
+fills a page. An argument a tool does not have is refused, never ignored.
 
 Two conventions apply throughout:
 
-- **`completeness: complete`** means the answer is exact and every source was verified during the
-  call. Anything less is `best_effort`, and `reasons` says why: a file that could not be read, a model
-  file not downloaded yet, pieces still waiting for vectors. `search` is always `best_effort`, because
+- **`completeness: complete`** means the answer is exact, leaves nothing out and every source was
+  verified during the call. Anything less is `best_effort`, and `reasons` says why: a text that was cut,
+  a file that could not be read, a model file not downloaded yet, pieces still waiting for vectors, or,
+  in `map`, files of document types DocLens does not read. `search` is always `best_effort`, because
   ranking is not enumeration.
 - **Every answer states its size** in `meta.size`, approximately: one token for every four characters.
 
@@ -204,7 +206,7 @@ Five tools; four of them only read.
 |------|-------------|
 | `map` | An overview of the corpus, or of the folder or document `path` names, in about 4,000 tokens: every document with its headings if they fit, else every document, else the folders, each with how many documents are under it. Call it first. A document's own map adds its numbered items and its front matter's other fields. `detail` asks for a level (`headings`, `documents` or `folders`), paged with `cursor` when it is long. Totals are exact. |
 | `search` | Up to 8 passages for a question, each a whole piece with its key, lines, what found it, and its document's `status`, `date` and `modified` day, then one-line pointers to the next pieces, all within about 4,000 tokens. `path` searches one folder or document, `limit` sets the pieces on a page (20 by default) and `cursor` turns it. Notes say what was left out and which words were not found. Always `best_effort`. |
-| `get` | The text of a key: `docs/a.md` for the whole document, `docs/a.md#Heading / Sub` for a section, `docs/a.md#Heading / Sub@2` for its second piece, `docs/a.md:120-140` for those lines of the file as written. Cut at `maxChars` (20,000 by default), saying so. |
+| `get` | The text of a key: `docs/a.md` for the whole document, `docs/a.md#Heading / Sub` for a section with its subsections, `docs/a.md#Heading / Sub@2` for its second piece, `docs/a.md:120-140` for those lines of the file as written. A text longer than `maxChars` (20,000 by default) is cut, and the answer says after which line and gives the key that reads on. |
 | `load_corpus` | Opens a folder as the corpus and synchronizes its index; `force: true` reads every file again. Not needed when `DOCLENS_CORPUS_PATH` is set. |
 | `health_check` | Server and corpus status: counts, sync mode and last verification, the formats this build reads, each model with the state of its file, and how many pieces wait for a vector. Does not synchronize. |
 
@@ -355,7 +357,8 @@ Worth knowing before you trust a result:
 - **It does not decide what is in force.** It finds and quotes; it does not judge which of two
   passages governs. Asked about contractors and staging, it returns the 2024 rule and the 2026 memo
   that replaces it, and the memo's own words say which one stands.
-- **It reads Markdown, plain text and HTML only.** PDF, Word and slide files are not read.
+- **It reads Markdown, plain text and HTML only.** PDF, Word, slides, reStructuredText, AsciiDoc and MDX
+  are not read; `map`, `load_corpus` and `health_check` say how many such files lie beside the documents.
 - **No session transcripts.** It reads the files in the folder and nothing else; an agent's
   conversations are not a source.
 - **It does not run page scripts.** HTML is read as the file holds it, so text a page's JavaScript

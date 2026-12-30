@@ -58,6 +58,11 @@ are written, each cited to its file, heading and lines. Nothing in an answer is 
 - **A `DOCLENS_CORPUS_PATH` that cannot be opened** is explained in every tool's answer, with what to
   write instead, and the hint for a missing model names the npx command too.
 - **Text deleted from a document is erased from the index**, not only hidden from the answers.
+- **`get` on a heading gives its subsections with it**, and a text that is cut is no longer called
+  complete: the answer says after which line it stops and gives the key that reads on.
+- **`map`, `load_corpus` and `health_check` say how many files of document types DocLens does not read**
+  lie beside the documents.
+- **An argument a tool does not have is refused**, instead of being ignored.
 - **A question about nothing in the documents** no longer returns the nearest passages without a word.
 - **Folders the exclude list covers whole are not entered.** Beside a `node_modules` of 30,000 files a
   search took about 600 milliseconds and now takes about 4.
