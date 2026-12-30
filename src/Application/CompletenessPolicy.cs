@@ -130,12 +130,12 @@ internal sealed class CompletenessPolicy
         }
 
         // An unreadable source still answers with its last good read, which may be stale, so it is named.
-        var unread = Corpus.Sources.LiveFailedIds();
+        var unread = Corpus.Sources.ReadFailedIds();
         if (unread.Count > 0)
             reasons.Add(CorpusWide + UnreadSources(unread));
         // A document that could not be parsed, or that two calls in a row ran out of time reading, waits for a reason
         // to be read again, so it is named; the stage its failure is stored at says which of the two it is.
-        var held = Corpus.Sources.LiveParseFailedIds();
+        var held = Corpus.Sources.ParseFailedIds();
         var outOfTime = held.Where(id => Corpus.Sources.Find(id)?.Failure is { } failure
                                          && SourceFailure.Read(failure).Stage == SourceFailure.ReadStage).ToList();
         var unparsed = held.Except(outOfTime, StringComparer.Ordinal).ToList();
@@ -146,7 +146,7 @@ internal sealed class CompletenessPolicy
 
         // A source of a content type with no format holds no sections, so every answer may miss what it
         // says, until a format exists for it or the include globs stop matching it.
-        var unreadable = Corpus.Sources.CountLiveWithContentTypeNotIn(_formats.ContentTypes);
+        var unreadable = Corpus.Sources.CountWithContentTypeNotIn(_formats.ContentTypes);
         if (unreadable > 0)
             reasons.Add(CorpusWide + (unreadable == 1
             ? "1 source has an unsupported content type and holds no sections"
@@ -154,7 +154,7 @@ internal sealed class CompletenessPolicy
 
         // Text that could not be decoded or parsed (a bad byte, a NUL, an unclosed comment, malformed
         // front matter) may hide what was asked about; each source counts once.
-        var misread = Corpus.Sources.CountLiveWithFormatWarnings(_formats.ContentTypes);
+        var misread = Corpus.Sources.CountWithFormatWarnings(_formats.ContentTypes);
         if (misread > 0)
             reasons.Add(CorpusWide + (misread == 1
             ? "1 source has format warnings: part of its text could not be decoded or parsed as written"

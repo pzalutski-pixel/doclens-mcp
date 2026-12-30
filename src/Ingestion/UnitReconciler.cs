@@ -31,7 +31,7 @@ internal sealed class UnitReconciler
         CancellationToken cancellationToken)
     {
         var units = _context.Units;
-        var stored = units.LiveInSource(sourceId);
+        var stored = units.InSource(sourceId);
         var byKey = new Dictionary<(string, int), UnitRow>();
         foreach (var u in stored)
             byKey.TryAdd((u.HeadingPath, u.Position), u);

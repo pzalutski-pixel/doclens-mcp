@@ -36,7 +36,7 @@ public sealed class TextSaysWhatItIsTests : IDisposable
         SourceWarningsJson.Parse(tools.Store.Scalar<string>("SELECT warnings FROM sources WHERE id = $id", ("$id", sourceId))).ToList();
 
     private static List<string> Sections(TestTools tools, string sourceId) =>
-        tools.Corpus.Units.LiveInSource(sourceId).Select(u => u.HeadingPath + ": " + u.Text).ToList();
+        tools.Corpus.Units.InSource(sourceId).Select(u => u.HeadingPath + ": " + u.Text).ToList();
 
     private async Task<TestTools> LoadAsync(DocLensConfig? config = null)
     {

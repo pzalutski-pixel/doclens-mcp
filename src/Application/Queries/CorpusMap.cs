@@ -39,13 +39,13 @@ internal sealed class CorpusMap
     /// </summary>
     public MapAnswer? Build(bool concise, int limit, int offset, string? digest, IReadOnlyList<string> reasons)
     {
-        var sources = Corpus.Sources.AllLive();
+        var sources = Corpus.Sources.All();
         var headings = concise
             ? Array.Empty<(string Source, string Heading, LineRange? Lines, int Pieces, int SectionOrdinal)>().ToLookup(h => h.Source)
-            : Corpus.Units.LiveHeadings().ToLookup(h => h.Source, StringComparer.Ordinal);
+            : Corpus.Units.Headings().ToLookup(h => h.Source, StringComparer.Ordinal);
         var items = concise
             ? new Dictionary<(string, int), MapItem[]>()
-            : Corpus.Units.LiveLabels().GroupBy(l => (l.Source, l.SectionOrdinal))
+            : Corpus.Units.Labels().GroupBy(l => (l.Source, l.SectionOrdinal))
                 .ToDictionary(g => g.Key, g => g.Select(l => new MapItem(l.Position, l.Label)).ToArray());
         var outline = sources.Select(src => concise
             ? new OutlineDocument(src.Id, new MapDocumentConcise(Corpus.Keys.SourceId(src.Id), src.Title, src.Status,

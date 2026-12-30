@@ -44,7 +44,7 @@ public sealed class BuildStampTests : IDisposable
     }
 
     private static List<string> Sections(TestTools tools, string sourceId) =>
-        tools.Corpus.Units.LiveInSource(sourceId).Select(u => u.HeadingPath).ToList();
+        tools.Corpus.Units.InSource(sourceId).Select(u => u.HeadingPath).ToList();
 
     private static List<string> Warnings(TestTools tools, string sourceId) =>
         SourceWarningsJson.Parse(tools.Store.Scalar<string>("SELECT warnings FROM sources WHERE id = $id", ("$id", sourceId))).ToList();

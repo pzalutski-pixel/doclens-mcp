@@ -3,7 +3,7 @@ using Newtonsoft.Json.Linq;
 
 namespace DocLensMcp.Tests;
 
-// The vector list of a search: the question embedded and compared by exact cosine with the vector of every live piece,
+// The vector list of a search: the question embedded and compared by exact cosine with the vector of every piece,
 // nearest first, merged with the keyword lists by weighted reciprocal rank fusion (k = 60). Four one-piece documents,
 // each "A note." and a line of topic words, so the topic embedder's cosines are worked out by hand. With "apple",
 // (1, 0, 0, 1)/√2: a.txt "apple apple apple" is 4/√20 = 0.894, b.txt "apple river" 2/√6 = 0.816, c.txt "stone"

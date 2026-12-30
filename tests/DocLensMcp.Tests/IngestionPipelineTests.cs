@@ -14,7 +14,7 @@ public sealed class IngestionPipelineTests : IDisposable
 
     private static SyncReport ReportAfter(TestTools service) => service.LastSyncReport!;
 
-    private static List<UnitRow> Live(TestTools service, string sourceId) => service.Corpus.Units.LiveInSource(sourceId);
+    private static List<UnitRow> Pieces(TestTools service, string sourceId) => service.Corpus.Units.InSource(sourceId);
 
     [Fact]
     public async Task InitialLoad_CountsEverySourceAndUnit()
@@ -45,7 +45,7 @@ public sealed class IngestionPipelineTests : IDisposable
     public async Task EditingOneSection_ReprocessesOnlyThatUnit()
     {
         using var service = await _corpus.LoadedAsync();
-        var retries = Live(service, "docs/scheduler.md").Single(u => u.HeadingPath == "Job Scheduler / Retries");
+        var retries = Pieces(service, "docs/scheduler.md").Single(u => u.HeadingPath == "Job Scheduler / Retries");
         var text = _corpus.ReadSource("docs/scheduler.md");
         _corpus.WriteSource("docs/scheduler.md", text.Replace("at most three times", "at most five times"));
 
@@ -58,7 +58,7 @@ public sealed class IngestionPipelineTests : IDisposable
         r.UnitsRemoved.Should().Be(0);
 
         // The section is the same unit, holding the edited text.
-        var changed = Live(service, "docs/scheduler.md").Single(u => u.HeadingPath == "Job Scheduler / Retries");
+        var changed = Pieces(service, "docs/scheduler.md").Single(u => u.HeadingPath == "Job Scheduler / Retries");
         changed.Id.Should().Be(retries.Id);
         changed.Text.Should().Be("A failed step is retried at most five times.");
     }
@@ -110,7 +110,7 @@ public sealed class IngestionPipelineTests : IDisposable
         r.UnitsAdded.Should().Be(1);
         r.UnitsRemoved.Should().Be(1);
 
-        Live(service, "docs/scheduler.md").Select(u => u.HeadingPath).Should().Equal(
+        Pieces(service, "docs/scheduler.md").Select(u => u.HeadingPath).Should().Equal(
             "Job Scheduler", "Job Scheduler / Reordering", "Job Scheduler / Priorities", "Job Scheduler / Retry limits");
         meta["reasons"]!.Should().BeEmpty("a renamed heading is an ordinary edit");
     }
@@ -126,12 +126,12 @@ public sealed class IngestionPipelineTests : IDisposable
         r.SourcesRemoved.Should().Be(1);
         r.UnitsRemoved.Should().Be(3);
 
-        Live(service, "docs/workers.md").Should().BeEmpty();
+        Pieces(service, "docs/workers.md").Should().BeEmpty();
         service.Corpus.Sources.Find("docs/workers.md").Should().BeNull();
         service.Store.Scalar<int>("SELECT (SELECT count(*) FROM units) + (SELECT count(*) FROM units_fts)").Should().Be(14, "seven sections are left in each table");
         TestCorpus.Data(await service.SearchAsync("heartbeats", null, null, CancellationToken.None))["passages"]!
             .Should().BeEmpty("a removed section is in no answer");
-        service.Corpus.Units.CountLive().Should().Be(7);
+        service.Corpus.Units.Count().Should().Be(7);
     }
 
     /// <summary>A file that comes back with the size and time it had is read as a new one, though its signal is the one it was deleted with.</summary>
@@ -167,7 +167,7 @@ public sealed class IngestionPipelineTests : IDisposable
         var r = ReportAfter(service);
         r.UnitsRemoved.Should().Be(1);
         r.UnitsSkipped.Should().Be(9);
-        Live(service, "docs/workers.md").Select(u => u.HeadingPath).Should().Equal("Workers", "Workers / Capacity");
+        Pieces(service, "docs/workers.md").Select(u => u.HeadingPath).Should().Equal("Workers", "Workers / Capacity");
     }
 
     [Fact]
@@ -198,12 +198,12 @@ public sealed class IngestionPipelineTests : IDisposable
     public async Task UnitIdsSurviveEveryEditThatKeepsTheirSection()
     {
         using var service = await _corpus.LoadedAsync();
-        var before = Live(service, "docs/scheduler.md").ToDictionary(u => u.HeadingPath, u => u.Id);
+        var before = Pieces(service, "docs/scheduler.md").ToDictionary(u => u.HeadingPath, u => u.Id);
         var text = _corpus.ReadSource("docs/scheduler.md");
         _corpus.WriteSource("docs/scheduler.md", text.Replace("strictly by priority", "by priority")
             .Replace("## Retries", "## Queue depth\n\nQueues are bounded.\n\n## Retries", StringComparison.Ordinal));
         await service.MapAsync(CancellationToken.None);
-        var after = Live(service, "docs/scheduler.md").ToDictionary(u => u.HeadingPath, u => u.Id);
+        var after = Pieces(service, "docs/scheduler.md").ToDictionary(u => u.HeadingPath, u => u.Id);
         after.Where(kv => before.ContainsKey(kv.Key)).Should().BeEquivalentTo(before,
             "a section's body changing, and a section added before another, leave every unit where its address is");
         after.Keys.Should().Contain("Job Scheduler / Queue depth");

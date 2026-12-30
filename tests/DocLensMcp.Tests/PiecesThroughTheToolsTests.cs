@@ -130,7 +130,7 @@ public sealed class PiecesThroughTheToolsTests : IDisposable
     {
         var paragraphs = Paragraphs();
         using var tools = await LoadedAsync(paragraphs);
-        var before = tools.Corpus.Units.LiveInSource("docs/long.md");
+        var before = tools.Corpus.Units.InSource("docs/long.md");
         before.Select(u => (u.HeadingPath, u.Position)).Should().Equal(("Long", 1), ("Long", 2), ("Long", 3), ("Long / Tail", 1));
 
         paragraphs[3] = Paragraph(4, "dromedary");
@@ -141,7 +141,7 @@ public sealed class PiecesThroughTheToolsTests : IDisposable
         report.UnitsChanged.Should().Be(1, "only the piece that holds the fourth paragraph changed");
         report.UnitsAdded.Should().Be(0);
         report.UnitsRemoved.Should().Be(0);
-        var edited = tools.Corpus.Units.LiveInSource("docs/long.md");
+        var edited = tools.Corpus.Units.InSource("docs/long.md");
         edited.Select(u => u.Id).Should().Equal(before.Select(u => u.Id), "every piece is the unit it was");
         edited[1].Text.Should().Contain("dromedary");
         edited.Where(u => u.Position != 2 || u.HeadingPath != "Long").Select(u => u.Text)
@@ -152,7 +152,7 @@ public sealed class PiecesThroughTheToolsTests : IDisposable
         await tools.MapAsync(CancellationToken.None);
 
         tools.LastSyncReport!.UnitsRemoved.Should().Be(1, "the fifth paragraph's piece is gone");
-        var shorter = tools.Corpus.Units.LiveInSource("docs/long.md");
+        var shorter = tools.Corpus.Units.InSource("docs/long.md");
         shorter.Select(u => (u.HeadingPath, u.Position)).Should().Equal(("Long", 1), ("Long", 2), ("Long / Tail", 1));
         var tail = shorter.Single(u => u.HeadingPath == "Long / Tail");
         tail.Id.Should().Be(before[3].Id, "a piece whose text is unchanged keeps its unit");

@@ -101,7 +101,7 @@ public sealed class CuttingCostTests : IDisposable
 
         File.AppendAllText(_corpus.SourcePath("notes/long.txt"), "appended policy\n");
         TestCorpus.Data(await tools.MapAsync(CancellationToken.None));
-        tools.Corpus.Units.LiveInSource("notes/long.txt").Should().NotBeEmpty("an edit reads it again, and this call has the time");
+        tools.Corpus.Units.InSource("notes/long.txt").Should().NotBeEmpty("an edit reads it again, and this call has the time");
         tools.Corpus.Sources.Find("notes/long.txt")!.Failure.Should().BeNull();
     }
 

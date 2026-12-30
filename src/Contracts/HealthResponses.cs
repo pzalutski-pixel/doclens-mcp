@@ -60,7 +60,7 @@ internal sealed record SyncSection(string Mode, string? LastVerifiedAt, SyncRepo
 internal sealed record ModelsSection(ModelReport Embedding, ModelReport Reranker);
 
 /// <summary>
-/// The open corpus's vectors: the profile they are made by and its identity (null when none are made), how many live
+/// The open corpus's vectors: the profile they are made by and its identity (null when none are made), how many
 /// pieces have a vector and how many are waiting for one, and why they wait longer than embedding takes, or why no
 /// vector is made at all; null when nothing holds them up.
 /// </summary>

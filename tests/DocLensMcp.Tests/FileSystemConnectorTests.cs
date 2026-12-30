@@ -616,7 +616,7 @@ public sealed class FileSystemConnectorTests : IDisposable
             report.UnitsRemoved.Should().Be(0);
             report.Reasons.Should().Contain("the source listing was incomplete; removals were not applied");
 
-            service.Corpus.Units.LiveInSource("docs/workers.md").Should().NotBeEmpty("a section in a directory nobody could read is still in the index");
+            service.Corpus.Units.InSource("docs/workers.md").Should().NotBeEmpty("a section in a directory nobody could read is still in the index");
 
             TestCorpus.Meta(envelope)["reasons"]!.Values<string>().Should()
                 .Contain("corpus-wide: the source listing was incomplete; removals were not applied");

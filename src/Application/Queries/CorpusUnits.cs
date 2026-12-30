@@ -26,7 +26,7 @@ internal sealed class CorpusUnits
     {
         if (Corpus.Sources.Find(sourceId) == null)
             return null;
-        return Corpus.Units.LiveInSource(sourceId)
+        return Corpus.Units.InSource(sourceId)
             .Select(u => new StoredUnit(Corpus.Keys.PieceKey(u.SourceId, u.HeadingPath, u.Position), u.Text))
             .ToList();
     }

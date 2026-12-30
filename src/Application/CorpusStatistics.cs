@@ -17,7 +17,7 @@ internal sealed class CorpusStatistics
     private ICorpusContext Corpus => _corpus.Require();
 
     public CorpusCounts Counts() => new(
-        Corpus.Sources.CountLive(),
-        Corpus.Units.CountLive(),
-        Corpus.Sources.CountLiveWithWarnings());
+        Corpus.Sources.Count(),
+        Corpus.Units.Count(),
+        Corpus.Sources.CountWithWarnings());
 }

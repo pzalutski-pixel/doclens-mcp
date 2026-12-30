@@ -170,7 +170,7 @@ internal sealed class IngestionPipeline
             // for, but nothing was read into the corpus, so it counts as an unchanged source, as the
             // hash step counts one, and not as a fetch.
             counters.SourcesReadUnchanged++;
-            counters.Skipped += plan.LiveUnits.GetValueOrDefault(payload.Id);
+            counters.Skipped += plan.UnitCounts.GetValueOrDefault(payload.Id);
             tx.Commit();
             return false;
         }
@@ -236,7 +236,7 @@ internal sealed class IngestionPipeline
         _context.Sources.TouchSignal(payload.Id, payload.Signal, TimeOf(payload), payload.Uri, payload.ContentType,
             SourceFields.Metadata(document), SourceFields.Status(document), now);
         counters.SourcesReadUnchanged++;
-        counters.Skipped += plan.LiveUnits.GetValueOrDefault(payload.Id);
+        counters.Skipped += plan.UnitCounts.GetValueOrDefault(payload.Id);
         return true;
     }
 

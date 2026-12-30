@@ -57,7 +57,7 @@ internal sealed class ContentResolver
         if (parsed.Lines is { } lines)
             return await LineReader.ReadAsync(_corpus.Current ?? throw new CorpusNotLoadedException(), source, lines, cap, cancellationToken);
 
-        var units = Corpus.Units.LiveInSource(source.Id);
+        var units = Corpus.Units.InSource(source.Id);
         if (parsed.HeadingPath == null)
             return WholeDocument(source, units, cap);
         if (parsed.Position is { } position)

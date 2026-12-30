@@ -54,7 +54,7 @@ internal sealed class VectorList
 
         var nearest = index.Search(asked, Depth);
         var ids = nearest.SelectMany(n => vectors.UnitsOf(n.Id)).ToList();
-        var rows = corpus.Units.LiveHits(ids);
+        var rows = corpus.Units.Hits(ids);
         // The rows come in document order, which orders the pieces sharing one text.
         var place = rows.Select((row, i) => (row.Id, i)).ToDictionary(p => p.Id, p => p.i);
         var hits = new List<UnitHit>();

@@ -11,11 +11,11 @@ internal sealed class EmbeddingRepository : Repository
     public EmbeddingRepository(CorpusStore store) : base(store) { }
 
     /// <summary>Every piece with text: its id and the key of the text it is embedded from.</summary>
-    public List<(long Id, string Key)> LiveKeys() =>
+    public List<(long Id, string Key)> TextKeys() =>
         Store.Query("SELECT id, embed_key FROM units WHERE embed_key != ''", r => (Id: r.GetInt64(0), Key: r.GetString(1)));
 
     /// <summary>How many pieces have text, each of which wants a vector.</summary>
-    public int CountLiveWithText() => Store.Scalar<int>("SELECT count(*) FROM units WHERE embed_key != ''");
+    public int CountWithText() => Store.Scalar<int>("SELECT count(*) FROM units WHERE embed_key != ''");
 
     /// <summary>
     /// The text <paramref name="key"/> is embedded from, as one piece holding it has it: its document's title, its

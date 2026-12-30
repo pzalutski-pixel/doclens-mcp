@@ -143,14 +143,14 @@ public sealed class VectorReasonsTests : IDisposable
         string approximateIndex;
         using (var off = await LoadedAsync(new TestTools(_corpus.Config with { Embeddings = EmbeddingsMode.Off }, () => TestCorpus.FixedNow)))
         {
-            approximate = off.Corpus.Units.LiveInSource("docs/long.md").Count(u => u.Text.Length > 0);
+            approximate = off.Corpus.Units.InSource("docs/long.md").Count(u => u.Text.Length > 0);
             approximateIndex = off.Corpus.Index.FilePath;
         }
         var log = new FakeLog();
         var counter = new WordTokens();
         using var tools = await LoadedAsync(FakeEmbedder.Tools(_corpus.Config, new FakeEmbedder(counter: counter), log: log));
 
-        var pieces = tools.Corpus.Units.LiveInSource("docs/long.md").Where(u => u.Text.Length > 0).ToList();
+        var pieces = tools.Corpus.Units.InSource("docs/long.md").Where(u => u.Text.Length > 0).ToList();
         approximate.Should().Be(1, "100 words are about 150 approximate tokens, under the 400 a piece holds");
         pieces.Should().HaveCount(2);
         pieces.Should().OnlyContain(p => counter.Count(EmbeddedText.Of("Long", p.HeadingPath, p.TableHeader, p.Text)) <= 64 + 2,
@@ -195,7 +195,7 @@ public sealed class VectorReasonsTests : IDisposable
         using var tools = await LoadedAsync(FakeEmbedder.Tools(_corpus.Config, new FakeEmbedder(counter: counter)));
 
         tools.Corpus.Sources.Find("docs/notes.txt")!.Title.Should().Be("notes");
-        var pieces = tools.Corpus.Units.LiveInSource("docs/notes.txt").ToList();
+        var pieces = tools.Corpus.Units.InSource("docs/notes.txt").ToList();
         pieces.Should().HaveCount(6, "the header \"notes\" leaves 61 of the 64 tokens, which hold 59 words and the 2 special tokens");
         pieces.Should().OnlyContain(p => counter.Count(EmbeddedText.Of("notes", p.HeadingPath, p.TableHeader, p.Text)) <= 64 + 2);
     }

@@ -8,20 +8,20 @@ internal sealed class SourceRepository : Repository
     public SourceRow? Find(string id) =>
         Store.QueryOne($"SELECT {RowReaders.SourceColumns} FROM sources WHERE id = $id", RowReaders.Source, ("$id", id));
 
-    public List<SourceRow> AllLive() =>
+    public List<SourceRow> All() =>
         Store.Query($"SELECT {RowReaders.SourceColumns} FROM sources ORDER BY id", RowReaders.Source);
 
-    public int CountLive() => Store.Scalar<int>("SELECT count(*) FROM sources");
+    public int Count() => Store.Scalar<int>("SELECT count(*) FROM sources");
 
     /// <summary>How many sources carry a warning of any kind.</summary>
-    public int CountLiveWithWarnings() =>
+    public int CountWithWarnings() =>
         Store.Scalar<int>("SELECT count(*) FROM sources WHERE warnings IS NOT NULL");
 
     /// <summary>
     /// How many sources of a type a format reads carry a warning from decoding or reading their text. A source no
     /// format reads is not counted; it has a reason of its own.
     /// </summary>
-    public int CountLiveWithFormatWarnings(IReadOnlyList<string> supported)
+    public int CountWithFormatWarnings(IReadOnlyList<string> supported)
     {
         var (clause, args) = InList("$t", supported);
         return Store.Scalar<int>($"SELECT count(*) FROM sources WHERE warnings IS NOT NULL AND content_type IN ({clause})", args);
@@ -81,15 +81,15 @@ internal sealed class SourceRepository : Repository
     public string? FailureOf(string id) => Store.Scalar<string>("SELECT failure FROM sources WHERE id = $s", ("$s", id));
 
     /// <summary>The sources the last attempt could not read — fetch, not parse — by id.</summary>
-    public List<string> LiveFailedIds() =>
+    public List<string> ReadFailedIds() =>
         Store.Query("SELECT id FROM sources WHERE failure IS NOT NULL AND failed_signal IS NULL ORDER BY id", r => r.GetString(0));
 
     /// <summary>The documents that could not be parsed, by id: a parse failure is the one that stores the signal it failed at.</summary>
-    public List<string> LiveParseFailedIds() =>
+    public List<string> ParseFailedIds() =>
         Store.Query("SELECT id FROM sources WHERE failure IS NOT NULL AND failed_signal IS NOT NULL ORDER BY id", r => r.GetString(0));
 
     /// <summary>How many sources were read as a content type this build has no format for.</summary>
-    public int CountLiveWithContentTypeNotIn(IReadOnlyList<string> supported)
+    public int CountWithContentTypeNotIn(IReadOnlyList<string> supported)
     {
         var (clause, args) = InList("$t", supported);
         return Store.Scalar<int>($"SELECT count(*) FROM sources WHERE content_type NOT IN ({clause})", args);
