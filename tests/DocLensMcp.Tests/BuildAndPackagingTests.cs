@@ -422,8 +422,14 @@ public sealed class BuildAndPackagingTests
         mac.Should().Contain("unzip -q \"artifacts/DocLensMcp.$OSX_RID.$VERSION.nupkg\" -d \"check/$OSX_RID/package\"");
         mac.Should().Contain("for BIN in \"check/$OSX_RID/archive/doclens\" \"$PACKAGED\"; do");
         mac.Should().Contain("codesign --verify --verbose=2 \"$BIN\" || { echo \"::error::$BIN carries no valid signature\"; exit 1; }");
-        mac.Should().Contain("dotnet tool install DocLensMcp --version \"$VERSION\" --source ./artifacts --tool-path \"$RUNNER_TEMP/tool\"",
-            "the tool is installed from the packages the release job made, and from no feed");
+        const string source = "--source ./artifacts --source https://api.nuget.org/v3/index.json --tool-path \"$RUNNER_TEMP/tool\"";
+        mac.Should().Contain($"dotnet tool install DocLensMcp --version \"$VERSION\" {source}",
+            "nuget.org does not hold this version yet, so the tool is the release job's, and a Mac's SDK takes its app host from there");
+        var tool = CiJobs().Single(j => j.Name == "nuget-tool").Lines;
+        tool.Should().Contain("os: [ubuntu-latest, windows-latest, macos-latest]", "what the release does on a Mac, CI has done before");
+        tool.Should().Contain($"dotnet tool install DocLensMcp --version \"$VERSION\" {source}");
+        tool.Should().Contain(l => l.StartsWith("VERSION=\"$(sed ", StringComparison.Ordinal) && l.EndsWith("-ci\"", StringComparison.Ordinal),
+            "a version nuget.org never holds, so the packages installed are the ones packed");
         mac.Should().Contain("for BIN in ./check/osx-arm64/archive/doclens \"$RUNNER_TEMP/tool/doclens\"; do");
         mac.Should().Contain(l => l.Contains(" models --check 2>&1)\" || {", StringComparison.Ordinal));
         mac.Should().Contain(l => l.StartsWith("if echo \"$out\" | grep -q 'did not load'; then", StringComparison.Ordinal));

@@ -186,14 +186,14 @@ jobs:
   nuget-tool:
     # The .NET tool installed the way a user installs it: `dotnet pack` makes
     # one package per RID and the package that names them, and the tool
-    # installed from those alone has to load the model. On Windows the tool's
-    # command is a .cmd shim, so it is called by that name.
+    # installed from those has to load the model. On Windows the tool's command
+    # is a .cmd shim, so it is called by that name.
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        os: [ubuntu-latest, windows-latest, macos-latest]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
@@ -202,14 +202,15 @@ jobs:
       - name: Restore
         run: dotnet restore DocLensMcp.slnx --locked-mode
 
-      # nuget.org refuses a package over 250 MB.
+      # Packed as a version nuget.org never holds, so the packages installed
+      # below are these. nuget.org refuses a package over 250 MB.
       - name: Pack the tool packages
         shell: bash
         run: |
           set -euo pipefail
-          dotnet pack src/DocLensMcp.csproj --configuration Release --no-restore --output ./artifacts
+          VERSION="$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' src/DocLensMcp.csproj | head -n 1)-ci"
+          dotnet pack src/DocLensMcp.csproj --configuration Release --no-restore -p:Version="$VERSION" --output ./artifacts
           ls -la artifacts
-          VERSION="$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' src/DocLensMcp.csproj | head -n 1)"
           [ -f "artifacts/DocLensMcp.$VERSION.nupkg" ] || { echo "::error::dotnet pack made no DocLensMcp.$VERSION.nupkg"; exit 1; }
           for RID in win-x64 win-arm64 linux-x64 linux-arm64 osx-x64 osx-arm64; do
             [ -f "artifacts/DocLensMcp.$RID.$VERSION.nupkg" ] || { echo "::error::dotnet pack made no DocLensMcp.$RID.$VERSION.nupkg"; exit 1; }
@@ -225,15 +226,15 @@ jobs:
           path: ${{ runner.temp }}/doclens-data/models
           key: doclens-models-${{ hashFiles('src/Configuration/ModelProfile.cs') }}
 
-      # --source replaces every feed, so the packages tested are the ones packed
-      # above and never a published version of the same number.
+      # On Apple Silicon and Windows on Arm `dotnet tool install` fetches the
+      # .NET app host for x64 too, from nuget.org, whatever the tool.
       - name: Install the tool and load the default embedding model in it
         shell: bash
         env:
           DOCLENS_DATA_DIR: ${{ runner.temp }}/doclens-data
         run: |
           set -euo pipefail
-          dotnet tool install DocLensMcp --version "$VERSION" --source ./artifacts --tool-path "$RUNNER_TEMP/tool"
+          dotnet tool install DocLensMcp --version "$VERSION" --source ./artifacts --source https://api.nuget.org/v3/index.json --tool-path "$RUNNER_TEMP/tool"
           BIN="$RUNNER_TEMP/tool/doclens"; [ "${{ runner.os }}" = "Windows" ] && BIN="$BIN.cmd"
           "$BIN" models
           out="$("$BIN" models --check 2>&1)" || { echo "$out"; echo "::error::doclens models --check failed"; exit 1; }

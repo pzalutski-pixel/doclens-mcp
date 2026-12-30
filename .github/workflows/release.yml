@@ -1,4 +1,5 @@
 name: Release to GitHub, NuGet and npm
+run-name: Release ${{ github.ref_name }}
 
 # Pushing a v* tag on main releases that version: the tagged commit is built,
 # tested and checked, its GitHub release is made with the archives, and the
@@ -273,7 +274,7 @@ jobs:
         run: |
           set -euo pipefail
           VERSION="${GITHUB_REF_NAME#v}"
-          dotnet tool install DocLensMcp --version "$VERSION" --source ./artifacts --tool-path "$RUNNER_TEMP/tool"
+          dotnet tool install DocLensMcp --version "$VERSION" --source ./artifacts --source https://api.nuget.org/v3/index.json --tool-path "$RUNNER_TEMP/tool"
           for BIN in ./check/osx-arm64/archive/doclens "$RUNNER_TEMP/tool/doclens"; do
             "$BIN" models
             out="$("$BIN" models --check 2>&1)" || { echo "$out"; echo "::error::$BIN models --check failed"; exit 1; }
