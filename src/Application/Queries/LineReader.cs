@@ -45,7 +45,7 @@ internal static class LineReader
         if (asked.First > lines.Count)
             return Failed(ErrorCodes.UnitNotFound, Invariant($"{id} has {lines.Count} lines; line {asked.First} is past its end"));
         var last = Math.Min(asked.Last, lines.Count);
-        var cut = CitedText.Of(lines, asked with { Last = last }).Cut(cap, id);
+        var cut = CitedText.Of(lines, asked with { Last = last }).Cut(cap, id, last);
         // The lines are of the file as it is now, which may have been saved since the document was indexed.
         var facts = DocumentFacts.Of(source with { SignalTime = file.Made is { } saved ? Timestamps.Format(saved) : "" });
         var data = new GetLinesResponse(id, new LineRange(asked.First, cut.Through ?? last), lines.Count, facts, cut.Text, cut.Shortfall != null);

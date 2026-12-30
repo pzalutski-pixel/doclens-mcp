@@ -91,7 +91,10 @@ internal sealed class SourceLines
     public static IReadOnlyList<(int First, int Last)> Read(LineRange? range, string? map, int count)
     {
         if (map == null)
-            return Enumerable.Range(range?.First ?? 0, count).Select(line => range == null ? (Untraced, Untraced) : (line, line)).ToList();
+        {
+            return Enumerable.Range(range?.First ?? 0, count).Select(line => range == null ? (Untraced, Untraced)
+                : line <= range.Last ? (line, line) : (None, None)).ToList();
+        }
         return map.Split(' ').Select(line =>
         {
             if (line == "?")

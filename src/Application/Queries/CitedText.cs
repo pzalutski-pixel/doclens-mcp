@@ -6,8 +6,8 @@ using static System.FormattableString;
 namespace DocLensMcp.Application.Queries;
 
 /// <summary>
-/// As much of a text as an answer gives: the text, the last line of the file it holds text from, null when that cannot be
-/// told, and, when that is not all of it, why: where it stops and what reads on.
+/// As much of a text as an answer gives, and, when that is not all of it, the last line of the file it holds text from, null
+/// when that cannot be told, and why: where it stops and what reads on.
 /// </summary>
 internal sealed record TextCut(string Text, int? Through, string? Shortfall);
 
@@ -41,7 +41,12 @@ internal sealed record CitedText(string Text, IReadOnlyList<(int First, int Last
     private static IEnumerable<Part> PartsOf(DocumentSection section, bool headed)
     {
         if (headed && section.Heading.Length > 0)
-            yield return new Part("\n\n", section.Heading, SourceLines.Read(section.Lines, null, 1));
+        {
+            // Where a heading of several lines ends is known only of a section with no other line of the file.
+            var lines = section.Lines is not { } own ? (SourceLines.Untraced, SourceLines.Untraced)
+                : (own.First, section.Pieces.All(p => p.Lines == null) ? own.Last : own.First);
+            yield return new Part("\n\n", section.Heading, new[] { lines });
+        }
         foreach (var piece in section.Pieces.Where(p => p.Text.Length > 0))
             yield return PartOf(piece == section.Pieces[0] ? "\n\n" : piece.Joint, piece);
     }
@@ -76,17 +81,23 @@ internal sealed record CitedText(string Text, IReadOnlyList<(int First, int Last
     }
 
     /// <summary>
+    /// The last line of a file of <paramref name="fileLines"/> lines that may hold any of the text: the last it came from, or,
+    /// when it ends in text that cannot be traced, the file's last.
+    /// </summary>
+    public int? End(int? fileLines) =>
+        Lines.LastOrDefault(l => l.First != SourceLines.None).First == SourceLines.Untraced ? fileLines : Lines.Select(l => l.Last).DefaultIfEmpty().Max();
+
+    /// <summary>
     /// The text whole when it fits in <paramref name="cap"/> characters. Else as much of it as reading on from a line of the
     /// file neither skips nor repeats: up to the last place that fits where the text goes on with a later line of the file
     /// than any before it; or, when what comes next is alone longer than the cap, as a long line is, as much of that as fits,
     /// ending between two characters as a reader sees them. The reason names the lines of <paramref name="id"/> that read on,
-    /// to <paramref name="end"/>, or to the last the text came from when it is null.
+    /// to <paramref name="end"/>, the last that may hold any of the text.
     /// </summary>
-    public TextCut Cut(int cap, string id, int? end = null)
+    public TextCut Cut(int cap, string id, int? end)
     {
-        var all = Lines.Where(l => l.Last > 0).Max(l => (int?)l.Last);
         if (Text.Length <= cap)
-            return new TextCut(Text, all, null);
+            return new TextCut(Text, null, null);
 
         // The text up to stop goes no further than line whole; what comes next starts at from, on line first.
         var (stop, whole, from, first) = (0, 0, 0, 0);
@@ -118,8 +129,7 @@ internal sealed record CitedText(string Text, IReadOnlyList<(int First, int Last
             Shortfall(where + Invariant($", leaving out {edge - inside} characters") + (cap < Most ? "; a larger maxChars gives more" : ""), through));
 
         string Shortfall(string stops, int given) => Invariant($"the text is cut at maxChars {cap}: it {stops}")
-            + (given > 0 && (end ?? all) is { } to && given < to
-                ? $"; get {new SourceKey(id, null) { Lines = new LineRange(given + 1, to) }.Format()} reads on" : "");
+            + (given > 0 && given < end ? $"; get {new SourceKey(id, null) { Lines = new LineRange(given + 1, end.Value) }.Format()} reads on" : "");
     }
 
     /// <summary>Where the characters of <paramref name="text"/> from <paramref name="from"/> on that end within the first <paramref name="cap"/> end.</summary>

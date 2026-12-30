@@ -138,6 +138,20 @@ public sealed class ACutTextTests : IDisposable
             .Should().StartWith("the text is cut at maxChars 200: it stops inside line 1, leaving out ").And.EndWith("; a larger maxChars gives more; get one-line.html:2 reads on");
     }
 
+    /// <summary>
+    /// Text that cannot be traced to a line of its file, as one a character reference breaks, lies somewhere after the last
+    /// that can: what reads on then goes to the file's end, so it is not left out.
+    /// </summary>
+    [Fact]
+    public async Task APageWhoseLastTextCannotBeTraced_ReadsOnToTheFilesEnd()
+    {
+        _corpus.WriteSource("page.html", "<h1>Page</h1>\n" + Numbered(20, "<p>Paragraph # is here.</p>\n") + "<p>The last&#10;of them.</p>\n<!-- one -->\n<!-- two -->\n");
+        using var tools = await _corpus.LoadedAsync();
+
+        TestCorpus.Meta(await tools.GetAsync("page.html#Page", 200, CancellationToken.None))["reasons"]!.Values<string>().Should().Equal(
+            "the text is cut at maxChars 200: it stops after line 10; get page.html:11-24 reads on");
+    }
+
     /// <summary>At the most maxChars takes, no larger one is offered.</summary>
     [Fact]
     public async Task AtTheMostCharacters_NoLargerMaxCharsIsOffered()

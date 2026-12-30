@@ -96,7 +96,8 @@ internal sealed class ContentResolver
         var ambiguity = paths.Count > 1
             ? $"the heading '{QuotedText.Of(heading)}' names {paths.Count} heading paths of {id}; the piece under the first of them is shown"
             : null;
-        var cut = CitedText.Of(piece).Cut(cap, id);
+        var text = CitedText.Of(piece);
+        var cut = text.Cut(cap, id, text.End(source.Lines));
         var data = new GetPieceResponse(id, Corpus.Keys.PieceKey(source.Id, piece.HeadingPath, piece.Position), piece.HeadingPath,
             Given(piece.Lines, cut), DocumentFacts.Of(source), piece.TableHeader, cut.Text, cut.Shortfall != null, paths.Count > 1 ? paths : null);
         return new ResolvedContent(data, new[] { "search", "get" }, null, LeftOut(ambiguity, cut), source.Id);
@@ -114,7 +115,8 @@ internal sealed class ContentResolver
         var ambiguity = matches.Except(shown).Any()
             ? $"the heading '{QuotedText.Of(heading)}' names {matches.Count} sections of {id}; the first of them is shown"
             : null;
-        var cut = CitedText.Of(shown, headed: false).Cut(cap, id);
+        var text = CitedText.Of(shown, headed: false);
+        var cut = text.Cut(cap, id, text.End(source.Lines));
         var lines = section.Lines is { } own && shown[^1].Lines is { } end ? new LineRange(own.First, end.Last) : null;
         var data = new GetSectionResponse(id, Corpus.Keys.SectionKey(source.Id, section.Path), section.Path, Given(lines, cut),
             DocumentFacts.Of(source), section.Pieces[0].Position, section.Pieces.Count, cut.Text, cut.Shortfall != null,
@@ -124,7 +126,7 @@ internal sealed class ContentResolver
 
     /// <summary>The lines an answer gives of the <paramref name="lines"/> its key names: all of them, or, of a text that was cut, those it reaches.</summary>
     private static LineRange? Given(LineRange? lines, TextCut cut) =>
-        cut is { Shortfall: not null, Through: { } through } ? lines == null ? null : lines with { Last = through } : lines;
+        cut.Through is { } through && lines != null ? lines with { Last = through } : lines;
 
     private static List<string> LeftOut(string? ambiguity, TextCut cut) => new[] { ambiguity, cut.Shortfall }.OfType<string>().ToList();
 
