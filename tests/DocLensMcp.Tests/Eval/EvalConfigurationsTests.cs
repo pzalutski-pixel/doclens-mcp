@@ -16,7 +16,7 @@ public sealed class EvalConfigurationsTests : IDisposable
     {
         using var output = new StringWriter();
         using var error = new StringWriter();
-        var exit = await Composition.Evaluation(_ => null, _fixture.DataDir).RunAsync(args, output, error, CancellationToken.None);
+        var exit = await Composition.Evaluation(name => name == "DOCLENS_DATA_DIR" ? _fixture.DataDir : null, _fixture.DataDir).RunAsync(args, output, error, CancellationToken.None);
         return (exit, output.ToString(), error.ToString());
     }
 
@@ -62,6 +62,24 @@ public sealed class EvalConfigurationsTests : IDisposable
         Names(report, "skipped").Should().Equal("m3");
         report["skipped"]![0]!["why"]!.Value<string>().Should().Be(
             "it reranks, and needs the reranker: bge-reranker-v2-m3-Q8_0.gguf is not downloaded yet; `doclens models` downloads it");
+    }
+
+    /// <summary>
+    /// The eval reads the model where the server reads it, the data directory's models folder, although each run's index is
+    /// elsewhere: a file there of the wrong size is the reason it gives.
+    /// </summary>
+    [Fact]
+    public async Task TheModel_IsReadFromTheServersDataDirectory()
+    {
+        var models = Path.Combine(_fixture.DataDir, "models");
+        Directory.CreateDirectory(models);
+        System.IO.File.WriteAllText(Path.Combine(models, "bge-small-en-v1.5-f16.gguf"), "short");
+
+        var (exit, output, error) = await Eval(_fixture.FixtureDir, "--only", "vector", "--json");
+
+        exit.Should().Be(EvalCommand.Passed, error);
+        TestCorpus.ParseJson(output)["skipped"]![0]!["why"]!.Value<string>().Should().Be(
+            "its vector list needs the embedding model: the file is 5 bytes and the profile's is 67308128");
     }
 
     [Fact]

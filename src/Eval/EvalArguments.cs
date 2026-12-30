@@ -4,10 +4,11 @@ namespace DocLensMcp.Eval;
 /// What <c>doclens eval</c> was asked: the fixture directory, which holds <c>gold.json</c> and, unless
 /// <see cref="Corpus"/> names another folder, the <c>corpus</c> folder the gold quotes; a baseline to hold
 /// the run to and one to write; a file of further configurations to score; the names of the only
-/// configurations to run, or null for all; and whether to answer with one JSON object instead of tables.
+/// configurations to run, or null for all; the folder that keeps the runs' indexes and vectors, or null when
+/// each run starts with none; and whether to answer with one JSON object instead of tables.
 /// </summary>
 internal sealed record EvalArguments(string FixtureDir, string? Corpus, string? Baseline, string? WriteBaseline,
-    string? Configurations, IReadOnlyList<string>? Only, bool AsJson)
+    string? Configurations, IReadOnlyList<string>? Only, string? Data, bool AsJson)
 {
     /// <summary>The gold questions of the fixture.</summary>
     public string GoldPath => Path.Combine(FixtureDir, "gold.json");
@@ -25,7 +26,8 @@ internal sealed record EvalArguments(string FixtureDir, string? Corpus, string? 
         ["--baseline"] = "a path",
         ["--write-baseline"] = "a path",
         ["--configurations"] = "a path",
-        ["--only"] = "a comma-separated list of configuration names"
+        ["--only"] = "a comma-separated list of configuration names",
+        ["--data"] = "a path"
     };
 
     /// <summary>The arguments <paramref name="args"/> state, or why they state none.</summary>
@@ -72,6 +74,7 @@ internal sealed record EvalArguments(string FixtureDir, string? Corpus, string? 
                 return (null, "--only names no configuration");
         }
         return (new EvalArguments(fixture, values.GetValueOrDefault("--corpus"), values.GetValueOrDefault("--baseline"),
-            values.GetValueOrDefault("--write-baseline"), values.GetValueOrDefault("--configurations"), only, json), null);
+            values.GetValueOrDefault("--write-baseline"), values.GetValueOrDefault("--configurations"), only, values.GetValueOrDefault("--data"),
+            json), null);
     }
 }
