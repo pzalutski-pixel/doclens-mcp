@@ -43,7 +43,7 @@ public sealed class CorpusStoreTests : IDisposable
         using var store = CorpusStore.Open(File("fresh.db"), BuildIdentity.Current);
 
         store.GetMeta("schema_version").Should().Be("31", "a new index is stamped with the version that built it");
-        CorpusSchema.Version.Should().Be(30, "an index holds the sources, the pieces they are cut into with the key of the text each is embedded from "
+        CorpusSchema.Version.Should().Be(31, "an index holds the sources, the pieces they are cut into with the key of the text each is embedded from "
             + "and the label of the list item each is a piece of, "
             + "and the pieces' full-text index and its vocabulary, "
             + "and a schema that changed is a new version, so each index built before it is rebuilt once");
