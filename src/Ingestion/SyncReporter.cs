@@ -17,12 +17,19 @@ internal sealed class SyncReporter
         _log = log;
     }
 
-    /// <summary>The totals, and the one line that says what the whole run did.</summary>
+    /// <summary>The most extensions named of the files a listing left out.</summary>
+    private const int MostExtensions = 5;
+
+    /// <summary>
+    /// The totals, and the one line that says what the whole run did; <paramref name="reasons"/>, what it could not do, with
+    /// why there is nothing to answer from when the listing found no document.
+    /// </summary>
     public SyncReport Build(SourceListing listing, int fetched, SyncCounters c, TimeSpan elapsed, IReadOnlyList<string> reasons)
     {
         var report = new SyncReport(Timestamps.Format(_clock()), listing.Items.Count, c.SourcesAdded, c.SourcesChanged,
             c.SourcesRemoved, c.Added, c.Changed, c.Removed, c.Skipped,
-            Math.Round(elapsed.TotalMilliseconds, 1), c.SourcesSkipped, c.SourcesReadUnchanged, fetched, reasons, c.SourcesFailed,
+            Math.Round(elapsed.TotalMilliseconds, 1), c.SourcesSkipped, c.SourcesReadUnchanged, fetched,
+            NoDocuments(listing) is { } none ? reasons.Append(none).ToList() : reasons, c.SourcesFailed,
             listing.Warnings, listing.Excluded);
         if (!_log.IsEnabled(LogLevel.Information))
             return report;
@@ -33,6 +40,29 @@ internal sealed class SyncReporter
             + $"{report.UnitsRemoved} removed, {report.UnitsSkipped} skipped; "
             + $"{report.DurationMs.ToString("0.0", CultureInfo.InvariantCulture)} ms");
         return report;
+    }
+
+    /// <summary>
+    /// What a folder without documents holds instead, and which setting leaves it out; null for a listing that found a
+    /// document, or that could not see everything.
+    /// </summary>
+    private static string? NoDocuments(SourceListing listing)
+    {
+        if (listing.Items.Count > 0 || listing.Incomplete)
+            return null;
+        var left = new List<string>();
+        var files = listing.LeftOut.Sum(e => e.Files);
+        if (files > 0)
+        {
+            var named = listing.LeftOut.Take(MostExtensions).ToList();
+            var kinds = named.Select(e => $"{e.Files} {(e.Extension.Length == 0 ? "with no extension" : QuotedText.Of(e.Extension))}").ToList();
+            if (files > named.Sum(e => e.Files))
+                kinds.Add($"{files - named.Sum(e => e.Files)} of other kinds");
+            left.Add($"DOCLENS_INCLUDE leaves out {(files == 1 ? "1 file" : $"{files} files")} ({string.Join(", ", kinds)})");
+        }
+        if (listing.Excluded > 0)
+            left.Add($"DOCLENS_EXCLUDE leaves out {(listing.Excluded == 1 ? "1 file" : $"{listing.Excluded} files")}");
+        return "the folder holds no documents" + (left.Count == 0 ? "" : ": " + string.Join("; ", left));
     }
 
     /// <summary>One line for a source whose state changed, with what it did to the units.</summary>

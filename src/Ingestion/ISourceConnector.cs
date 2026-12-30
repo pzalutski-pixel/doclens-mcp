@@ -21,6 +21,12 @@ internal sealed record SourceListing(
     bool Incomplete,
     int Excluded)
 {
+    /// <summary>
+    /// When the listing found no source, the files left out because no include glob claims them, counted by extension, the
+    /// most common first; empty otherwise.
+    /// </summary>
+    public IReadOnlyList<(string Extension, int Files)> LeftOut { get; init; } = Array.Empty<(string, int)>();
+
     /// <summary>A listing that saw everything and refused nothing.</summary>
     public static SourceListing Of(IReadOnlyList<SourceItem> items) => new(items, Array.Empty<string>(), false, 0);
 }

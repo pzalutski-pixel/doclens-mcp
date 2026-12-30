@@ -23,6 +23,9 @@ internal sealed class FileSystemWalk
     private readonly ILog _log;
     private readonly List<string> _warnings = new();
 
+    /// <summary>The files no include glob claims, by id, while the walk has found no document; null once it has.</summary>
+    private List<string>? _unclaimed;
+
     public FileSystemWalk(string root, ConnectorSettings settings)
     {
         _root = root;
@@ -44,12 +47,20 @@ internal sealed class FileSystemWalk
     /// <summary>How many documents the last walk left out because the exclude globs claimed them.</summary>
     public int Excluded { get; private set; }
 
+    /// <summary>
+    /// The files the last walk left out because no include glob claims them, counted by extension, in lower case with its dot
+    /// or empty for none, the most common first; none when the walk found a document. A file the exclude globs claim is not
+    /// counted, since the include globs alone do not decide it.
+    /// </summary>
+    public IReadOnlyList<(string Extension, int Files)> LeftOut { get; private set; } = Array.Empty<(string, int)>();
+
     /// <summary>Every file under the root that the include globs claim and the exclude globs do not.</summary>
     public List<ListedFile> Enumerate(CancellationToken cancellationToken)
     {
         _warnings.Clear();
         Incomplete = false;
         Excluded = 0;
+        _unclaimed = new List<string>();
         // The corpus is its root: a root that is gone verifies nothing, and the call fails saying so.
         if (!Directory.Exists(_root))
             throw new DirectoryNotFoundException($"the corpus root {_root} does not exist");
@@ -60,7 +71,12 @@ internal sealed class FileSystemWalk
         var visited = new HashSet<string>(OperatingSystem.IsWindows()
             ? StringComparer.OrdinalIgnoreCase
             : StringComparer.Ordinal) { real };
-        return Walk(root, real, visited, cancellationToken, isRoot: true);
+        var found = Walk(root, real, visited, cancellationToken, isRoot: true);
+        LeftOut = (_unclaimed ?? new List<string>()).Where(id => !GlobMatcher.MatchesAny(_settings.ExcludeGlobs, id))
+            .GroupBy(id => Path.GetExtension(id).ToLowerInvariant(), StringComparer.Ordinal)
+            .Select(files => (Extension: files.Key, Files: files.Count()))
+            .OrderByDescending(e => e.Files).ThenBy(e => e.Extension, StringComparer.Ordinal).ToList();
+        return found;
     }
 
     public string ToSourceId(string fullPath) => Path.GetRelativePath(_root, fullPath).Replace('\\', '/');
@@ -116,12 +132,15 @@ internal sealed class FileSystemWalk
         {
             cancellationToken.ThrowIfCancellationRequested();
             var file = entry.FullName;
-            // A file no include glob claims is not a document and is not mentioned. A file the include
-            // list claims and the exclude list takes back is a document the user chose to leave out,
-            // and those are counted.
+            // A file no include glob claims is not a document, and is told of only when nothing is. A file
+            // the include list claims and the exclude list takes back is a document the user chose to
+            // leave out, and those are counted.
             var id = ToSourceId(file);
             if (!GlobMatcher.MatchesAny(_settings.IncludeGlobs, id))
+            {
+                _unclaimed?.Add(id);
                 continue;
+            }
             if (GlobMatcher.MatchesAny(_settings.ExcludeGlobs, id))
             {
                 Excluded++;
@@ -136,6 +155,7 @@ internal sealed class FileSystemWalk
             if (IsTooLarge(file, version))
                 continue;
             entries.Add(new ListedFile(file, version));
+            _unclaimed = null;
         }
 
         foreach (var directory in listed.OfType<DirectoryInfo>())
