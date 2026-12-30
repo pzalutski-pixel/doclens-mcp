@@ -50,8 +50,9 @@ internal static class LineReader
         var last = Math.Min(asked.Last, lines.Count);
         var (text, through, inside) = Take(lines, asked.First, last, cap);
         var truncated = inside || through < last;
-        var date = file.Made is { } made ? Timestamps.Format(made) : null;
-        var data = new GetLinesResponse(id, new LineRange(asked.First, through), lines.Count, date, text, truncated);
+        // The lines are of the file as it is now, which may have been saved since the document was indexed.
+        var facts = DocumentFacts.Of(source with { SignalTime = file.Made is { } saved ? Timestamps.Format(saved) : "" });
+        var data = new GetLinesResponse(id, new LineRange(asked.First, through), lines.Count, facts, text, truncated);
         var reason = !truncated ? null
             : Invariant($"lines {asked.First}-{last} of {id} are longer than maxChars {cap}; ")
               + (inside

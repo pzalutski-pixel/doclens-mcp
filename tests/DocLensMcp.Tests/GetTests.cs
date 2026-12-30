@@ -66,7 +66,7 @@ public sealed class GetTests : IDisposable
         units.Select(u => u["pieces"]!.Value<int>()).Should().Equal(new[] { 1, 1, 1 }, "an empty section is one empty piece");
         // workers.md: "# Workers" on line 1, "## Capacity" on 3 with its body on 5, "## Heartbeats" on 7 with its body on 9.
         units.Select(u => (u["lines"]!["first"]!.Value<int>(), u["lines"]!["last"]!.Value<int>())).Should().Equal((1, 1), (3, 5), (7, 9));
-        data["date"]!.Value<string>().Should().NotBeNullOrEmpty("a document is dated by its file's modification time");
+        data["modified"]!.Value<string>().Should().Be("2026-09-18", "the day its file was saved");
 
         // Reassembly is "heading line + blank line + body" per unit, joined by a
         // blank line; a heading with an empty body contributes its heading line

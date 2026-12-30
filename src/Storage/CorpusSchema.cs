@@ -8,7 +8,7 @@ namespace DocLensMcp.Storage;
 internal static class CorpusSchema
 {
     /// <summary>The version this build writes; every index stamped otherwise is rebuilt, whichever build stamped it.</summary>
-    public const int Version = 27;
+    public const int Version = 28;
 
     /// <summary>
     /// Every table the schema text declares, in order, read from the schema itself, so the list an opened index is checked
@@ -22,8 +22,8 @@ internal static class CorpusSchema
         .ToList();
 
     /// <summary>
-    /// The whole schema: the sources a corpus lists, with why one could not be read and the signal a document failed to
-    /// parse at; the pieces (units) each document is cut into, each with its key's heading path and position, the
+    /// The whole schema: the sources a corpus lists, each with when its file was last saved and the status and date it
+    /// states about itself, why one could not be read and the signal a document failed to parse at; the pieces (units) each document is cut into, each with its key's heading path and position, the
     /// section it was cut from, the whitespace before it in that section, the lines of the file it and its section
     /// occupy, the hash of the text it is embedded from (empty for a piece with no text), the label of the numbered
     /// list item it is a piece of (null when it is none) and the header row of the table it goes on with (null when it
@@ -44,6 +44,7 @@ internal static class CorpusSchema
             signal_time      TEXT NOT NULL DEFAULT '',
             content_hash     TEXT NOT NULL,
             status           TEXT,
+            date             TEXT,
             warnings         TEXT,
             last_verified_at TEXT NOT NULL,
             content_type     TEXT NOT NULL DEFAULT 'text/markdown',

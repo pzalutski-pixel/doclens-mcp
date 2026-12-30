@@ -12,7 +12,7 @@ namespace DocLensMcp.Ingestion;
 /// fence, item or table inside an HTML block, a comment or an indented code block is text. A document with no
 /// headings is one section. Its title is its front matter's, or else its first level-1 heading
 /// outside any list item or block quote. An opening YAML or TOML front matter block is no section: it
-/// gives the document's title, status and metadata, and the sections start after it, at their places
+/// gives the document's title, status, date and metadata, and the sections start after it, at their places
 /// in the whole text. A document is read to <see cref="CommonMarkTree.MaxLines"/> lines, and one the
 /// parser is not given is read as text with no headings, with a warning that says why. Each line of the
 /// normalized text is one line of the file, and the document says which.
@@ -56,6 +56,7 @@ internal sealed class MarkdownFormat : IDocumentFormat
         return new StructuredDocument(front?.Title ?? outline.Title, sections, normalized, warnings)
         {
             Status = front?.Status,
+            Date = front?.Date,
             Metadata = front?.Metadata ?? new Dictionary<string, string>(StringComparer.Ordinal),
             Lines = SourceLines.OneToOne(lines, origins),
             Blocks = blocks

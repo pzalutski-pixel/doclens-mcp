@@ -45,12 +45,10 @@ public sealed class SearchPageTests : IDisposable
         Keys(data["passages"]!).Should().Equal(Enumerable.Range(1, 8).Select(Key));
         Keys(data["pointers"]!).Should().Equal(Enumerable.Range(9, 12).Select(Key));
         var passage = (JObject)data["passages"]![0]!;
-        passage.Properties().Select(p => p.Name).Should().Equal("key", "source", "heading", "lines", "date", "score", "text");
+        passage.Properties().Select(p => p.Name).Should().Equal("key", "source", "heading", "lines", "modified", "score", "text");
         passage["source"]!.Value<string>().Should().Be("quokka/q01.md");
         passage["heading"]!.Value<string>().Should().Be("Quokka 01");
         (passage["lines"]!["first"]!.Value<int>(), passage["lines"]!["last"]!.Value<int>()).Should().Be((3, 3));
-        passage["date"]!.Value<string>().Should().Be(
-            Timestamps.Format(new DateTimeOffset(File.GetLastWriteTimeUtc(_corpus.SourcePath("quokka/q01.md")), TimeSpan.Zero)));
         passage["text"]!.Value<string>().Should().Be("The quokka rule 01 holds. It is kept.", "a passage is the piece verbatim");
         var pointer = (JObject)data["pointers"]![0]!;
         pointer.Properties().Select(p => p.Name).Should().Equal("key", "heading", "lines", "lead", "cut");
@@ -121,7 +119,7 @@ public sealed class SearchPageTests : IDisposable
     {
         var heading = string.Join(" / ", Enumerable.Repeat(new string('h', 200), 6));
         var entries = Enumerable.Range(1, 20)
-            .Select(n => new PageEntry($"deep.md#{heading}@{n}", "deep.md", heading, null, null, new LineRange(n, n), null, 0.01, $"Piece {n}."))
+            .Select(n => new PageEntry($"deep.md#{heading}@{n}", "deep.md", heading, null, null, new LineRange(n, n), new DocumentFacts(null, null, null), 0.01, $"Piece {n}."))
             .ToList();
 
         var cut = SearchPage.Cut(entries, SearchPage.Room("deep", Array.Empty<string>(), SearchCursor.MostCharacters(20)));

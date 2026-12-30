@@ -10,12 +10,12 @@ namespace DocLensMcp.Storage;
 internal static class RowReaders
 {
     public const string SourceColumns =
-        "id, connector, uri, title, version, content_hash, status, warnings, last_verified_at, content_type, metadata, failure, signal_time";
+        "id, connector, uri, title, version, content_hash, status, warnings, last_verified_at, content_type, metadata, failure, signal_time, date";
 
     public static SourceRow Source(SqliteDataReader r) => new(
         r.GetString(0), r.GetString(1), Text(r, 2), r.GetString(3), r.GetString(4),
         r.GetString(5), Text(r, 6), Text(r, 7), r.GetString(8),
-        r.GetString(9), r.GetString(10), Text(r, 11), r.GetString(12));
+        r.GetString(9), r.GetString(10), Text(r, 11), r.GetString(12), Text(r, 13));
 
     public const string UnitColumns =
         "id, source_id, heading_path, ordinal, body_hash, text, char_start, char_end, section, position, joint, "
@@ -25,6 +25,11 @@ internal static class RowReaders
         r.GetInt64(0), r.GetString(1), r.GetString(2), (int)r.GetInt64(3), r.GetString(4), r.GetString(5),
         (int)r.GetInt64(6), (int)r.GetInt64(7), (int)r.GetInt64(8), (int)r.GetInt64(9), r.GetString(10), Lines(r, 11), Lines(r, 13),
         r.GetString(15), Text(r, 16), Text(r, 17));
+
+    public const string HitColumns = "u.id, u.source_id, u.heading_path, u.position, u.first_line, u.last_line, u.label, u.table_header";
+
+    public static UnitHit Hit(SqliteDataReader r) => new(
+        r.GetInt64(0), r.GetString(1), r.GetString(2), r.GetInt32(3), Lines(r, 4), Text(r, 6), Text(r, 7));
 
     /// <summary>The line range two nullable columns from <paramref name="first"/> on hold, or null when they hold none.</summary>
     public static LineRange? Lines(SqliteDataReader r, int first) =>

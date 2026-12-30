@@ -106,7 +106,7 @@ internal sealed class ContentResolver
         }));
         var truncated = whole.Length > cap;
         var data = new GetDocumentResponse(
-            Corpus.Keys.SourceId(source.Id), source.Title, source.Version, SourceDate.Of(source.SignalTime), source.Status,
+            Corpus.Keys.SourceId(source.Id), source.Title, source.Version, DocumentFacts.Of(source),
             SourceMetadataJson.Parse(source.Metadata),
             sections.Select(s => new DocumentSectionView(s[0].HeadingPath, s[0].SectionLines, s.Count, Joined(s).Length)).ToList(),
             truncated ? whole[..cap] : whole, truncated, FailureOf(source));
@@ -127,7 +127,7 @@ internal sealed class ContentResolver
         var (text, truncated) = Excerpt(piece.Text, parsed.SpanStart, parsed.SpanEnd, cap);
         var data = new GetPieceResponse(
             Corpus.Keys.SourceId(source.Id), Corpus.Keys.PieceKey(source.Id, piece.HeadingPath, piece.Position), piece.HeadingPath,
-            piece.Lines, SourceDate.Of(source.SignalTime), SpanOf(piece.Text, parsed), piece.TableHeader, text, truncated,
+            piece.Lines, DocumentFacts.Of(source), SpanOf(piece.Text, parsed), piece.TableHeader, text, truncated,
             paths.Count > 1 ? paths : null);
         return new ResolvedContent(data, new[] { "search", "get" }, null, ambiguity);
     }
@@ -149,7 +149,7 @@ internal sealed class ContentResolver
         var path = section[0].HeadingPath;
         var data = new GetSectionResponse(
             Corpus.Keys.SourceId(source.Id), Corpus.Keys.SectionKey(source.Id, path), path, section[0].SectionLines,
-            SourceDate.Of(source.SignalTime), section[0].Position, section.Count, SpanOf(joined, parsed), text, truncated,
+            DocumentFacts.Of(source), section[0].Position, section.Count, SpanOf(joined, parsed), text, truncated,
             sections.Count > 1 ? matches.Select(m => m.HeadingPath).Distinct(StringComparer.Ordinal).ToArray() : null);
         return new ResolvedContent(data, new[] { "search", "get" }, null, ambiguity);
     }

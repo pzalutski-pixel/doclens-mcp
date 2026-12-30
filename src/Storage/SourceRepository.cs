@@ -8,6 +8,14 @@ internal sealed class SourceRepository : Repository
     public SourceRow? Find(string id) =>
         Store.QueryOne($"SELECT {RowReaders.SourceColumns} FROM sources WHERE id = $id", RowReaders.Source, ("$id", id));
 
+    /// <summary>The sources <paramref name="ids"/> names, by id, in one query; one the index does not hold has none.</summary>
+    public Dictionary<string, SourceRow> ById(IReadOnlyList<string> ids)
+    {
+        var (clause, args) = InList("$i", ids);
+        return Store.Query($"SELECT {RowReaders.SourceColumns} FROM sources WHERE id IN ({clause})", RowReaders.Source, args)
+            .ToDictionary(row => row.Id, StringComparer.Ordinal);
+    }
+
     public List<SourceRow> All() =>
         Store.Query($"SELECT {RowReaders.SourceColumns} FROM sources ORDER BY id", RowReaders.Source);
 
@@ -32,17 +40,17 @@ internal sealed class SourceRepository : Repository
 
     /// <summary>
     /// The source was read and its text had not changed. The signal moved, and so may the fields stated about the
-    /// document (location, type, metadata, status), so those are written from this read; the content hash, title,
+    /// document (location, type, metadata, status, date), so those are written from this read; the content hash, title,
     /// warnings and units stay, so a touched source costs one read and no unit work.
     /// </summary>
     public void TouchSignal(string id, string signal, string signalTime, string? uri, string contentType, string metadata,
-        string? status, string now) =>
+        string? status, string? date, string now) =>
         Store.Execute("""
             UPDATE sources SET version = $g, signal_time = $time, uri = $u, content_type = $c, metadata = $m, status = $st,
-                last_verified_at = $t, failure = NULL, failed_signal = NULL WHERE id = $s
+                date = $d, last_verified_at = $t, failure = NULL, failed_signal = NULL WHERE id = $s
             """,
             ("$g", signal), ("$time", signalTime), ("$u", uri), ("$c", contentType), ("$m", metadata), ("$st", status),
-            ("$t", now), ("$s", id));
+            ("$d", date), ("$t", now), ("$s", id));
 
     /// <summary>
     /// Every source's stored version signal, content hash, whether its last read failed, and the signal
@@ -102,23 +110,24 @@ internal sealed class SourceRepository : Repository
     /// Writes a source as it was just read: <paramref name="version"/> is the
     /// connector's own version signal, <paramref name="signalTime"/> the time
     /// the source gives the version, <paramref name="contentHash"/> the hash of
-    /// the bytes, and <paramref name="metadata"/> a JSON object of the fields
-    /// stated about the document ("{}" for a file that states none).
+    /// the bytes, <paramref name="status"/> and <paramref name="date"/> what the
+    /// document states about itself, and <paramref name="metadata"/> a JSON object of
+    /// its other fields ("{}" for a file that states none).
     /// <paramref name="warnings"/> is what decoding and reading the text had to say.
     /// </summary>
     public void Upsert(string id, string connector, string? uri, string title, string version, string signalTime, string contentHash,
-        string contentType, string metadata, string? status, string? warnings, string now) =>
+        string contentType, string metadata, string? status, string? date, string? warnings, string now) =>
         Store.Execute("""
             INSERT INTO sources(id, connector, uri, title, version, signal_time, content_hash, content_type, metadata,
-                status, warnings, last_verified_at, failure)
-            VALUES ($id, $connector, $uri, $title, $version, $time, $hash, $type, $meta, $status, $warnings, $t, NULL)
+                status, date, warnings, last_verified_at, failure)
+            VALUES ($id, $connector, $uri, $title, $version, $time, $hash, $type, $meta, $status, $date, $warnings, $t, NULL)
             ON CONFLICT(id) DO UPDATE SET connector = excluded.connector, uri = excluded.uri, title = excluded.title,
                 version = excluded.version, signal_time = excluded.signal_time, content_hash = excluded.content_hash,
                 content_type = excluded.content_type, metadata = excluded.metadata, status = excluded.status,
-                warnings = excluded.warnings, last_verified_at = excluded.last_verified_at, failure = NULL,
+                date = excluded.date, warnings = excluded.warnings, last_verified_at = excluded.last_verified_at, failure = NULL,
                 failed_signal = NULL
             """,
             ("$id", id), ("$connector", connector), ("$uri", uri), ("$title", title), ("$version", version), ("$time", signalTime),
             ("$hash", contentHash), ("$type", contentType), ("$meta", metadata), ("$status", status),
-            ("$warnings", warnings), ("$t", now));
+            ("$date", date), ("$warnings", warnings), ("$t", now));
 }

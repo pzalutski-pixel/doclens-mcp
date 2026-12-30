@@ -20,10 +20,10 @@ public sealed class SearchTests : IDisposable
 
     /// <summary>
     /// A hit is a piece, given whole: its key, document, heading path, the lines of the file it occupies (hand-counted in
-    /// workers.md), the file's date, its score and its text as the document holds it.
+    /// workers.md), its score and its text as the document holds it.
     /// </summary>
     [Fact]
-    public async Task Keyword_FindsThePiece_WithItsKeyLinesDateAndText()
+    public async Task Keyword_FindsThePiece_WithItsKeyLinesAndText()
     {
         using var service = await _corpus.LoadedAsync();
         var data = TestCorpus.Data(await Search(service, "heartbeats"));
@@ -36,9 +36,6 @@ public sealed class SearchTests : IDisposable
         passages[0]["heading"]!.Value<string>().Should().Be("Workers / Heartbeats");
         passages[0]["lines"]!["first"]!.Value<int>().Should().Be(9);
         passages[0]["lines"]!["last"]!.Value<int>().Should().Be(9);
-        passages[0]["date"]!.Value<string>().Should().Be(
-            Timestamps.Format(new DateTimeOffset(File.GetLastWriteTimeUtc(_corpus.SourcePath("docs/workers.md")), TimeSpan.Zero)),
-            "a piece is dated by its file's modification time");
         passages[0]["score"]!.Value<double>().Should().BePositive("a better match scores higher");
         passages[0]["text"]!.Value<string>().Should().Be("A worker that misses three heartbeats is marked offline.");
         data["pointers"]!.Should().BeEmpty("one piece matches, and it is a passage");

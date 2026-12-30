@@ -59,7 +59,7 @@ public class SourceRepositoryTests : RepositoryTestBase
     {
         Open.Sources.CountWithWarnings().Should().Be(0);
 
-        Open.Sources.Upsert("docs/workers.md", "filesystem", null, "Workers", "mtime:1;size:1", "", "hash", "text/markdown", "{}", null,
+        Open.Sources.Upsert("docs/workers.md", "filesystem", null, "Workers", "mtime:1;size:1", "", "hash", "text/markdown", "{}", null, null,
             """["first problem","second problem"]""", "2026-09-19T00:00:00.000Z");
 
         Open.Sources.CountWithWarnings().Should().Be(1);
@@ -142,7 +142,6 @@ public class UnitRepositoryTests : RepositoryTestBase
         hits[0].HeadingPath.Should().Be("Workers / Heartbeats");
         hits[0].Position.Should().Be(1);
         hits[0].Lines.Should().Be(new LineRange(9, 9));
-        hits[0].SignalTime.Should().NotBeEmpty("a file's modification time is its date");
         Open.Units.Texts(new[] { hits[0].Id }).Should().Equal(new Dictionary<long, string>
         {
             [hits[0].Id] = "A worker that misses three heartbeats is marked offline."

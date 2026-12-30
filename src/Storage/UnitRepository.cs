@@ -114,25 +114,22 @@ internal sealed class UnitRepository : Repository
     /// <summary>
     /// The pieces that match an FTS5 query, best first by BM25 over the columns, each match weighted by
     /// <paramref name="weights"/>, and then in document order, at most <paramref name="limit"/> of
-    /// them, each with its document's signal time. BM25 saturates each word's weighted count, so a word in both the title
+    /// them. BM25 saturates each word's weighted count, so a word in both the title
     /// and the heading, as a Markdown document's first heading usually repeats its title, adds less than the two would apart.
     /// </summary>
     public List<UnitHit> KeywordSearch(string ftsQuery, int limit, (double Text, double Title, double Heading) weights) =>
         Store.Query(
-            """
-            SELECT u.id, u.source_id, u.heading_path, u.position, u.first_line, u.last_line, s.signal_time,
-                bm25(units_fts, $wtext, $wtitle, $wheading) AS score, u.label, u.table_header
-            FROM units_fts f JOIN units u ON u.id = f.rowid JOIN sources s ON s.id = u.source_id
+            $"""
+            SELECT {RowReaders.HitColumns} FROM units_fts f JOIN units u ON u.id = f.rowid
             WHERE units_fts MATCH $q
-            ORDER BY score, u.source_id, u.ordinal LIMIT $k
+            ORDER BY bm25(units_fts, $wtext, $wtitle, $wheading), u.source_id, u.ordinal LIMIT $k
             """,
-            r => new UnitHit(r.GetInt64(0), r.GetString(1), r.GetString(2), r.GetInt32(3), RowReaders.Lines(r, 4), r.GetString(6),
-                r.GetDouble(7), RowReaders.Text(r, 8), RowReaders.Text(r, 9)),
+            RowReaders.Hit,
             ("$q", ftsQuery), ("$k", limit), ("$wtext", weights.Text), ("$wtitle", weights.Title), ("$wheading", weights.Heading));
 
     /// <summary>
-    /// The pieces <paramref name="ids"/> names that the index still holds, as a search finds them, each with its document's signal time
-    /// and a score of 0, in document order: by document, then by place in it.
+    /// The pieces <paramref name="ids"/> names that the index still holds, in document order: by document, then by place
+    /// in it.
     /// </summary>
     public List<UnitHit> Hits(IReadOnlyList<long> ids)
     {
@@ -141,13 +138,11 @@ internal sealed class UnitRepository : Repository
         var names = ids.Select((_, i) => $"$i{i}").ToList();
         return Store.Query(
             $"""
-            SELECT u.id, u.source_id, u.heading_path, u.position, u.first_line, u.last_line, s.signal_time, u.label, u.table_header
-            FROM units u JOIN sources s ON s.id = u.source_id
+            SELECT {RowReaders.HitColumns} FROM units u
             WHERE u.id IN ({string.Join(", ", names)})
             ORDER BY u.source_id, u.ordinal
             """,
-            r => new UnitHit(r.GetInt64(0), r.GetString(1), r.GetString(2), r.GetInt32(3), RowReaders.Lines(r, 4), r.GetString(6), 0,
-                RowReaders.Text(r, 7), RowReaders.Text(r, 8)),
+            RowReaders.Hit,
             ids.Select((id, i) => (names[i], (object?)id)).ToArray());
     }
 

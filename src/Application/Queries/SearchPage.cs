@@ -6,7 +6,7 @@ namespace DocLensMcp.Application.Queries;
 
 /// <summary>One ranked piece a page of a search may show: everything a passage of it, or a pointer to it, carries.</summary>
 internal sealed record PageEntry(string Key, string Source, string Heading, string? Label, string? TableHeader, LineRange? Lines,
-    string? Date, double Score, string Text);
+    DocumentFacts Facts, double Score, string Text);
 
 /// <summary>A page of a search as it is answered: its passages, its pointers, and notes on why it holds fewer of either than asked.</summary>
 internal sealed record PageCut(IReadOnlyList<SearchPassage> Passages, IReadOnlyList<SearchPointer> Pointers, IReadOnlyList<string> Notes);
@@ -35,8 +35,8 @@ internal static class SearchPage
     /// <summary>The most characters a pointer's lead holds.</summary>
     public const int LeadLength = 120;
 
-    /// <summary>The characters a passage takes besides its strings: its field names, punctuation, line numbers and score.</summary>
-    private const int PassageFields = 120;
+    /// <summary>The characters a passage takes besides its strings and facts: its field names, punctuation, line numbers and score.</summary>
+    private const int PassageFields = 110;
 
     /// <summary>The characters a pointer takes besides its strings: its field names, punctuation, line numbers and flag.</summary>
     private const int PointerFields = 90;
@@ -117,7 +117,7 @@ internal static class SearchPage
     }
 
     private static SearchPassage Passage(PageEntry entry) =>
-        new(entry.Key, entry.Source, entry.Heading, entry.Label, entry.Lines, entry.Date, entry.Score, entry.TableHeader, entry.Text);
+        new(entry.Key, entry.Source, entry.Heading, entry.Label, entry.Lines, entry.Facts, entry.Score, entry.TableHeader, entry.Text);
 
     private static SearchPointer Pointer(PageEntry entry)
     {
@@ -126,7 +126,7 @@ internal static class SearchPage
     }
 
     private static int Size(SearchPassage passage) => PassageFields + AnswerSize.Characters(passage.Key) + AnswerSize.Characters(passage.Source)
-        + AnswerSize.Characters(passage.Heading) + Size(passage.Label, LabelField) + AnswerSize.Characters(passage.Date)
+        + AnswerSize.Characters(passage.Heading) + Size(passage.Label, LabelField) + AnswerSize.Facts(passage.Facts)
         + Size(passage.TableHeader, TableHeaderField) + AnswerSize.Characters(passage.Text);
 
     private static int Size(SearchPointer pointer) => PointerFields + AnswerSize.Characters(pointer.Key) + AnswerSize.Characters(pointer.Heading)

@@ -31,7 +31,7 @@ internal sealed class VectorList
         _providers = providers;
     }
 
-    /// <summary>The pieces nearest <paramref name="question"/>, nearest first, each with its cosine as its score.</summary>
+    /// <summary>The pieces nearest <paramref name="question"/>, nearest first.</summary>
     public async Task<ListOutcome> RankAsync(string question, CancellationToken cancellationToken)
     {
         var none = Array.Empty<UnitHit>();
@@ -58,10 +58,10 @@ internal sealed class VectorList
         // The rows come in document order, which orders the pieces sharing one text.
         var place = rows.Select((row, i) => (row.Id, i)).ToDictionary(p => p.Id, p => p.i);
         var hits = new List<UnitHit>();
-        foreach (var (key, score) in nearest)
+        foreach (var (key, _) in nearest)
         {
             var pieces = vectors.UnitsOf(key).Where(place.ContainsKey).OrderBy(id => place[id]);
-            hits.AddRange(pieces.Select(id => rows[place[id]] with { Score = score }));
+            hits.AddRange(pieces.Select(id => rows[place[id]]));
             if (hits.Count >= Depth)
                 break;
         }

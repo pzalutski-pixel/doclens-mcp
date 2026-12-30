@@ -5,13 +5,13 @@ namespace DocLensMcp.Domain;
 
 internal sealed record SourceRow(string Id, string Connector, string? Uri, string Title,
     // Version is the connector's version signal (a file's modification time and size), which the sync
-    // compares before reading anything. ContentHash hashes the bytes read. Status and Metadata, a JSON
+    // compares before reading anything. ContentHash hashes the bytes read. Status, Date and Metadata, a JSON
     // object, are the fields the document states about itself in its front matter. Failure is why the
     // last read failed, or null. A source listed but never read has an empty version and content hash.
     string Version, string ContentHash, string? Status, string? Warnings, string LastVerifiedAt,
     string ContentType, string Metadata, string? Failure,
-    // When the source says the version read was made (a file's modification time), or empty when it says nothing.
-    string SignalTime)
+    // When the source says the version read was saved (a file's modification time), or empty when it says nothing.
+    string SignalTime, string? Date)
 {
     /// <summary>Listed, never read: there is nothing stored for it to keep.</summary>
     public bool NeverRead => ContentHash.Length == 0;
@@ -43,9 +43,8 @@ internal sealed record UnitRow(long Id, string SourceId, string HeadingPath, int
 }
 
 /// <summary>
-/// One piece a keyword search found: its id, document, heading path and position, the lines it occupies,
-/// its document's <see cref="SourceRow.SignalTime"/>, its BM25 score, its list item's label, or null, and the header row
-/// of the table it goes on with, or null.
+/// One piece a search found: its id, document, heading path and position, the lines it occupies, its list item's
+/// label, or null, and the header row of the table it goes on with, or null.
 /// </summary>
 internal sealed record UnitHit(long Id, string SourceId, string HeadingPath, int Position, LineRange? Lines,
-    string SignalTime, double Score, string? Label, string? TableHeader);
+    string? Label, string? TableHeader);

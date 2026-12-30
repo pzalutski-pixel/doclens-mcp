@@ -64,7 +64,6 @@ public sealed class PiecesThroughTheToolsTests : IDisposable
         piece["heading"]!.Value<string>().Should().Be("Long");
         piece["text"]!.Value<string>().Should().Be(paragraphs[2] + "\n\n" + paragraphs[3]);
         LinesOf(piece).Should().Be((7, 9));
-        piece["date"]!.Value<string>().Should().NotBeNullOrEmpty();
         (await Get(tools, "docs/long.md#Tail@1"))["key"]!.Value<string>().Should().Be("docs/long.md#Long / Tail@1",
             "a trailing segment of the path names the piece as it names the section");
     }

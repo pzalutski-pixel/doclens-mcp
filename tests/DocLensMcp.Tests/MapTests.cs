@@ -30,7 +30,7 @@ public sealed class MapTests : IDisposable
             "Decision History", "Job Scheduler", "Workers", "glossary");
         foreach (var document in documents)
         {
-            document["status"]!.Type.Should().Be(JTokenType.Null, "no fixture document states a status");
+            document["status"].Should().BeNull("no fixture document states a status");
             document["metadata"]!.Should().BeEmpty("no fixture document states a field in front matter");
             document["warnings"]!.Should().BeEmpty();
         }

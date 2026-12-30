@@ -340,7 +340,7 @@ public sealed class DeletedTextTests : IDisposable
             older.Open();
             using var command = older.CreateCommand();
             command.CommandText = """
-                UPDATE meta SET value = '26' WHERE key = 'schema_version';
+                UPDATE meta SET value = '27' WHERE key = 'schema_version';
                 CREATE TABLE extra (id INTEGER PRIMARY KEY, text TEXT);
                 INSERT INTO extra(text) VALUES ('marmoset jackdaw umbrellabird');
                 CREATE TABLE dropped (id INTEGER PRIMARY KEY, text TEXT);

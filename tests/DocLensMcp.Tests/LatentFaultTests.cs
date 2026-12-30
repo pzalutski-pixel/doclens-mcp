@@ -30,7 +30,7 @@ public sealed class LatentFaultTests
             [shared + "-one"] = "first",
             [shared + "-two"] = new string('v', 500)
         };
-        var document = new MapDocument("a.md", "A", null, metadata, Array.Empty<MapHeading>(), Array.Empty<string>());
+        var document = new MapDocument("a.md", "A", new DocumentFacts(null, null, null), metadata, Array.Empty<MapHeading>(), Array.Empty<string>());
 
         var written = JObject.Parse(JsonSerializer.Serialize(document, Json.WireOptions));
 

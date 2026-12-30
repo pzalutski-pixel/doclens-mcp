@@ -34,11 +34,11 @@ internal static class MapPage
     /// <summary>The characters a numbered item takes besides its label: its field names, punctuation and position.</summary>
     private const int ItemFields = 30;
 
-    /// <summary>The characters a document takes besides its strings and headings: its field names and punctuation.</summary>
-    private const int DocumentFields = 80;
+    /// <summary>The characters a document takes besides its strings, facts and headings: its field names and punctuation.</summary>
+    private const int DocumentFields = 70;
 
-    /// <summary>The characters a concise document takes besides its strings: its field names, punctuation and warning count.</summary>
-    private const int ConciseFields = 50;
+    /// <summary>The characters a concise document takes besides its strings and facts: its field names, punctuation and warning count.</summary>
+    private const int ConciseFields = 40;
 
     /// <summary>
     /// The characters an answer's envelope takes besides its corpus and the reasons it is built with: its fixed fields,
@@ -131,16 +131,16 @@ internal static class MapPage
 
     private static int Size(object entry) => entry switch
     {
-        MapDocument d => DocumentFields + AnswerSize.Characters(d.Source) + Quoted(d.Title) + Quoted(d.Status)
+        MapDocument d => DocumentFields + AnswerSize.Characters(d.Source) + Quoted(d.Title) + AnswerSize.Facts(d.Facts)
             + d.Metadata.Sum(p => AnswerSize.Characters(p.Key) + Quoted(p.Value) + 2)
             + d.Warnings.Sum(w => AnswerSize.Characters(QuotedText.Of(w, QuotedText.Prose)) + 1),
-        MapDocumentConcise c => ConciseFields + AnswerSize.Characters(c.Source) + Quoted(c.Title) + Quoted(c.Status),
+        MapDocumentConcise c => ConciseFields + AnswerSize.Characters(c.Source) + Quoted(c.Title) + AnswerSize.Facts(c.Facts),
         _ => throw new ArgumentException($"No size for an outline entry of type {entry.GetType().Name}", nameof(entry))
     };
 
     private static int Size(MapHeading heading) => HeadingFields + AnswerSize.Characters(heading.Heading)
         + (heading.Items is { } items ? ItemsField + items.Sum(i => ItemFields + Quoted(i.Label)) : 0);
 
-    /// <summary>The characters a label takes as the wire writes it, cut to <see cref="QuotedText.Max"/>; four for a null.</summary>
-    private static int Quoted(string? label) => AnswerSize.Characters(label == null ? null : QuotedText.Of(label));
+    /// <summary>The characters a label takes as the wire writes it, cut to <see cref="QuotedText.Max"/>.</summary>
+    private static int Quoted(string label) => AnswerSize.Characters(QuotedText.Of(label));
 }

@@ -39,3 +39,12 @@ internal sealed class IdentifierAttribute : Attribute
 internal sealed class OmittedWhenNullAttribute : Attribute
 {
 }
+
+/// <summary>
+/// Marks a field whose value's own fields an answer writes in its place, so what several answers share is one type and
+/// no answer nests it.
+/// </summary>
+[AttributeUsage(AttributeTargets.Property)]
+internal sealed class InlinedAttribute : Attribute
+{
+}

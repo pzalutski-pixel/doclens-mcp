@@ -7,7 +7,7 @@ namespace DocLensMcp.Application.Queries;
 internal sealed record MapAnswer(MapResponse Response, string? NextCursor);
 
 /// <summary>
-/// The outline of the corpus: its documents with their titles, status, metadata, headings (each with
+/// The outline of the corpus: its documents with their titles, what is known of each, metadata, headings (each with
 /// the lines of the file its section occupies, how many pieces it is cut into and the labels of those
 /// that are pieces of numbered list items) and warnings, and exact totals; <c>detail=concise</c> drops
 /// metadata and headings and counts the warnings. The outline is answered a page at a time, as
@@ -48,9 +48,9 @@ internal sealed class CorpusMap
             : Corpus.Units.Labels().GroupBy(l => (l.Source, l.SectionOrdinal))
                 .ToDictionary(g => g.Key, g => g.Select(l => new MapItem(l.Position, l.Label)).ToArray());
         var outline = sources.Select(src => concise
-            ? new OutlineDocument(src.Id, new MapDocumentConcise(Corpus.Keys.SourceId(src.Id), src.Title, src.Status,
+            ? new OutlineDocument(src.Id, new MapDocumentConcise(Corpus.Keys.SourceId(src.Id), src.Title, DocumentFacts.Of(src),
                 SourceWarningsJson.Parse(src.Warnings).Length), Array.Empty<MapHeading>())
-            : new OutlineDocument(src.Id, new MapDocument(Corpus.Keys.SourceId(src.Id), src.Title, src.Status,
+            : new OutlineDocument(src.Id, new MapDocument(Corpus.Keys.SourceId(src.Id), src.Title, DocumentFacts.Of(src),
                     SourceMetadataJson.Parse(src.Metadata), Array.Empty<MapHeading>(), SourceWarningsJson.Parse(src.Warnings)),
                 headings[src.Id].Select(h => new MapHeading(h.Heading, h.Lines, h.Pieces, items.GetValueOrDefault((h.Source, h.SectionOrdinal))))
                     .ToArray())).ToList();

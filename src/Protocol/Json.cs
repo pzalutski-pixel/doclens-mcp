@@ -10,7 +10,8 @@ namespace DocLensMcp.Protocol;
 /// must be able to read `status: null` as "there is none"), and relaxed escaping so a nested
 /// envelope costs two characters per quote rather than the default encoder's six-character Unicode
 /// escape; the client re-parses the inner text and never renders it as HTML.
-/// <see cref="AnswerStrings"/> bounds every string an answer carries.
+/// <see cref="AnswerStrings"/> bounds every string an answer carries, and <see cref="InlinedFields"/> writes what
+/// answers share among each one's own fields.
 /// </summary>
 internal static class Json
 {
@@ -20,6 +21,6 @@ internal static class Json
         WriteIndented = false,
         Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
         Converters = { new RequestId.Converter() },
-        TypeInfoResolver = new DefaultJsonTypeInfoResolver { Modifiers = { AnswerStrings.Bound } }
+        TypeInfoResolver = new DefaultJsonTypeInfoResolver { Modifiers = { AnswerStrings.Bound, InlinedFields.Write } }
     };
 }
