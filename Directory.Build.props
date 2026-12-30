@@ -11,6 +11,10 @@
 
     <!-- A warning is a defect that has not been triaged yet; the build refuses it. -->
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <!-- Except NuGet's security advisories. They come from a feed that changes while the
+         sources do not, so as errors they would stop a commit that built yesterday from
+         building today. The build shows them, and audit.yml fails on them every week. -->
+    <WarningsNotAsErrors>$(WarningsNotAsErrors);NU1901;NU1902;NU1903;NU1904</WarningsNotAsErrors>
     <AnalysisLevel>latest-recommended</AnalysisLevel>
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
 

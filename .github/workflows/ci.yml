@@ -6,6 +6,10 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+  # Every Monday, so a runner image, an SDK or a download that stops working is
+  # found within the week and not on the day of a release.
+  schedule:
+    - cron: '17 6 * * 1'
 
 # Least privilege at the top; no job in this workflow writes anything back to
 # the repository, so no job elevates it.

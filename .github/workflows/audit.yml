@@ -1,0 +1,35 @@
+name: Dependency audit
+
+# Asks nuget.org every Monday whether a package doclens uses, directly or
+# through another, has a known vulnerability, and fails when one has, which
+# GitHub reports by e-mail. The build only warns of these: an advisory is news
+# about a package, not about the commit being built.
+on:
+  schedule:
+    - cron: '47 5 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  nuget:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
+        with:
+          global-json-file: global.json
+      - name: Restore
+        run: dotnet restore DocLensMcp.slnx --locked-mode
+      - name: Refuse a package with a known vulnerability
+        shell: bash
+        run: |
+          set -euo pipefail
+          report="$(dotnet list DocLensMcp.slnx package --vulnerable --include-transitive)"
+          echo "$report"
+          if echo "$report" | grep -q 'has the following vulnerable packages'; then
+            echo "::error::a package doclens uses has a known vulnerability; the log names it and its advisory"
+            exit 1
+          fi

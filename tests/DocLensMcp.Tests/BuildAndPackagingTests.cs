@@ -257,13 +257,13 @@ public sealed class BuildAndPackagingTests
         lines[onMain + 2].Should().Be("exit 1", "a tag off main is fatal, not a warning");
 
         const string lookup =
-            "RUNS=$(gh run list --repo \"$GITHUB_REPOSITORY\" --commit \"$GITHUB_SHA\" --workflow ci.yml --status success --limit 1 --json databaseId --jq 'length')";
-        lines.Should().Contain(lookup, "the run is looked up for this exact commit, in this workflow, with this status");
-        var guard = lines.IndexOf("if [ \"$RUNS\" -eq 0 ]; then");
-        guard.Should().Be(lines.IndexOf(lookup) + 1, "the count is compared on the line right after it is taken");
+            "NEWEST=$(gh run list --repo \"$GITHUB_REPOSITORY\" --commit \"$GITHUB_SHA\" --workflow ci.yml --status completed --limit 1 --json conclusion --jq '.[0].conclusion // \"none\"')";
+        lines.Should().Contain(lookup, "the newest finished run is looked up for this exact commit, in this workflow");
+        var guard = lines.IndexOf("if [ \"$NEWEST\" != \"success\" ]; then");
+        guard.Should().Be(lines.IndexOf(lookup) + 1, "the answer is compared on the line right after it is taken");
         lines[guard + 1].Should().Be(
-            "echo \"::error::No successful ci.yml run for $GITHUB_SHA; refusing to release.\"");
-        lines[guard + 2].Should().Be("exit 1", "no run is fatal, not a warning");
+            "echo \"::error::The newest finished ci.yml run for $GITHUB_SHA is '$NEWEST'; refusing to release.\"");
+        lines[guard + 2].Should().Be("exit 1", "a failed run, or none, is fatal and not a warning");
         ReleaseJobPermissions().Should().Contain("actions: read # gh run list, to find this commit's CI run");
     }
 

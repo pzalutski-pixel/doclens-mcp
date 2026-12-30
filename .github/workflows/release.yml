@@ -49,16 +49,18 @@ jobs:
 
       # A pushed tag is gated by nothing else: its commit may be one whose tests
       # never ran or never passed. The gate is here. CI runs on every push to
-      # main, so a tagged commit that went through main has a run to find; one
-      # that did not has none, and no release is made from it.
+      # main and every week on its newest commit, so a tagged commit that went
+      # through main has a run to find; one that did not has none, and no release
+      # is made from it. The newest finished run decides, since a commit that
+      # passed once can stop passing.
       - name: Require a successful CI run for this commit
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          RUNS=$(gh run list --repo "$GITHUB_REPOSITORY" --commit "$GITHUB_SHA" --workflow ci.yml --status success --limit 1 --json databaseId --jq 'length')
-          if [ "$RUNS" -eq 0 ]; then
-            echo "::error::No successful ci.yml run for $GITHUB_SHA; refusing to release."
+          NEWEST=$(gh run list --repo "$GITHUB_REPOSITORY" --commit "$GITHUB_SHA" --workflow ci.yml --status completed --limit 1 --json conclusion --jq '.[0].conclusion // "none"')
+          if [ "$NEWEST" != "success" ]; then
+            echo "::error::The newest finished ci.yml run for $GITHUB_SHA is '$NEWEST'; refusing to release."
             exit 1
           fi
           echo "ci.yml passed for $GITHUB_SHA."
