@@ -2,7 +2,8 @@ namespace DocLensMcp.Ingestion;
 
 /// <summary>
 /// What a Markdown document's front matter states about it: its title, its status, its date as written, its other
-/// scalar fields, and the line its text starts on. The block is found by its delimiters (the file's own first
+/// fields that hold a scalar or a list, the line after the block, and where the block states the title, when what it
+/// states there is the whole title. The block is found by its delimiters (the file's own first
 /// line is <c>---</c> or <c>+++</c>, and the block closes with <c>---</c> or <c>...</c>, or
 /// <c>+++</c>) and read by its format's own parser: it is front matter when YAML reads it as a
 /// mapping, or TOML as a table, holding a key and a value, and content otherwise. A block longer than
@@ -13,9 +14,12 @@ namespace DocLensMcp.Ingestion;
 /// <see cref="Warnings"/>, never thrown.
 /// </summary>
 internal sealed record FrontMatter(int BodyLine, string? Title, string? Status, string? Date,
-    IReadOnlyDictionary<string, string> Metadata, IReadOnlyList<string> Warnings)
+    IReadOnlyDictionary<string, string> Metadata, IReadOnlyList<string> Warnings, (int Start, int End)? TitleSpan = null)
 {
-    /// <summary>The most scalar fields kept; a document is text doclens did not write, and an answer is bounded.</summary>
+    /// <summary>How many characters a delimiter line holds once the whitespace after it is gone.</summary>
+    public const int DelimiterLength = 3;
+
+    /// <summary>The most fields kept; a document is text doclens did not write, and an answer is bounded.</summary>
     public const int MaxFields = 50;
 
     /// <summary>The most lines named one by one in a warning of one kind; the rest are counted.</summary>
@@ -68,7 +72,7 @@ internal sealed record FrontMatter(int BodyLine, string? Title, string? Status, 
             return AsText($"front matter on lines 1 to {close + 1} {why}; it is read as text");
         if (entries.RefusedAt is { } refused && Begun(lines, yaml))
             return AsText($"front matter on lines 1 to {close + 1} is no {(yaml ? "YAML" : "TOML")} its parser reads, from line {refused + 1}; it is read as text");
-        return entries.IsMapping ? Kept(entries.Entries, close + 1) : null;
+        return entries.IsMapping ? Kept(entries.Entries, close + 1, lines.Start(1)) : null;
     }
 
     /// <summary>
@@ -95,8 +99,11 @@ internal sealed record FrontMatter(int BodyLine, string? Title, string? Status, 
     private static FrontMatter AsText(string warning) =>
         new(0, null, null, null, new Dictionary<string, string>(StringComparer.Ordinal), new[] { warning });
 
-    /// <summary>What a block's entries keep: each key's first statement, the scalars an answer may quote, bounded.</summary>
-    private static FrontMatter Kept(IReadOnlyList<FrontMatterEntry> entries, int bodyLine)
+    /// <summary>
+    /// What a block's entries, which start at <paramref name="start"/> of the text, keep: each key's first statement, the
+    /// values an answer may quote, bounded.
+    /// </summary>
+    private static FrontMatter Kept(IReadOnlyList<FrontMatterEntry> entries, int bodyLine, int start)
     {
         var fields = new Dictionary<string, string>(StringComparer.Ordinal);
         var roles = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -105,6 +112,7 @@ internal sealed record FrontMatter(int BodyLine, string? Title, string? Status, 
         var tooLong = 0;
         var restated = 0;
         var tooMany = false;
+        (int, int)? titleSpan = null;
         foreach (var entry in entries)
         {
             // A block's line counts from the delimiter's, the file's first.
@@ -121,7 +129,7 @@ internal sealed record FrontMatter(int BodyLine, string? Title, string? Status, 
             var name = role ?? key;
             if (stated.TryGetValue(name, out var first))
             {
-                // Only a first statement that left a value keeps one; a list or a map under a key keeps none.
+                // Only a first statement that left a value keeps one; a map under a key keeps none.
                 if (++restated <= MaxNamedLines)
                 {
                     warnings.Add(first.Kept
@@ -135,7 +143,11 @@ internal sealed record FrontMatter(int BodyLine, string? Title, string? Status, 
             if (entry.Value is not { } value)
                 continue;
             if (role != null)
+            {
                 roles[role] = value;
+                if (role == "title" && value.Length <= QuotedText.Max)
+                    titleSpan = (start + entry.Start, start + entry.End);
+            }
             else if (kept)
                 fields[key] = QuotedText.Of(value);
             else
@@ -147,7 +159,7 @@ internal sealed record FrontMatter(int BodyLine, string? Title, string? Status, 
             warnings.Add($"{restated - MaxNamedLines} more front matter keys were stated again; each later statement is left out");
         if (tooMany)
             warnings.Add($"front matter holds more than {MaxFields} fields; the first {MaxFields} are kept");
-        return new FrontMatter(bodyLine, Quoted(roles, "title"), Quoted(roles, "status"), Quoted(roles, "date"), fields, warnings);
+        return new FrontMatter(bodyLine, Quoted(roles, "title"), Quoted(roles, "status"), Quoted(roles, "date"), fields, warnings, titleSpan);
     }
 
     /// <summary>What a key names whatever its case: the document's title, its status or its date; null for any other field.</summary>

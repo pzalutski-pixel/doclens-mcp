@@ -7,9 +7,9 @@ namespace DocLensMcp.Ingestion;
 /// A YAML front matter block's top-level keys, read by YamlDotNet's event parser and nothing else of
 /// it: no deserializer runs, no type is made from the text, and an alias is one event, never expanded.
 /// The block is front matter when it is one document whose root is a mapping; a key's value is the
-/// scalar it holds as YAML reads one (quoted, folded or multi-line), and a structure under a key is
-/// passed over, its depth counted so a block nested deeper than <see cref="FrontMatter.MaxDepth"/> is
-/// not read. The parser is a state machine, so no nesting reaches the stack.
+/// scalar it holds as YAML reads one (quoted, folded or multi-line), or the scalars of a list of them. Any
+/// other structure is passed over, its depth counted so a block nested deeper than
+/// <see cref="FrontMatter.MaxDepth"/> is not read. The parser is a state machine, so no nesting reaches the stack.
 /// </summary>
 internal static class YamlFrontMatter
 {
@@ -24,15 +24,14 @@ internal static class YamlFrontMatter
             while (Next(parser) is { } key and not MappingEnd)
             {
                 // A key that is a collection names no field; it is passed over like a value.
-                if (!PassedOver(parser, key))
+                if (!Passed(parser, key, out _))
                     return FrontMatterEntries.Deep;
-                var value = Next(parser);
-                if (value == null)
+                if (Next(parser) is not { } first)
                     return FrontMatterEntries.None;
-                if (!PassedOver(parser, value))
+                if (!Passed(parser, first, out var value))
                     return FrontMatterEntries.Deep;
                 if (key is Scalar name)
-                    entries.Add(new FrontMatterEntry(name.Value, ScalarOf(value), (int)key.Start.Line));
+                    entries.Add(new FrontMatterEntry(name.Value, value, (int)key.Start.Line, (int)key.Start.Index, (int)parser.Current!.End.Index));
             }
             return Next(parser) is DocumentEnd && Next(parser) is StreamEnd && entries.Count > 0
                 ? new FrontMatterEntries(entries, IsMapping: true, Unread: null)
@@ -59,14 +58,16 @@ internal static class YamlFrontMatter
             : null;
 
     /// <summary>
-    /// Reads past the collection an event opens, to its end, counting how deep
-    /// it goes; false when it goes past <see cref="FrontMatter.MaxDepth"/>. A
-    /// scalar or an alias is one event and is already passed.
+    /// Reads what an event opens to its end, and gives in <paramref name="value"/> the scalar it is or, when it is a list
+    /// that holds nothing else, the scalars in it. A scalar or an alias is one event and is already read; of a collection
+    /// the depth is counted, and it is false when that goes past <see cref="FrontMatter.MaxDepth"/>.
     /// </summary>
-    private static bool PassedOver(IParser parser, ParsingEvent first)
+    private static bool Passed(IParser parser, ParsingEvent first, out string? value)
     {
+        value = ScalarOf(first);
         if (first is not (MappingStart or SequenceStart))
             return true;
+        var items = first is SequenceStart ? new List<string>() : null;
         // The block's own mapping is the first level, so a collection under one of its keys is the second.
         var depth = 2;
         while (depth > 1 && Next(parser) is { } next)
@@ -75,7 +76,12 @@ internal static class YamlFrontMatter
                 return false;
             if (next is (MappingEnd or SequenceEnd))
                 depth--;
+            if (next is MappingStart or SequenceStart or AnchorAlias)
+                items = null;
+            else if (ScalarOf(next) is { } item)
+                items?.Add(item);
         }
+        value = items == null ? null : FrontMatterEntry.ListOf(items);
         return true;
     }
 }

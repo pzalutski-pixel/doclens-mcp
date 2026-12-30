@@ -108,7 +108,7 @@ public sealed class MapTests : IDisposable
     public async Task ADocumentsOwnMap_AddsItsNumberedItemsAndItsOtherFields_WhichNoOverviewGives()
     {
         var rule = string.Concat(Enumerable.Repeat("The rule holds for every worker of the night shift. ", 12));
-        _corpus.WriteSource("docs/rules.md", $"---\nstatus: final\nowner: hr\n---\n# Rules\n\n1. First. {rule}\n2. Second. {rule}\n");
+        _corpus.WriteSource("docs/rules.md", $"---\nstatus: final\nowner: hr\nreaders: [ops, legal]\n---\n# Rules\n\n1. First. {rule}\n2. Second. {rule}\n");
         using var service = await _corpus.LoadedAsync();
 
         foreach (var detail in new[] { null, "headings", "documents" })
@@ -123,10 +123,10 @@ public sealed class MapTests : IDisposable
             var data = await MapData(service, "docs/rules.md", detail);
             data["detail"]!.Value<string>().Should().Be("headings", "a document has nothing shallower to give");
             var own = data["documents"]!.Single();
-            ((JObject)own["metadata"]!).Properties().Select(p => (p.Name, p.Value.Value<string>())).Should().Equal(("owner", "hr"));
+            ((JObject)own["metadata"]!).Properties().Select(p => (p.Name, p.Value.Value<string>())).Should().Equal(("owner", "hr"), ("readers", "ops, legal"));
             own["headings"]!.Single()["items"]!.Select(i => (i["position"]!.Value<int>(), i["label"]!.Value<string>()))
                 .Should().Equal((1, "1. First."), (2, "2. Second."));
-            Totals(data["totals"]!).Should().Be((1, 2));
+            Totals(data["totals"]!).Should().Be((1, 3), "the front matter is a piece beside the two items");
         }
     }
 

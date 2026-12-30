@@ -9,4 +9,8 @@ internal static class BlockTexts
 
     /// <summary>The text of each of the document's code blocks, fences included.</summary>
     public static string[] Code(this StructuredDocument document) => document.TextsOf(BlockKind.Code);
+
+    /// <summary>The document's text after its front matter, of which it has one, without the blank lines around it.</summary>
+    public static string AfterFrontMatter(this StructuredDocument document) =>
+        document.NormalizedText[document.Blocks.Single(b => b.Kind == BlockKind.FrontMatter).End..].Trim('\n');
 }

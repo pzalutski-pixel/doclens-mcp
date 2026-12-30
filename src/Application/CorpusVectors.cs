@@ -133,7 +133,7 @@ internal sealed class CorpusVectors : IDisposable
             if (corpus.Embeddings.Input(key) is not { } input)
                 continue;
             corpus.Embeddings.Lease(Profile!, key, holder, Timestamps.Format(until));
-            texts.Add((key, EmbeddedText.Of(input.Title, input.HeadingPath, input.TableHeader, input.Text)));
+            texts.Add((key, EmbeddedText.Of(input.Title, input.HeadingPath, input.TableHeader, input.Text, input.Searched)));
         }
         tx.Commit();
         return new EmbeddingBatch(texts, found.Count, _waiting.Count(elsewhere.Contains));

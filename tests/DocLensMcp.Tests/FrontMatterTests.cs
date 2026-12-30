@@ -3,11 +3,10 @@ using Newtonsoft.Json.Linq;
 
 namespace DocLensMcp.Tests;
 
-// Front matter is metadata, not content. A Markdown document that opens with a YAML block
-// (opened by --- and closed by --- or ...) or a TOML block (+++ … +++) keeps that block outside
-// every section: its title is the document's title, its status the source's status, and its other
-// scalar keys the source's metadata. Spans after it index into the normalized text the format
-// returns, the whole file, so they do not move. An unreadable block is a format warning, and the
+// Front matter is metadata and text. A Markdown document that opens with a YAML block (opened by ---
+// and closed by --- or ...) or a TOML block (+++ … +++) takes its title from it, its status and date,
+// and its other keys that hold a scalar or a list as its metadata; and the block, as it is written, is a
+// block of its own at the start of the document's text. An unreadable block is a format warning, and the
 // text is still read.
 public sealed class FrontMatterTests
 {
@@ -18,10 +17,10 @@ public sealed class FrontMatterTests
     /// <summary>
     /// The block does not become a section headed
     /// "title: Leave policy status: approved" — a setext reading of the
-    /// closing --- — and the document keeps its status.
+    /// closing --- — but starts the text before the first heading, and the document keeps its status.
     /// </summary>
     [Fact]
-    public void AYamlBlock_IsTheTitleTheStatusAndTheMetadata_AndNoSection()
+    public void AYamlBlock_IsTheTitleTheStatusAndTheMetadata_AndStartsTheText()
     {
         var document = Read(Leave);
 
@@ -29,9 +28,10 @@ public sealed class FrontMatterTests
         document.Status.Should().Be("approved");
         document.Metadata.Should().Equal(new Dictionary<string, string> { ["owner"] = "hr" });
         document.Sections.Should().Equal(
-            new Section("", "Staff get 25 days.", 56, 74),
+            new Section("", "---\ntitle: Leave policy\nstatus: approved\nowner: hr\n---\n\nStaff get 25 days.", 0, 74),
             new Section("Carry-over", "Five days carry over.", 91, 112) { HeadingStart = 76 });
-        document.NormalizedText[56..74].Should().Be("Staff get 25 days.", "spans index into the text the format returns, the whole file");
+        document.TextsOf(BlockKind.FrontMatter).Should().Equal("---\ntitle: Leave policy\nstatus: approved\nowner: hr\n---");
+        document.AfterFrontMatter().Should().StartWith("Staff get 25 days.");
         document.Warnings.Should().BeEmpty();
     }
 
@@ -42,8 +42,8 @@ public sealed class FrontMatterTests
 
         document.Title.Should().Be("Leave: the policy", "the front matter's title is the document's, over the first heading");
         document.Status.Should().Be("draft");
-        document.Metadata.Should().BeEmpty("a list is not a scalar and a comment is not a key");
-        document.Sections.Select(s => s.HeadingPath).Should().Equal("Leave");
+        document.Metadata.Should().Equal(new Dictionary<string, string> { ["tags"] = "hr, people" }, "a list keeps its values and a comment is not a key");
+        document.Sections.Select(s => s.HeadingPath).Should().Equal("", "Leave");
         document.Warnings.Should().BeEmpty();
     }
 
@@ -55,7 +55,7 @@ public sealed class FrontMatterTests
         document.Title.Should().Be("Leave policy");
         document.Status.Should().Be("approved");
         document.Metadata.Should().Equal(new Dictionary<string, string> { ["version"] = "3" }, "what a table holds is not the page's own");
-        document.Sections.Select(s => s.Text).Should().Equal("Body.");
+        document.AfterFrontMatter().Should().Be("Body.");
     }
 
     [Fact]
@@ -139,7 +139,7 @@ public sealed class FrontMatterTests
         var document = Read(text);
 
         document.Title.Should().Be("Leave");
-        document.Sections.Select(s => s.Text).Should().Equal("Body.");
+        document.AfterFrontMatter().Should().Be("Body.");
         document.Warnings.Should().BeEmpty();
     }
 
@@ -223,7 +223,7 @@ public sealed class FrontMatterTests
     // ---- through get --------------------------------------------------------------
 
     [Fact]
-    public async Task Get_AnswersTheFrontMattersTitleStatusAndMetadata_AndNoSectionOfIt()
+    public async Task Get_AnswersTheFrontMattersTitleStatusAndMetadata_AndItsText()
     {
         using var corpus = TestCorpus.CopyExample("handbook");
         corpus.WriteSource("policies/leave.md", Leave);
@@ -236,7 +236,7 @@ public sealed class FrontMatterTests
         leave["status"]!.Value<string>().Should().Be("approved");
         leave["metadata"]!.ToString(Newtonsoft.Json.Formatting.None).Should().Be("{\"owner\":\"hr\"}");
         leave["sections"]!.Select(u => u["heading"]!.Value<string>()).Should().Equal("", "Carry-over");
-        leave["text"]!.Value<string>().Should().NotContain("title:");
+        leave["text"]!.Value<string>().Should().StartWith("---\ntitle: Leave policy\nstatus: approved\nowner: hr\n---\n\nStaff get 25 days.");
 
         corpus.WriteSource("policies/leave.md", Leave.Replace("status: approved", "status: retired", StringComparison.Ordinal));
         TestCorpus.Data(await tools.GetAsync("policies/leave.md", null, CancellationToken.None))["status"]!.Value<string>()
@@ -263,7 +263,7 @@ public sealed class FrontMatterTests
         document.Title.Should().Be("Leave");
         document.Status.Should().Be("approved");
         document.Metadata.Should().Equal(new Dictionary<string, string> { [key] = value });
-        document.Sections.Select(s => s.Text).Should().Equal("Body.");
+        document.AfterFrontMatter().Should().Be("Body.");
         document.Warnings.Should().BeEmpty();
     }
 
@@ -291,7 +291,7 @@ public sealed class FrontMatterTests
     /// scalar's indicator with or without its modifiers, or a flow collection
     /// its line leaves open; an indented comment is a comment; a TOML comment's
     /// brackets open nothing. A block scalar and a TOML multi-line string are
-    /// the one scalar each holds, and a list or a map is none.
+    /// the one scalar each holds, a list the scalars in it, and a map is none.
     /// </summary>
     [Theory]
     [InlineData("---\n  # note\ntitle: Leave\n---\nBody.\n")]
@@ -306,8 +306,9 @@ public sealed class FrontMatterTests
         var document = Read(text);
 
         document.Title.Should().Be("Leave");
-        document.Metadata.Keys.Should().NotContain(new[] { "tags", "owners" }, "a structure is no scalar an answer quotes");
-        document.Sections.Select(s => s.Text).Should().Equal("Body.");
+        document.Metadata.Keys.Should().NotContain("owners", "a map is no value an answer quotes");
+        document.Metadata.GetValueOrDefault("tags").Should().BeOneOf(null, "a", "hr, people");
+        document.AfterFrontMatter().Should().Be("Body.");
         document.Warnings.Should().BeEmpty();
     }
 

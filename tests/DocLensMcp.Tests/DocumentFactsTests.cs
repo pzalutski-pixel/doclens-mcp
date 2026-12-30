@@ -39,7 +39,8 @@ public sealed class DocumentFactsTests : IDisposable
     [InlineData("---\ndate: 2001-12-14t21:59:43.10-05:00\nowner: hr\n---\n", "{\"date\":\"2001-12-14t21:59:43.10-05:00\",\"modified\":\"2026-10-31\"}")]
     [InlineData("+++\ndate = 2024-01-15\nowner = \"hr\"\n+++\n", "{\"date\":\"2024-01-15\",\"modified\":\"2026-10-31\"}")]
     [InlineData("---\nstatus: ~\ndate: null\nowner: hr\n---\n", "{\"modified\":\"2026-10-31\"}")]
-    [InlineData("---\ndate: [2024, 2025]\nowner: hr\n---\n", "{\"modified\":\"2026-10-31\"}")]
+    [InlineData("---\ndate: [2024, 2025]\nowner: hr\n---\n", "{\"date\":\"2024, 2025\",\"modified\":\"2026-10-31\"}")]
+    [InlineData("---\ndate: {from: 2024, to: 2025}\nowner: hr\n---\n", "{\"modified\":\"2026-10-31\"}")]
     public async Task EveryAnswer_GivesTheStatusAndDateTheDocumentStates_AsWritten_AndTheDayItsFileWasSaved(string front, string facts)
     {
         using var tools = await LoadedAsync(front + "# Rule\n\nThe quokka sleeps at noon.\n");

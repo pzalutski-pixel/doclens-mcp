@@ -45,9 +45,9 @@ public sealed class SourceLinesTests
 
         var pieces = Cut(new MarkdownFormat().Parse(file));
 
-        Lines(pieces).Should().Equal(("Body line one.", 6, 6), ("More.", 10, 10));
-        pieces[0].Place.SectionLines.Should().Be(new LineRange(6, 6), "the text before the first heading has no heading line");
-        pieces[1].Place.SectionLines.Should().Be(new LineRange(8, 10));
+        Lines(pieces).Should().Equal(("---\ntitle: T\n---", 1, 3), ("Body line one.", 6, 6), ("More.", 10, 10));
+        pieces[1].Place.SectionLines.Should().Be(new LineRange(1, 6), "the text before the first heading starts with the front matter");
+        pieces[2].Place.SectionLines.Should().Be(new LineRange(8, 10));
     }
 
     [Fact]

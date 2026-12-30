@@ -499,14 +499,14 @@ public sealed class LatentFaultTests
     }
 
     /// <summary>
-    /// A key first stated with a list, then with a scalar: the first statement holds and has no value
+    /// A key first stated with a map, then with a scalar: the first statement holds and has no value
     /// an answer can quote, so no value is kept, and the warning says the later line is left out
     /// rather than that a value was kept.
     /// </summary>
     [Fact]
     public void AKeyStatedAgain_AfterAStatementWithNoValue_SaysNoValueWasKept()
     {
-        var document = Read("---\ntitle: Leave\nstatus: [draft]\nstatus: approved\n---\nBody.\n");
+        var document = Read("---\ntitle: Leave\nstatus: {state: draft}\nstatus: approved\n---\nBody.\n");
 
         document.Title.Should().Be("Leave");
         document.Status.Should().BeNull();

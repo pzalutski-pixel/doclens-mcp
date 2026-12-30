@@ -13,7 +13,7 @@ namespace DocLensMcp.Ingestion;
 /// key is named as TOML reads it: bare or quoted parts joined by dots, a part no bare key can spell in
 /// double quotes; a one-part key is that part's text unless it holds a dot, when it is quoted too, so
 /// the key <c>"a.b"</c> is never the dotted key <c>a.b</c>. A value is a scalar (a string as TOML
-/// decodes it, any other as written); an array or an inline table is none.
+/// decodes it, any other as written) or the scalars of an array of them; any other is none.
 /// </summary>
 internal static class TomlFrontMatter
 {
@@ -44,7 +44,8 @@ internal static class TomlFrontMatter
         {
             if (pair.Key is not { } key)
                 return FrontMatterEntries.None;
-            entries.Add(new FrontMatterEntry(Name(key), ScalarOf(pair.Value), pair.Span.Start.Line + 1));
+            var end = (pair.Value?.Span ?? key.Span).End.Offset + 1;
+            entries.Add(new FrontMatterEntry(Name(key), ValueOf(pair.Value), pair.Span.Start.Line + 1, key.Span.Start.Offset, end));
         }
         var keyed = entries.Count > 0 || document.Tables.Any(table => table.Items.ChildrenCount > 0);
         return keyed ? new FrontMatterEntries(entries, IsMapping: true, Unread: null) : FrontMatterEntries.None;
@@ -72,6 +73,14 @@ internal static class TomlFrontMatter
         part.Length > 0 && part.All(c => char.IsLetterOrDigit(c) || c is '_' or '-')
             ? part
             : "\"" + part.Replace("\\", "\\\\", StringComparison.Ordinal).Replace("\"", "\\\"", StringComparison.Ordinal) + "\"";
+
+    private static string? ValueOf(ValueSyntax? value)
+    {
+        if (value is not ArraySyntax array)
+            return ScalarOf(value);
+        var items = array.Items.Select(item => ScalarOf(item.Value)).ToList();
+        return items.Contains(null) ? null : FrontMatterEntry.ListOf(items.OfType<string>().ToList());
+    }
 
     private static string? ScalarOf(ValueSyntax? value) => value switch
     {
