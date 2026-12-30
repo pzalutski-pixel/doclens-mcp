@@ -26,6 +26,21 @@ internal static class GlobMatcher
         return false;
     }
 
+    /// <summary>
+    /// Whether one of the patterns matches everything under <paramref name="folder"/>, whatever its name and depth: it ends
+    /// in <c>**</c>, and what comes before that matches down to the folder. An entry with an empty name stands for all of
+    /// them, since only stars match it.
+    /// </summary>
+    public static bool MatchesAllUnder(IReadOnlyList<string> patterns, string folder)
+    {
+        foreach (var pattern in patterns)
+        {
+            if ((pattern == "**" || pattern.EndsWith("/**", StringComparison.Ordinal)) && Matches(pattern, folder + "/"))
+                return true;
+        }
+        return false;
+    }
+
     public static bool Matches(string pattern, string path)
     {
         var patternSegments = pattern.Split('/');

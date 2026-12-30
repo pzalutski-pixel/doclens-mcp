@@ -44,7 +44,7 @@ internal sealed class FileSystemWalk
     /// </summary>
     public bool Incomplete { get; private set; }
 
-    /// <summary>How many documents the last walk left out because the exclude globs claimed them.</summary>
+    /// <summary>How many entries the last walk left out because the exclude globs claimed them: documents, and folders whole.</summary>
     public int Excluded { get; private set; }
 
     /// <summary>
@@ -161,8 +161,13 @@ internal sealed class FileSystemWalk
         foreach (var directory in listed.OfType<DirectoryInfo>())
         {
             cancellationToken.ThrowIfCancellationRequested();
-            // Nothing is skipped for its name: only the exclude list leaves things out, so a
-            // dot-directory or a node_modules is walked and its files are tested like any others.
+            // Only the exclude list leaves things out. A folder one of its globs covers whole, as the default list
+            // does a node_modules, is not entered: it may hold more files than the corpus, on every call.
+            if (GlobMatcher.MatchesAllUnder(_settings.ExcludeGlobs, ToSourceId(directory.FullName)))
+            {
+                Excluded++;
+                continue;
+            }
             var link = Link(directory);
             var real = link.Real ?? Path.Combine(realDirectory, directory.Name);
             if (LeavesTheCorpus(directory, link) || !FirstVisit(directory, real, visited))

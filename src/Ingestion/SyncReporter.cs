@@ -61,7 +61,7 @@ internal sealed class SyncReporter
             left.Add($"DOCLENS_INCLUDE leaves out {(files == 1 ? "1 file" : $"{files} files")} ({string.Join(", ", kinds)})");
         }
         if (listing.Excluded > 0)
-            left.Add($"DOCLENS_EXCLUDE leaves out {(listing.Excluded == 1 ? "1 file" : $"{listing.Excluded} files")}");
+            left.Add($"DOCLENS_EXCLUDE leaves out {(listing.Excluded == 1 ? "1 file or folder" : $"{listing.Excluded} files or folders")}");
         return "the folder holds no documents" + (left.Count == 0 ? "" : ": " + string.Join("; ", left));
     }
 

@@ -201,6 +201,7 @@ public sealed class FileSystemConnectorTests : IDisposable
     {
         _corpus.WriteSource(".hidden/x.md", "# Hidden\n\nStill on disk.\n");
         _corpus.WriteSource("node_modules/y.md", "# Vendored\n\nStill on disk.\n");
+        _corpus.WriteSource("node_modules/pkg/z.md", "# Vendored too\n\nStill on disk.\n");
 
         DocLensConfig.DefaultExcludeGlobs.Should().Equal(
             "**/.*/**", "**/node_modules/**", "**/bin/**", "**/obj/**", "**/target/**",
@@ -211,7 +212,7 @@ public sealed class FileSystemConnectorTests : IDisposable
         var listedListing = await byDefault.ListAsync(CancellationToken.None);
         var listed = listedListing.Items;
         listed.Select(l => l.Id).Should().NotContain(".hidden/x.md").And.NotContain("node_modules/y.md");
-        listedListing.Excluded.Should().Be(2, "two documents were claimed by the exclude list");
+        listedListing.Excluded.Should().Be(2, "two folders were claimed whole by the exclude list, and neither was entered");
         listedListing.Warnings.Should().BeEmpty("an exclusion the user asked for is not a warning");
 
         // DOCLENS_EXCLUDE=none is the statement "leave nothing out". A blank value is
@@ -227,6 +228,35 @@ public sealed class FileSystemConnectorTests : IDisposable
         everythingListing.Items.Select(l => l.Id)
             .Should().Contain(".hidden/x.md").And.Contain("node_modules/y.md");
         everythingListing.Excluded.Should().Be(0);
+    }
+
+    /// <summary>
+    /// A folder is passed over whole only when an exclude glob claims everything that could be in it, so the listing holds
+    /// exactly the files no exclude glob claims, as if every folder had been entered.
+    /// </summary>
+    [Theory]
+    [InlineData("**/node_modules/**", "node_modules", true)]
+    [InlineData("**/node_modules/**", "a/b/node_modules/pkg", true)]
+    [InlineData("**/node_modules/**", "a/node_modules_old", false)]
+    [InlineData("**/.*/**", "a/.git", true)]
+    [InlineData("vendor/**", "vendor", true)]
+    [InlineData("vendor/**", "a/vendor", false)]
+    [InlineData("**", "a", true)]
+    [InlineData("a/*/**", "a", true)]
+    [InlineData("a/?/**", "a", false)]
+    [InlineData("a/b*/**", "a", false)]
+    [InlineData("a/*", "a", false)]
+    [InlineData("**/drafts/*.md", "drafts", false)]
+    [InlineData("**/a/**/old/**", "a", false)]
+    public void AFolderIsPassedOver_OnlyWhenAGlobClaimsAllUnderIt(string glob, string folder, bool passedOver)
+    {
+        GlobMatcher.MatchesAllUnder(new[] { glob }, folder).Should().Be(passedOver);
+
+        var claimed = new[] { "x.md", "bc/y.md", "old/deep/z.txt" }.Select(file => GlobMatcher.Matches(glob, $"{folder}/{file}"));
+        if (passedOver)
+            claimed.Should().OnlyContain(c => c, "nothing the glob leaves in is lost with the folder");
+        else
+            claimed.Should().Contain(false, "the folder holds a file the glob leaves in");
     }
 
     /// <summary>health_check says how many entries the exclude list took out of the corpus.</summary>

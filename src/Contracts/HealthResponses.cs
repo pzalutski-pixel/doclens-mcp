@@ -33,8 +33,8 @@ internal sealed record LoadedCorpusSection(
     // The index file this build keeps for the corpus, named for the build.
     string IndexFile,
     string Connector,
-    // Entries the last listing left out because exclude globs matched them, the likely cause of a
-    // corpus smaller than expected.
+    // Documents, and folders whole, the last listing left out because exclude globs matched them, the
+    // likely cause of a corpus smaller than expected.
     int ExcludedEntries,
     // What the last verification cost, in sources; null until one has run.
     LastSyncSection? LastSync,
