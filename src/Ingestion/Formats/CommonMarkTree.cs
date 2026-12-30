@@ -1,6 +1,5 @@
 using System.Globalization;
 using Markdig;
-using Markdig.Extensions.Tables;
 using Markdig.Parsers;
 using Markdig.Syntax;
 
@@ -8,7 +7,7 @@ namespace DocLensMcp.Ingestion;
 
 /// <summary>
 /// A Markdown text's blocks as CommonMark reads them, by Markdig's block parsers alone: doclens reads
-/// headings, fences and list items and no inline structure, so no inline parser runs and each block keeps the
+/// headings, fences, list items and the lines of paragraphs and no inline structure, so no inline parser runs and each block keeps the
 /// lines it was read from. Markdig cannot be stopped inside a parse, so its input is bounded before it
 /// starts: at most <see cref="MaxLines"/> lines, and no text whose setext underlines and link
 /// definitions, each of which rescans the blocks beside it, could cost more than
@@ -31,11 +30,7 @@ internal static class CommonMarkTree
     /// <summary>How deep Markdig nests blocks before it refuses a text: its own bound, stated here.</summary>
     public const int MaxDepth = 128;
 
-    /// <summary>The most characters of two lines of a setext heading read again to tell a table from a heading.</summary>
-    private const int MaxTableHead = 4096;
-
     private static readonly MarkdownPipeline _blocks = Blocks();
-    private static readonly MarkdownPipeline _tables = new MarkdownPipelineBuilder().UsePipeTables().Build();
 
     private static MarkdownPipeline Blocks()
     {
@@ -129,7 +124,7 @@ internal static class CommonMarkTree
     }
 
     /// <summary>
-    /// Every heading, fenced code block and list item of the tree, wherever it sits — in
+    /// Every heading, paragraph, fenced code block and list item of the tree, wherever it sits — in
     /// a list item, a block quote — in document order, an item before what it holds, the token looked at
     /// every <see cref="Section.ReadsPerCheck"/> blocks. An HTML block and an
     /// indented code block are leaves: what they hold is no heading, no fence and no item. Each comes with its index
@@ -149,11 +144,8 @@ internal static class CommonMarkTree
                 cancellationToken.ThrowIfCancellationRequested();
             switch (top.Container[top.Next])
             {
-                case HeadingBlock heading:
-                    yield return (heading, top.Next);
-                    break;
-                case FencedCodeBlock fence:
-                    yield return (fence, top.Next);
+                case LeafBlock leaf when leaf is HeadingBlock or ParagraphBlock or FencedCodeBlock:
+                    yield return (leaf, top.Next);
                     break;
                 case ListItemBlock item:
                     yield return (item, top.Next);
@@ -180,18 +172,6 @@ internal static class CommonMarkTree
         return start + index;
     }
 
-    /// <summary>How many list items hold <paramref name="item"/>.</summary>
-    public static int DepthOf(ListItemBlock item)
-    {
-        var depth = 0;
-        for (var parent = item.Parent; parent != null; parent = parent.Parent)
-        {
-            if (parent is ListItemBlock)
-                depth++;
-        }
-        return depth;
-    }
-
     /// <summary>The lines a leaf block was read from, its containers' markers and indentation taken off.</summary>
     public static IEnumerable<string> LinesOf(LeafBlock block)
     {
@@ -201,33 +181,4 @@ internal static class CommonMarkTree
 
     /// <summary>A heading's text: its lines, each trimmed, joined by one space.</summary>
     public static string TextOf(HeadingBlock heading) => string.Join(' ', LinesOf(heading).Select(line => line.Trim()));
-
-    /// <summary>
-    /// Whether a setext heading is a paragraph and a table, as GitHub's
-    /// Markdown reads a table that interrupts a paragraph: a line and a
-    /// delimiter row of as many cells right under it, anywhere in the
-    /// paragraph, begin a table that runs to the underline, and the lines
-    /// above them stay a paragraph. CommonMark has no tables, and Markdig reads
-    /// one only at a paragraph's start, so each line that may be a delimiter
-    /// row is read again with the line above it as a paragraph of its own,
-    /// when one of the two holds a pipe, as a table's rows do.
-    /// </summary>
-    public static bool IsTable(HeadingBlock heading)
-    {
-        if (!heading.IsSetext || heading.Lines.Count < 2)
-            return false;
-        var above = (string?)null;
-        foreach (var line in LinesOf(heading))
-        {
-            if (above != null && MayDelimit(line) && (line.Contains('|', StringComparison.Ordinal) || above.Contains('|', StringComparison.Ordinal))
-                && above.Length + line.Length <= MaxTableHead
-                && Markdown.Parse(above + "\n" + line, _tables) is { Count: > 0 } read && read[0] is Table)
-                return true;
-            above = line;
-        }
-        return false;
-    }
-
-    /// <summary>Whether a line may be a table's delimiter row: pipes, dashes, colons and blanks, a dash among them.</summary>
-    private static bool MayDelimit(string line) => line.Contains('-', StringComparison.Ordinal) && !line.AsSpan().ContainsAnyExcept("|-: \t");
 }

@@ -23,27 +23,29 @@ internal sealed record SourceRow(string Id, string Connector, string? Uri, strin
 /// heading path, counted from 1, which its key carries; the whitespace between it and the piece before it in
 /// its section (<paramref name="Joint"/>, empty for a section's first), its offsets in the normalized text,
 /// the lines of the file its own text and its whole section, heading included, occupy, or null when
-/// they cannot be traced, and the label of the numbered list item it is a piece of (its number and first
-/// words), or null when it is none.
+/// they cannot be traced, the label of the numbered list item it is a piece of (its number and first
+/// words), or null when it is none, and the header row of the table it goes on with when that table was cut
+/// before it, or null.
 /// </summary>
 internal sealed record UnitPlace(int Ordinal, int SectionOrdinal, int Position, string Joint, int CharStart, int CharEnd,
-    LineRange? Lines, LineRange? SectionLines, string? Label);
+    LineRange? Lines, LineRange? SectionLines, string? Label, string? TableHeader);
 
 /// <summary>
-/// One stored piece. <paramref name="EmbedKey"/> is the hash of the text it is embedded from, its document's title and
-/// heading path with its text, which its vector is kept under; empty for a piece with no text, which has none.
+/// One stored piece. <paramref name="EmbedKey"/> is the hash of the text it is embedded from, its document's title,
+/// heading path and table header with its text, which its vector is kept under; empty for a piece with no text, which has none.
 /// </summary>
 internal sealed record UnitRow(long Id, string SourceId, string HeadingPath, int Ordinal, string BodyHash,
     string Text, int CharStart, int CharEnd, int SectionOrdinal, int Position,
-    string Joint, LineRange? Lines, LineRange? SectionLines, string EmbedKey, string? Label)
+    string Joint, LineRange? Lines, LineRange? SectionLines, string EmbedKey, string? Label, string? TableHeader)
 {
     /// <summary>Where the piece sits, as one value a fresh cut compares against.</summary>
-    public UnitPlace Place => new(Ordinal, SectionOrdinal, Position, Joint, CharStart, CharEnd, Lines, SectionLines, Label);
+    public UnitPlace Place => new(Ordinal, SectionOrdinal, Position, Joint, CharStart, CharEnd, Lines, SectionLines, Label, TableHeader);
 }
 
 /// <summary>
 /// One piece a keyword search found: its id, document, heading path and position, the lines it occupies,
-/// its document's <see cref="SourceRow.SignalTime"/>, its BM25 score and its list item's label, or null.
+/// its document's <see cref="SourceRow.SignalTime"/>, its BM25 score, its list item's label, or null, and the header row
+/// of the table it goes on with, or null.
 /// </summary>
 internal sealed record UnitHit(long Id, string SourceId, string HeadingPath, int Position, LineRange? Lines,
-    string SignalTime, double Score, string? Label);
+    string SignalTime, double Score, string? Label, string? TableHeader);

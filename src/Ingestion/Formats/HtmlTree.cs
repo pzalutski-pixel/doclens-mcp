@@ -12,9 +12,10 @@ namespace DocLensMcp.Ingestion;
 /// or more than <see cref="MaxEmptyEndTags"/> <c>&lt;/&gt;</c> (each read by three in the tokenizer) is
 /// not parsed. While it reads: more than <see cref="MaxPreChain"/> consecutive pre or listing start
 /// tags, each reading the next token by a nested call, stop it, as do the other bounds of
-/// <see cref="HtmlParseGuard"/>; a text past the node bound is read to where the parse stopped. With every bound at its deepest, a parse uses at most 172 KiB of stack
-/// under the least optimizing JIT, on the dedicated thread every parse runs on. A text not parsed, or
-/// stopped by a bound, is read as paragraphs, with the reason as the document's warning.
+/// <see cref="HtmlParseGuard"/>; a text past the node bound is read to where the parse stopped. With every
+/// bound at its deepest, a parse uses at most 172 KiB of stack under the least optimizing JIT, on the
+/// dedicated thread every parse runs on. A text not parsed, or stopped by a bound, is read as paragraphs,
+/// with the reason as the document's warning.
 /// </summary>
 internal static class HtmlTree
 {

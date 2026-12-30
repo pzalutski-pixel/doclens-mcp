@@ -14,8 +14,8 @@ internal sealed record SearchOutcome(SearchResponse Response, int Total, int Ret
 /// Search over the corpus's pieces: ranked lists merged by weighted reciprocal rank fusion, best first, the first of them
 /// reranked when a reranker is on, paged by a <see cref="SearchCursor"/> that marks the pieces shown, so a page goes on
 /// from the ranking as it is now without showing a piece twice, each page answered as <see cref="SearchPage"/>
-/// makes it: the best pieces whole, with their keys, documents, heading paths, list item labels, lines, dates and fused
-/// scores, then pointers to the next ones; a page that matched nothing says so. The lists are keyword search, FTS5 BM25
+/// makes it: the best pieces whole, with their keys, documents, heading paths, list item labels, table headers, lines, dates and
+/// fused scores, then pointers to the next ones; a page that matched nothing says so. The lists are keyword search, FTS5 BM25
 /// over the words as written, a match in each column weighted by <see cref="KeywordWeights"/>; fuzzy search, the same with
 /// each word the index does not hold replaced by the corpus words nearest it, empty when no word needed replacing; and the
 /// <see cref="VectorList"/>, the pieces nearest the question by the embedding model's vectors, empty when there are none.
@@ -98,8 +98,8 @@ internal sealed class SearchService
         var page = rest.Take(pageSize).Where(h => texts.ContainsKey(h.Item.Id)).ToList();
         var entries = page
             .Select(h => new PageEntry(KeyOf(h),
-                corpus.Keys.SourceId(h.Item.SourceId), h.Item.HeadingPath, h.Item.Label, h.Item.Lines, SourceDate.Of(h.Item.SignalTime),
-                Math.Round(h.Score, 6), texts[h.Item.Id]))
+                corpus.Keys.SourceId(h.Item.SourceId), h.Item.HeadingPath, h.Item.Label, h.Item.TableHeader, h.Item.Lines,
+                SourceDate.Of(h.Item.SignalTime), Math.Round(h.Score, 6), texts[h.Item.Id]))
             .ToList();
         var lead = moved ? new[] { Moved(offset) } : Array.Empty<string>();
         // The page's own note on a moved ranking is sized as a reason is, and the cursor as it would be were every entry shown.

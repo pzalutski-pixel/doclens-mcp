@@ -6,8 +6,9 @@ using DocLensMcp.Providers;
 
 // `doclens` runs the MCP server over stdio, configured by DOCLENS_* environment variables;
 // `doclens eval …` scores search against a fixture's gold questions; `doclens models` fetches and checks
-// the configured model files; `doclens --help` and `--version` say what it is. Any other command line is refused before anything starts, with one usage
-// line on stderr and exit code 2, so a command that does not exist never runs a server waiting on stdin instead.
+// the configured model files; `doclens --help` and `--version` say what it is. Any other command line is
+// refused before anything starts, with one usage line on stderr and exit code 2, so a command that does not
+// exist never runs a server waiting on stdin instead.
 if (args is ["models", ..])
 {
     // A download can run for minutes, so Ctrl+C cancels its token, and the next run resumes it.

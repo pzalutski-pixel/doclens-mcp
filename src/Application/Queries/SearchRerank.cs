@@ -9,10 +9,10 @@ internal sealed record RerankOutcome(List<Fused<UnitHit>> Ranked, string? Proble
 
 /// <summary>
 /// The rerank step of a search, run when DOCLENS_RERANK names a reranker: the cross-encoder reads the question with each of
-/// the first <see cref="Candidates"/> merged pieces, its heading path and its text, each pair cut to the model's token
-/// limit, and those pieces are put in the order of its scores, the higher first, ties in the merged order; the pieces
-/// after them keep their places. It runs within <see cref="TimeBox"/> on the one clock; when that runs out or the model
-/// fails, the merged order stands and the problem says so. It only reads.
+/// the first <see cref="Candidates"/> merged pieces, its heading path, the header row of the table it goes on with and its
+/// text, each pair cut to the model's token limit, and those pieces are put in the order of its scores, the higher first,
+/// ties in the merged order; the pieces after them keep their places. It runs within <see cref="TimeBox"/> on the one
+/// clock; when that runs out or the model fails, the merged order stands and the problem says so. It only reads.
 /// </summary>
 internal sealed class SearchRerank
 {
@@ -46,7 +46,7 @@ internal sealed class SearchRerank
             return new RerankOutcome(merged, null);
         var head = merged.Take(Candidates).ToList();
         var texts = _corpus.Require().Units.Texts(head.Select(h => h.Item.Id).ToList());
-        var passages = head.Select(h => EmbeddedText.Of("", h.Item.HeadingPath, texts.GetValueOrDefault(h.Item.Id, ""))).ToList();
+        var passages = head.Select(h => EmbeddedText.Of("", h.Item.HeadingPath, h.Item.TableHeader, texts.GetValueOrDefault(h.Item.Id, ""))).ToList();
         float[] scores;
         using (var box = new CancellationTokenSource(TimeBox, _time))
         using (var bounded = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, box.Token))

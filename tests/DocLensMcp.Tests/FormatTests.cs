@@ -115,8 +115,7 @@ public class FormatTests
         doc.Sections.Select(u => u.HeadingPath).Should().Equal("A", "A / B");
         doc.Sections[0].Text.Should().Be("```\n# NotAHeading\n```");
         doc.Sections[1].Text.Should().Be("body");
-        doc.CodeBlocks.Single().Content.Should().Be("# NotAHeading", "the fence is still recorded as a block");
-        doc.CodeBlocks.Single().Language.Should().Be("");
+        doc.Code().Should().Equal(new[] { "```\n# NotAHeading\n```" }, "the fence is still recorded as a block");
     }
 
     [Fact]
@@ -210,7 +209,7 @@ public class FormatTests
     {
         var doc = Md("");
         doc.Sections.Should().BeEmpty();
-        doc.CodeBlocks.Should().BeEmpty();
+        doc.Blocks.Should().BeEmpty();
         doc.Title.Should().BeNull();
         doc.NormalizedText.Should().BeEmpty();
     }
@@ -239,10 +238,10 @@ public class FormatTests
     [Fact]
     public void Markdown_AFenceIndentedUpToThreeSpaces_IsAFence()
     {
-        Md(Doc("   ```doclens", "   { \"declare\": \"x\" }", " ```", "", "# Real")).CodeBlocks.Should().ContainSingle()
-            .Which.Language.Should().Be("doclens");
+        Md(Doc("   ```doclens", "   { \"declare\": \"x\" }", " ```", "", "# Real")).Code().Should()
+            .Equal("   ```doclens\n   { \"declare\": \"x\" }\n ```");
         Md(Doc("  ~~~", "# Fenced", "~~~", "", "# Real")).Title.Should().Be("Real");
-        Md(Doc("    ```", "# Outside", "    ```")).CodeBlocks.Should().BeEmpty();
+        Md(Doc("    ```", "# Outside", "    ```")).Code().Should().BeEmpty();
     }
 
     [Fact]
@@ -265,25 +264,19 @@ public class FormatTests
     }
 
     [Fact]
-    public void Markdown_ACodeBlock_CarriesItsLanguageAndTheSectionItSitsIn()
+    public void Markdown_ACodeBlock_RunsFromItsOpeningFenceToItsClosingOne()
     {
         var doc = Md(Doc("# A", "", "## B", "", "```doclens", "{ }", "```", "", "after"));
 
-        var block = doc.CodeBlocks.Single();
-        block.Language.Should().Be("doclens");
-        block.HeadingPath.Should().Be("A / B");
-        block.Content.Should().Be("{ }");
-        block.Closed.Should().BeTrue();
-        doc.NormalizedText[block.CharStart..block.CharEnd].Should().Be(block.Content);
+        doc.Code().Should().Equal("```doclens\n{ }\n```");
     }
 
     [Fact]
-    public void Markdown_AFenceTheDocumentNeverCloses_IsRecordedAsUnclosed()
+    public void Markdown_AFenceTheDocumentNeverCloses_RunsToItsLastLine()
     {
         var doc = Md(Doc("# A", "", "```doclens", "{ }"));
 
-        doc.CodeBlocks.Single().Closed.Should().BeFalse();
-        doc.CodeBlocks.Single().Content.Should().Be("{ }");
+        doc.Code().Should().Equal("```doclens\n{ }");
     }
 
     // ---- plain text --------------------------------------------------------
@@ -298,7 +291,7 @@ public class FormatTests
 
         doc.Sections.Should().ContainSingle("plain text has no headings, exactly as a Markdown file with none");
         doc.Sections[0].Text.Should().Be(p1 + "\n\n" + p2 + "\n\n" + p3);
-        doc.CodeBlocks.Should().BeEmpty("plain text holds no code blocks");
+        doc.Blocks.Should().BeEmpty("plain text holds nothing but paragraphs");
         doc.NormalizedText[doc.Sections[0].CharStart..doc.Sections[0].CharEnd].Should().Be(doc.Sections[0].Text);
     }
 
@@ -348,11 +341,7 @@ public class FormatTests
         doc.NormalizedText.Should().NotContain("alert", "script is dropped, not read as text");
         doc.NormalizedText.Should().NotContain("color: red", "style is dropped too");
 
-        var block = doc.CodeBlocks.Single();
-        block.Language.Should().Be("doclens");
-        block.Content.Should().Be("{ \"declare\": \"queue\" }");
-        block.HeadingPath.Should().Be("Scheduler / Retries");
-        doc.NormalizedText[block.CharStart..block.CharEnd].Should().Be(block.Content);
+        doc.Code().Should().Equal("```doclens\n{ \"declare\": \"queue\" }\n```");
 
         foreach (var section in doc.Sections)
             doc.NormalizedText[section.CharStart..section.CharEnd].Should().Be(section.Text);

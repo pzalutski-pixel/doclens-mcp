@@ -25,12 +25,13 @@ internal static class CorpusSchema
     /// The whole schema: the sources a corpus lists, with why one could not be read and the signal a document failed to
     /// parse at; the pieces (units) each document is cut into, each with its key's heading path and position, the
     /// section it was cut from, the whitespace before it in that section, the lines of the file it and its section
-    /// occupy, the hash of the text it is embedded from (empty for a piece with no text) and the label of the numbered
-    /// list item it is a piece of (null when it is none), under a number no other piece is
-    /// ever given, so one read by an earlier statement never names another piece; the full-text index over each piece's
-    /// text, its document's title and its heading path, each a column of its own, every word folded to lower case without
-    /// its diacritics and stemmed by Porter's rules; that index's vocabulary, each stem with the number of pieces holding it; and the embedding leases, each a
-    /// text one doclens process is embedding for one model profile, and until when.
+    /// occupy, the hash of the text it is embedded from (empty for a piece with no text), the label of the numbered
+    /// list item it is a piece of (null when it is none) and the header row of the table it goes on with (null when it
+    /// goes on with none), under a number no other piece is ever given, so one read by an earlier statement never names
+    /// another piece; the full-text index over each piece's text, its table header with it, its document's title and its
+    /// heading path, each a column of its own, every word folded to lower case without its diacritics and stemmed by
+    /// Porter's rules; that index's vocabulary, each stem with the number of pieces holding it; and the embedding leases,
+    /// each a text one doclens process is embedding for one model profile, and until when.
     /// </summary>
     public const string Statements = """
         CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT);
@@ -67,7 +68,8 @@ internal static class CorpusSchema
             section_first INTEGER,
             section_last  INTEGER,
             embed_key     TEXT NOT NULL DEFAULT '',
-            label         TEXT
+            label         TEXT,
+            table_header  TEXT
         );
         CREATE INDEX ix_units_source ON units(source_id);
         CREATE INDEX ix_units_embed_key ON units(embed_key);

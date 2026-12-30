@@ -5,7 +5,7 @@ namespace DocLensMcp.Ingestion;
 /// <summary>
 /// The text an HTML block is built of, with the lines of the file each of its lines holds text from: the
 /// text of the page's nodes, traced by <see cref="HtmlSourceCursor"/>, and the marks the walk writes itself
-/// (a bullet, a line break, the space between cells), which hold none. A line holding any node text that
+/// (a bullet, a line break, the bar between cells), which hold none. A line holding any node text that
 /// could not be traced is untraced as a whole. Its lines end where <see cref="TextNormalizer"/> ends them,
 /// at CR LF, CR or LF, since a character reference can write a CR into the text.
 /// </summary>
@@ -14,6 +14,9 @@ internal sealed class TracedText
     private readonly StringBuilder _text = new();
     private readonly List<(int First, int Last)> _lines = new() { (SourceLines.None, SourceLines.None) };
 
+    /// <summary>Whether a cell has just begun, whose text starts at its first character that is no whitespace.</summary>
+    private bool _cellStarts;
+
     public int Length => _text.Length;
 
     /// <summary>The index of the line being written, counted from 0.</summary>
@@ -21,6 +24,36 @@ internal sealed class TracedText
 
     /// <summary>The index of the last line that holds anything but whitespace, or -1 when none does.</summary>
     public int LastTextLine { get; private set; } = -1;
+
+    /// <summary>Whether it holds nothing but whitespace and the bars between empty cells.</summary>
+    public bool IsBlank { get; private set; } = true;
+
+    /// <summary>Whether what is written next starts a line, any indentation there aside.</summary>
+    public bool AtLineStart
+    {
+        get
+        {
+            var at = _text.Length - 1;
+            while (at >= 0 && _text[at] is ' ' or '\t')
+                at--;
+            return at < 0 || _text[at] is '\n' or '\r';
+        }
+    }
+
+    /// <summary>The bar between two cells of a row, with one space on either side in place of any whitespace there.</summary>
+    public void NextCell()
+    {
+        while (_text.Length > 0 && char.IsWhiteSpace(_text[^1]))
+        {
+            if (Ends(_text[^1], _text.Length > 1 ? _text[^2] : '\0'))
+                _lines.RemoveAt(_lines.Count - 1);
+            _text.Length--;
+        }
+        var blank = IsBlank;
+        _cellStarts = false;
+        Write(" | ");
+        (IsBlank, _cellStarts) = (blank, true);
+    }
 
     /// <summary>Text the walk writes itself.</summary>
     public void Write(string text)
@@ -34,7 +67,8 @@ internal sealed class TracedText
     {
         for (var i = 0; i < text.Length; i++)
         {
-            Add(text[i]);
+            if (!Add(text[i]))
+                continue;
             if (text[i] is '\n' or '\r' || _lines[^1].First == SourceLines.Untraced)
                 continue;
             if (lines == null)
@@ -56,6 +90,7 @@ internal sealed class TracedText
         _lines.Clear();
         _lines.Add((SourceLines.None, SourceLines.None));
         LastTextLine = -1;
+        (IsBlank, _cellStarts) = (true, false);
     }
 
     /// <summary>
@@ -74,13 +109,18 @@ internal sealed class TracedText
         return (text[start..end], _lines.GetRange(first, Breaks(text, start, end) + 1), first);
     }
 
-    private void Add(char c)
+    /// <summary>Adds a character, unless it is whitespace at the start of a cell; returns whether it did.</summary>
+    private bool Add(char c)
     {
+        var space = char.IsWhiteSpace(c);
+        if (_cellStarts && space)
+            return false;
         if (Ends(c, _text.Length > 0 ? _text[^1] : '\0'))
             _lines.Add((SourceLines.None, SourceLines.None));
         _text.Append(c);
-        if (!char.IsWhiteSpace(c))
-            LastTextLine = Line;
+        if (!space)
+            (LastTextLine, IsBlank, _cellStarts) = (Line, false, false);
+        return true;
     }
 
     /// <summary>Whether <paramref name="c"/>, after <paramref name="before"/>, ends a line: a CR, or an LF not after a CR.</summary>

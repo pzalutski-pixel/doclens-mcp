@@ -153,7 +153,7 @@ public sealed class VectorReasonsTests : IDisposable
         var pieces = tools.Corpus.Units.LiveInSource("docs/long.md").Where(u => u.Text.Length > 0).ToList();
         approximate.Should().Be(1, "100 words are about 150 approximate tokens, under the 400 a piece holds");
         pieces.Should().HaveCount(2);
-        pieces.Should().OnlyContain(p => counter.Count(EmbeddedText.Of("Long", p.HeadingPath, p.Text)) <= 64 + 2,
+        pieces.Should().OnlyContain(p => counter.Count(EmbeddedText.Of("Long", p.HeadingPath, p.TableHeader, p.Text)) <= 64 + 2,
             "each piece fits the window with its header, the special tokens counted once for each");
         tools.Corpus.Index.FilePath.Should().NotBe(approximateIndex, "pieces cut by the model's tokens are kept in an index of that cut");
         File.Exists(approximateIndex).Should().BeTrue();
@@ -169,15 +169,15 @@ public sealed class VectorReasonsTests : IDisposable
     {
         var sizing = new PieceSizing(new ModelTokenCounter(new WordTokens()), 400, 64, "search_document: ", "words");
 
-        sizing.LimitFor("Title", "A / B").Should().Be(64 - 7, "the prompt, title and heading path are 5 words, and 2 special tokens");
-        sizing.LimitFor(string.Join(' ', Enumerable.Repeat("long", 60)), "").Should().Be(32);
-        PieceSizing.Approximate.LimitFor("Title", "A / B").Should().Be(400);
+        sizing.LimitFor("Title", "A / B", null).Should().Be(64 - 7, "the prompt, title and heading path are 5 words, and 2 special tokens");
+        sizing.LimitFor(string.Join(' ', Enumerable.Repeat("long", 60)), "", null).Should().Be(32);
+        PieceSizing.Approximate.LimitFor("Title", "A / B", null).Should().Be(400);
         sizing.Cut.Should().Be("words, at most 400 a piece within a window of 64");
 
         var wide = new PieceSizing(new ModelTokenCounter(new WordTokens()), 400, 512, "", "words");
-        wide.LimitFor("Title", string.Join(" / ", Enumerable.Repeat("Heading", 60))).Should().Be(512 - 122,
+        wide.LimitFor("Title", string.Join(" / ", Enumerable.Repeat("Heading", 60)), null).Should().Be(512 - 122,
             "a header of 122 tokens, 120 words and 2 special tokens, is under half the window and is charged whole");
-        wide.LimitFor(string.Join(' ', Enumerable.Repeat("long", 5000)), "").Should().Be(256,
+        wide.LimitFor(string.Join(' ', Enumerable.Repeat("long", 5000)), "", null).Should().Be(256,
             "a title of 5,000 words is charged half the window, not the whole of it");
     }
 
@@ -197,6 +197,6 @@ public sealed class VectorReasonsTests : IDisposable
         tools.Corpus.Sources.Find("docs/notes.txt")!.Title.Should().Be("notes");
         var pieces = tools.Corpus.Units.LiveInSource("docs/notes.txt").ToList();
         pieces.Should().HaveCount(6, "the header \"notes\" leaves 61 of the 64 tokens, which hold 59 words and the 2 special tokens");
-        pieces.Should().OnlyContain(p => counter.Count(EmbeddedText.Of("notes", p.HeadingPath, p.Text)) <= 64 + 2);
+        pieces.Should().OnlyContain(p => counter.Count(EmbeddedText.Of("notes", p.HeadingPath, p.TableHeader, p.Text)) <= 64 + 2);
     }
 }

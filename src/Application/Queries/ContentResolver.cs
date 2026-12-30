@@ -127,7 +127,8 @@ internal sealed class ContentResolver
         var (text, truncated) = Excerpt(piece.Text, parsed.SpanStart, parsed.SpanEnd, cap);
         var data = new GetPieceResponse(
             Corpus.Keys.SourceId(source.Id), Corpus.Keys.PieceKey(source.Id, piece.HeadingPath, piece.Position), piece.HeadingPath,
-            piece.Lines, SourceDate.Of(source.SignalTime), SpanOf(piece.Text, parsed), text, truncated, paths.Count > 1 ? paths : null);
+            piece.Lines, SourceDate.Of(source.SignalTime), SpanOf(piece.Text, parsed), piece.TableHeader, text, truncated,
+            paths.Count > 1 ? paths : null);
         return new ResolvedContent(data, new[] { "search", "get" }, null, ambiguity);
     }
 

@@ -23,19 +23,25 @@ public sealed class CuttingCostTests : IDisposable
     private static string OneLine(int words) => string.Join(' ', Enumerable.Range(0, words).Select(i => _words[i % _words.Length]));
 
     /// <summary>
-    /// A paragraph of a third of a megabyte with no sentence end, and a Markdown table of as many rows, are each cut
-    /// counting a bounded multiple of their text, not the rest of the paragraph for every piece; the pieces still fit
-    /// and still join back into the text.
+    /// A paragraph of a third of a megabyte with no sentence end, a table of twenty thousand rows, in Markdown and in HTML,
+    /// and a code block of as many lines are each cut counting a bounded multiple of their text, not the rest of it for
+    /// every piece nor a piece again for every row or line it takes; the pieces still fit and still join back into the text.
     /// </summary>
     [Theory]
     [InlineData("txt")]
     [InlineData("table")]
+    [InlineData("html")]
+    [InlineData("code")]
     public void ALargeParagraph_IsCutCountingAFewTimesItsText(string kind)
     {
-        var text = kind == "txt"
-            ? OneLine(40_000)
-            : "| a | b |\n|---|---|\n" + string.Concat(Enumerable.Range(0, 20_000).Select(i => $"| r{i} | v{i} |\n"));
-        var document = kind == "txt" ? new PlainTextFormat().Parse(text) : new MarkdownFormat().Parse(text);
+        string Lines(Func<int, string> line) => string.Concat(Enumerable.Range(0, 20_000).Select(i => line(i) + "\n"));
+        var document = kind switch
+        {
+            "txt" => new PlainTextFormat().Parse(OneLine(40_000)),
+            "table" => new MarkdownFormat().Parse("| a | b |\n|---|---|\n" + Lines(i => $"| r{i} | v{i} |")),
+            "html" => new HtmlFormat().Parse("<table><tr><th>a</th><th>b</th></tr>" + Lines(i => $"<tr><td>r{i}</td><td>v{i}</td></tr>") + "</table>"),
+            _ => new MarkdownFormat().Parse("```\n" + Lines(i => $"r{i} = v{i}") + "```\n")
+        };
         var counter = new CountingCounter();
 
         var pieces = new PieceCutter(new PieceSizing(counter, 400, null, "", "test")).Cut(document, "", CancellationToken.None);

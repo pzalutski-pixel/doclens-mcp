@@ -24,7 +24,7 @@ public sealed class CommonMarkStructureTests
 
         Paths(document).Should().Equal("Live");
         document.Sections.Single().Text.Should().Be($"kept\n\n<!--\n## Old section\n\n```json\n{Json}\n```\n-->\n\nafter");
-        document.CodeBlocks.Should().BeEmpty("a fence inside a comment is the comment's text");
+        document.Code().Should().BeEmpty("a fence inside a comment is the comment's text");
     }
 
     /// <summary>A fence indented four spaces in a list item is the item's fence, and its content is kept.</summary>
@@ -36,22 +36,16 @@ public sealed class CommonMarkStructureTests
     {
         var document = Read("# Steps\n\n" + item);
 
-        var block = document.CodeBlocks.Should().ContainSingle().Subject;
-        block.Language.Should().Be("json");
-        block.Content.Should().Be(Json, "the content is the item's, its indentation taken off as CommonMark takes it");
-        block.HeadingPath.Should().Be("Steps");
-        block.Closed.Should().BeTrue();
+        document.Code().Should().ContainSingle().Which.Split('\n').Select(line => line.Trim()).Should().Equal("```json", Json, "```");
     }
 
-    /// <summary>A fence in a block quote is the quote's: its content is its lines with the quote's markers taken off.</summary>
+    /// <summary>A fence in a block quote is a code block of the lines it is on, the quote's markers with them.</summary>
     [Fact]
-    public void AFenceInABlockQuote_IsABlock_WithItsContentAsCommonMarkGivesIt()
+    public void AFenceInABlockQuote_IsABlock_OfItsWholeLines()
     {
         var document = Read($"# Top\n\n> ```json\n> {Json}\n> ```\n");
 
-        var block = document.CodeBlocks.Should().ContainSingle().Subject;
-        block.Content.Should().Be(Json);
-        document.NormalizedText[block.CharStart..block.CharEnd].Should().Be("> " + Json, "the offsets are the lines the content was read from");
+        document.Code().Should().Equal($"> ```json\n> {Json}\n> ```");
     }
 
     /// <summary>A fence inside an HTML block is the block's text: it opens nothing, and the section after the block is a section.</summary>
@@ -62,8 +56,8 @@ public sealed class CommonMarkStructureTests
 
         Paths(document).Should().Equal("Top", "Top / Next");
         document.Sections.Select(s => s.Text).Should().Equal("<div>\n```\n</div>", "text");
-        document.CodeBlocks.Should().BeEmpty();
-        Read($"<div>\n```json\n{Json}\n```\n</div>\n").CodeBlocks.Should().BeEmpty("a fence inside a div is the div's text");
+        document.Code().Should().BeEmpty();
+        Read($"<div>\n```json\n{Json}\n```\n</div>\n").Code().Should().BeEmpty("a fence inside a div is the div's text");
     }
 
     /// <summary>A closing fence takes no info string: a fence line with one inside a block is the block's content.</summary>
@@ -73,18 +67,18 @@ public sealed class CommonMarkStructureTests
         var document = Read("# Top\n\n```text\nline\n```js\n# Inside\n```\n\n# After\n\nbody\n");
 
         Paths(document).Should().Equal("Top", "After");
-        document.CodeBlocks.Should().ContainSingle().Which.Content.Should().Be("line\n```js\n# Inside");
+        document.Code().Should().Equal("```text\nline\n```js\n# Inside\n```");
     }
 
-    /// <summary>A block's language is the first word of its info string, so a fence may carry more words.</summary>
+    /// <summary>A fence's info string may carry more words than a language.</summary>
     [Theory]
-    [InlineData("```json extra words", "json")]
-    [InlineData("``` json", "json")]
-    [InlineData("~~~~ json ~~~", "json")]
-    public void ABlocksLanguage_IsTheFirstWordOfItsInfoString(string opening, string language)
+    [InlineData("```json extra words")]
+    [InlineData("``` json")]
+    [InlineData("~~~~ json ~~~")]
+    public void AFenceWithAnyInfoString_OpensABlock(string opening)
     {
         var fence = opening.StartsWith('~') ? "~~~~" : "```";
-        Read($"# Top\n\n{opening}\n{Json}\n{fence}\n").CodeBlocks.Should().ContainSingle().Which.Language.Should().Be(language);
+        Read($"# Top\n\n{opening}\n{Json}\n{fence}\n").Code().Should().Equal($"{opening}\n{Json}\n{fence}");
     }
 
     /// <summary>A heading in a block quote or a list item, or indented up to three spaces, is a heading, as CommonMark reads one.</summary>
@@ -121,7 +115,7 @@ public sealed class CommonMarkStructureTests
         var document = Read($"# Top\n\n    ```json\n    {Json}\n    ```\n    # Not a heading\n");
 
         Paths(document).Should().Equal("Top");
-        document.CodeBlocks.Should().BeEmpty();
+        document.Code().Should().BeEmpty();
     }
 
     /// <summary>A document nested past the parser's bound is read as paragraphs, and says so; the process is never at risk.</summary>
@@ -132,7 +126,7 @@ public sealed class CommonMarkStructureTests
 
         document.Warnings.Should().Equal("the document nests its blocks more than 128 deep; it is read as paragraphs, with no headings and no code blocks");
         Paths(document).Should().OnlyContain(path => path.Length == 0);
-        document.CodeBlocks.Should().BeEmpty();
+        document.Code().Should().BeEmpty();
         Read(string.Concat(Enumerable.Repeat(">", 10_000)) + " x\n").Warnings.Should().ContainSingle().Which.Should().Contain("more than 128 deep");
     }
 
@@ -193,7 +187,7 @@ public sealed class CommonMarkStructureTests
         var section = document.Sections.Should().ContainSingle().Subject;
         section.HeadingPath.Should().Be("A");
         section.CharEnd.Should().Be(4 + (499_999 * 2) - 1, "the section ends with line 500,000");
-        document.CodeBlocks.Should().BeEmpty("the block past the bound is not read");
+        document.Code().Should().BeEmpty("the block past the bound is not read");
     }
 
     /// <summary>

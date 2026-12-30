@@ -5,8 +5,8 @@ using static System.FormattableString;
 namespace DocLensMcp.Application.Queries;
 
 /// <summary>One ranked piece a page of a search may show: everything a passage of it, or a pointer to it, carries.</summary>
-internal sealed record PageEntry(string Key, string Source, string Heading, string? Label, LineRange? Lines, string? Date, double Score,
-    string Text);
+internal sealed record PageEntry(string Key, string Source, string Heading, string? Label, string? TableHeader, LineRange? Lines,
+    string? Date, double Score, string Text);
 
 /// <summary>A page of a search as it is answered: its passages, its pointers, and notes on why it holds fewer of either than asked.</summary>
 internal sealed record PageCut(IReadOnlyList<SearchPassage> Passages, IReadOnlyList<SearchPointer> Pointers, IReadOnlyList<string> Notes);
@@ -41,8 +41,8 @@ internal static class SearchPage
     /// <summary>The characters a pointer takes besides its strings: its field names, punctuation, line numbers and flag.</summary>
     private const int PointerFields = 90;
 
-    /// <summary>The characters a label's field takes besides the label: its name and punctuation.</summary>
-    private const int LabelField = 12;
+    /// <summary>The characters the fields only some pieces have take besides their strings: their names and punctuation.</summary>
+    private const int LabelField = 12, TableHeaderField = 17;
 
     /// <summary>
     /// The characters an answer's envelope takes besides its query, the reasons it is built with and its cursor: its fixed
@@ -106,8 +106,7 @@ internal static class SearchPage
     /// </summary>
     public static (string Lead, bool Cut) Lead(string text)
     {
-        var noCode = new CodeRegions(text, Array.Empty<CodeBlock>());
-        var (start, end) = SentenceBreaks.Sentences(text, 0, text.Length, noCode).FirstOrDefault();
+        var (start, end) = SentenceBreaks.Sentences(text, 0, text.Length).FirstOrDefault();
         var sentence = string.Join(' ', text[start..end].Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
         if (sentence.Length <= LeadLength)
             return (sentence, false);
@@ -118,7 +117,7 @@ internal static class SearchPage
     }
 
     private static SearchPassage Passage(PageEntry entry) =>
-        new(entry.Key, entry.Source, entry.Heading, entry.Label, entry.Lines, entry.Date, entry.Score, entry.Text);
+        new(entry.Key, entry.Source, entry.Heading, entry.Label, entry.Lines, entry.Date, entry.Score, entry.TableHeader, entry.Text);
 
     private static SearchPointer Pointer(PageEntry entry)
     {
@@ -127,11 +126,12 @@ internal static class SearchPage
     }
 
     private static int Size(SearchPassage passage) => PassageFields + AnswerSize.Characters(passage.Key) + AnswerSize.Characters(passage.Source)
-        + AnswerSize.Characters(passage.Heading) + Size(passage.Label) + AnswerSize.Characters(passage.Date) + AnswerSize.Characters(passage.Text);
+        + AnswerSize.Characters(passage.Heading) + Size(passage.Label, LabelField) + AnswerSize.Characters(passage.Date)
+        + Size(passage.TableHeader, TableHeaderField) + AnswerSize.Characters(passage.Text);
 
     private static int Size(SearchPointer pointer) => PointerFields + AnswerSize.Characters(pointer.Key) + AnswerSize.Characters(pointer.Heading)
-        + Size(pointer.Label) + AnswerSize.Characters(pointer.Lead);
+        + Size(pointer.Label, LabelField) + AnswerSize.Characters(pointer.Lead);
 
-    /// <summary>The characters a label takes, its field's name and punctuation with it; none when there is no label, whose field is left out.</summary>
-    private static int Size(string? label) => label == null ? 0 : LabelField + AnswerSize.Characters(label);
+    /// <summary>The characters a field only some pieces have takes, its name and punctuation with it; none when it is null, and left out.</summary>
+    private static int Size(string? value, int field) => value == null ? 0 : field + AnswerSize.Characters(value);
 }

@@ -19,12 +19,12 @@ internal static class RowReaders
 
     public const string UnitColumns =
         "id, source_id, heading_path, ordinal, body_hash, text, char_start, char_end, section, position, joint, "
-        + "first_line, last_line, section_first, section_last, embed_key, label";
+        + "first_line, last_line, section_first, section_last, embed_key, label, table_header";
 
     public static UnitRow Unit(SqliteDataReader r) => new(
         r.GetInt64(0), r.GetString(1), r.GetString(2), (int)r.GetInt64(3), r.GetString(4), r.GetString(5),
         (int)r.GetInt64(6), (int)r.GetInt64(7), (int)r.GetInt64(8), (int)r.GetInt64(9), r.GetString(10), Lines(r, 11), Lines(r, 13),
-        r.GetString(15), Text(r, 16));
+        r.GetString(15), Text(r, 16), Text(r, 17));
 
     /// <summary>The line range two nullable columns from <paramref name="first"/> on hold, or null when they hold none.</summary>
     public static LineRange? Lines(SqliteDataReader r, int first) =>

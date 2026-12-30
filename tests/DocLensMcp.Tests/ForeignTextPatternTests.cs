@@ -83,20 +83,19 @@ public sealed class ForeignTextPatternTests : IDisposable
         Read("## a" + new string(' ', 40) + "b").Sections.Single().HeadingPath.Should().Be("a" + new string(' ', 40) + "b");
     }
 
-    /// <summary>A fence's language is the first word of its info string, and a fence the document never closes runs to its end.</summary>
+    /// <summary>A line of three or more backticks or tildes opens a fence, whatever its info string, and one the document never closes runs to its end.</summary>
     [Theory]
-    [InlineData("```", "")]
-    [InlineData("```json", "json")]
-    [InlineData("``` yaml ", "yaml")]
-    [InlineData("~~~", "")]
-    [InlineData("~~~~ info with spaces", "info")]
-    [InlineData("````\tx", "x")]
-    [InlineData("~~~`", "`")]
-    [InlineData("~~~~~~~~", "")]
-    public void AFence_IsReadAsCommonMarkReadsIt(string line, string language)
+    [InlineData("```")]
+    [InlineData("```json")]
+    [InlineData("``` yaml ")]
+    [InlineData("~~~")]
+    [InlineData("~~~~ info with spaces")]
+    [InlineData("````\tx")]
+    [InlineData("~~~`")]
+    [InlineData("~~~~~~~~")]
+    public void AFence_IsReadAsCommonMarkReadsIt(string line)
     {
-        Read(line).CodeBlocks.Select(b => (b.Language, b.Content, b.Closed)).Should().Equal(new[] { (language, "\nbody", false) },
-            $"'{line}' opens a fence the document never closes");
+        Read(line).Code().Should().Equal(new[] { line.TrimEnd() + "\n\nbody" }, $"'{line}' opens a fence the document never closes");
     }
 
     /// <summary>Seven <c>#</c>, a <c>#</c> with no blank after it, two backticks or tildes, and a backtick fence whose info string holds a backtick are text, as are plain text and an empty line.</summary>
@@ -114,7 +113,7 @@ public sealed class ForeignTextPatternTests : IDisposable
         var doc = Read(line);
 
         doc.Sections.Should().OnlyContain(s => s.HeadingPath.Length == 0, $"'{line}' is no heading");
-        doc.CodeBlocks.Should().BeEmpty($"'{line}' is no fence");
+        doc.Code().Should().BeEmpty($"'{line}' is no fence");
     }
 
     /// <summary>

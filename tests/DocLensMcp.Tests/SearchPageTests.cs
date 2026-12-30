@@ -121,7 +121,7 @@ public sealed class SearchPageTests : IDisposable
     {
         var heading = string.Join(" / ", Enumerable.Repeat(new string('h', 200), 6));
         var entries = Enumerable.Range(1, 20)
-            .Select(n => new PageEntry($"deep.md#{heading}@{n}", "deep.md", heading, null, new LineRange(n, n), null, 0.01, $"Piece {n}."))
+            .Select(n => new PageEntry($"deep.md#{heading}@{n}", "deep.md", heading, null, null, new LineRange(n, n), null, 0.01, $"Piece {n}."))
             .ToList();
 
         var cut = SearchPage.Cut(entries, SearchPage.Room("deep", Array.Empty<string>(), SearchCursor.MostCharacters(20)));
