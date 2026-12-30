@@ -118,16 +118,18 @@ Without the model the server still runs: it searches by words alone and says so 
    answers in about 2 milliseconds with nothing changed and about 7 after one edit; over 300 files,
    in about 20 and 60.
 
-**Pieces.** Each document is cut at its headings into sections, and each section into pieces of at
-most 400 tokens, counted by the embedding model's own tokenizer (four characters to a token while no
-local model is loaded). Whole paragraphs, list items and tables are joined while they fit, and a list
-item of at least a quarter of a piece (100 tokens) is a piece of its own. What is too large for one
-piece is cut by what it is: a paragraph at its sentences, a list item at its own paragraphs and nested
-items, a table between its rows, a code block at its lines. A piece never crosses a heading. Its key
-is `path#Heading / Sub@n`: the file's path in the folder, its heading path, and its place under that
-heading. Every piece keeps the lines of the file it came from. A piece of a numbered list item keeps its label, the item's number and first words, and each later piece of a
-table that was cut keeps the table's header row beside its text, so its values never lose the names
-of their columns.
+**Pieces.** Each document is cut at its headings into sections, and each section into pieces of at most
+400 tokens, counted by the embedding model's own tokenizer (four characters to a token while no local
+model is loaded). Whole paragraphs, list items and tables are joined while they fit, and a list item of
+at least a quarter of a piece (100 tokens) is a piece of its own. What is too large for one piece is
+cut by what it is: a paragraph at its sentences, a list item at its own paragraphs and nested items, a
+table between its rows, a code block at its lines. A piece never crosses a heading. Its key is
+`path#Heading / Sub@n`: the file's path in the folder, its heading path, and its place under that
+heading. A Markdown document's front matter is a piece of its own, `path#@1`, found by everything it
+states but the title, which the document's other pieces carry. Every piece keeps the lines of the file
+it came from. A piece of a numbered list item keeps its label, the item's number and first words, and
+each later piece of a table that was cut keeps the table's header row beside its text, so its values
+never lose the names of their columns.
 
 **Three lists, one ranking.** A search runs three ranked lists and merges them by weighted reciprocal
 rank fusion (k = 60), each weighted by `DOCLENS_SEARCH_WEIGHTS`. A passage's `found` says which of them
@@ -221,11 +223,12 @@ A folder that `DOCLENS_EXCLUDE` covers whole, as it does `node_modules` by defau
 A key or a path that names nothing is answered with the closest ones there are.
 
 A Markdown document's title is the `title` of its YAML or TOML front matter, or else its first
-top-level heading. Its front matter's `status` and `date` are given as written in every answer that
-speaks of the document, and left out when it states none. `modified` is the day the file was last
-saved, which says nothing of when its text was true. An HTML document's title is its first
-`<h1>`. A plain-text file's title is its first line, when that line stands alone and is at most 120
-characters. A document with no title is called by its file name, without the extension.
+top-level heading. Its front matter's `status` and `date` are given as written, a list as its values
+with commas between them, in every answer that speaks of the document, and left out when it states
+none. `modified` is the day the file was last saved, which says nothing of when its text was true. An
+HTML document's title is its first `<h1>`. A plain-text file's title is its first line, when that line
+stands alone and is at most 120 characters. A document with no title is called by its file name,
+without the extension.
 
 ## Models
 
