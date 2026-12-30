@@ -63,8 +63,8 @@ public class SourceRepositoryTests : RepositoryTestBase
             """["first problem","second problem"]""", "2026-09-19T00:00:00.000Z");
 
         Open.Sources.CountWithWarnings(Scope.Corpus).Should().Be(1);
-        Open.Sources.CountWithFormatWarnings(new[] { "text/markdown" }).Should().Be(1);
-        Open.Sources.CountWithFormatWarnings(new[] { "text/plain" }).Should().Be(0, "a source of a type no format reads has a reason of its own");
+        Open.Sources.IdsWithFormatWarnings(new[] { "text/markdown" }).Should().Equal("docs/workers.md");
+        Open.Sources.IdsWithFormatWarnings(new[] { "text/plain" }).Should().BeEmpty("a source of a type no format reads has a reason of its own");
         Open.Sources.Find("docs/workers.md")!.Warnings.Should().Be("""["first problem","second problem"]""");
     }
 

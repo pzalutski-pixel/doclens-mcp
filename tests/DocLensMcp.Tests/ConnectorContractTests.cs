@@ -48,7 +48,7 @@ public sealed class ConnectorContractTests : IDisposable
             .Should().Equal("blobs/big.bin: unsupported content type application/octet-stream (no format registered)");
         tools.Store.Scalar<int>("SELECT count(*) FROM units WHERE source_id = 'blobs/big.bin'").Should().Be(0);
         var reasons = TestCorpus.Meta(await tools.MapAsync(CancellationToken.None))["reasons"]!.Values<string>();
-        reasons.Should().Contain("corpus-wide: 1 source has an unsupported content type and holds no sections")
+        reasons.Should().Contain("corpus-wide: 1 source has an unsupported content type and holds no sections: blobs/big.bin")
             .And.NotContain(r => r!.Contains("could not be read", StringComparison.Ordinal));
     }
 

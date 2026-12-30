@@ -46,6 +46,6 @@ internal sealed class GetOperation : ToolOperation
         if (resolved.Error != null)
             return ToolResult.FromError(resolved.Error);
         // A resolution carries either an error or data; the error was returned above.
-        return Answer(resolved.Data!, Completeness.ForExactRetrieval(verified, resolved.LeftOut), resolved.NextTools);
+        return Answer(resolved.Data!, Completeness.ForExactRetrieval(verified, resolved.LeftOut, resolved.Source), resolved.NextTools);
     }
 }

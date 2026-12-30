@@ -4,10 +4,12 @@ using DocLensMcp.Storage;
 namespace DocLensMcp.Application.Queries;
 
 /// <summary>
-/// What one search returned, with the numbers the answer contract needs, and what limited its ranking for the answer to
-/// state: no embedder for its vector list, a question the model could not embed, or a reranker that ran out of time or failed.
+/// What one search returned, with the numbers the answer contract needs, the documents its pieces are of, by id, and what
+/// limited its ranking for the answer to state: no embedder for its vector list, a question the model could not embed, or a
+/// reranker that ran out of time or failed.
 /// </summary>
-internal sealed record SearchOutcome(SearchResponse Response, int Total, int Returned, string? NextCursor, IReadOnlyList<string> Problems);
+internal sealed record SearchOutcome(SearchResponse Response, int Total, int Returned, string? NextCursor,
+    IReadOnlyCollection<string> Documents, IReadOnlyList<string> Problems);
 
 /// <summary>
 /// Search over the pieces of a <see cref="Scope"/>, the corpus or a part of it: ranked lists merged by weighted
@@ -57,13 +59,13 @@ internal sealed class SearchService
 
     /// <summary>
     /// One page of a search in <paramref name="scope"/> for <paramref name="words"/>, the words of
-    /// <paramref name="query"/>, in an answer whose envelope carries <paramref name="reasons"/> and the outcome's
-    /// problems: the pieces of the ranking the search makes now that the pages before, which <paramref name="cursor"/>
+    /// <paramref name="query"/>, in an answer whose envelope carries the <paramref name="reasons"/> of one from its
+    /// documents and the outcome's problems: the pieces of the ranking the search makes now that the pages before, which <paramref name="cursor"/>
     /// marks, did not show. When the ranking moved since the page before while the corpus's text did not, the page says
     /// so; null when both moved. The next page's cursor marks the pieces this page shows as well.
     /// </summary>
     public async Task<SearchOutcome?> RunAsync(string query, IReadOnlyList<string> words, Scope scope, int pageSize, SearchCursor? cursor,
-        IReadOnlyList<string> reasons, CancellationToken cancellationToken)
+        Func<IReadOnlyCollection<string>, IReadOnlyList<string>> reasons, CancellationToken cancellationToken)
     {
         var corpus = Corpus;
         // Taken before the ranking, so a write made while it is ranked counts as a change at the next page.
@@ -109,12 +111,12 @@ internal sealed class SearchService
             .Concat(OfTheWords(words, scope, queries, lists, hits.Count)).ToList();
         // The notes the page opens with are sized as reasons are, and the cursor as it would be were every entry shown.
         var cut = SearchPage.Cut(entries,
-            SearchPage.Room(asked, reasons.Concat(problems).Concat(lead), SearchCursor.MostCharacters(offset + page.Count)));
+            SearchPage.Room(asked, reasons(documents.Keys).Concat(problems).Concat(lead), SearchCursor.MostCharacters(offset + page.Count)));
         var returned = cut.Passages.Count + cut.Pointers.Count;
         var notes = lead.Concat(cut.Notes).ToList();
         var next = returned < rest.Count ? SearchCursor.Next(asked, scope, cursor, page.Take(returned).Select(KeyOf).ToList(), ranking, text) : null;
         return new SearchOutcome(new SearchResponse(asked, cut.Passages, cut.Pointers, notes.Count == 0 ? null : notes), offset + rest.Count,
-            returned, next, problems);
+            returned, next, page.Take(returned).Select(h => h.Item.SourceId).ToHashSet(StringComparer.Ordinal), problems);
     }
 
     /// <summary>

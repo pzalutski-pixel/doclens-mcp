@@ -6,11 +6,12 @@ namespace DocLensMcp.Application.Queries;
 
 /// <summary>
 /// One resolved key: the answer body or an error, the tools to call next, and what the answer leaves out of what the key
-/// names, one reason each: the other sections when the key names several, and the rest of a text longer than the cap.
+/// names, one reason each: the other sections when the key names several, and the rest of a text longer than the cap; with
+/// the id of the document it comes from, empty for an error.
 /// </summary>
-internal sealed record ResolvedContent(object? Data, string[] NextTools, DocLensError? Error, IReadOnlyList<string> LeftOut)
+internal sealed record ResolvedContent(object? Data, string[] NextTools, DocLensError? Error, IReadOnlyList<string> LeftOut, string Source)
 {
-    public static ResolvedContent Failed(DocLensError error) => new(null, Array.Empty<string>(), error, Array.Empty<string>());
+    public static ResolvedContent Failed(DocLensError error) => new(null, Array.Empty<string>(), error, Array.Empty<string>(), "");
 }
 
 /// <summary>
@@ -80,7 +81,7 @@ internal sealed class ContentResolver
         var data = new GetDocumentResponse(id, source.Title, source.Version, DocumentFacts.Of(source), SourceMetadataJson.Parse(source.Metadata),
             sections.Select(s => new DocumentSectionView(s.Path, s.Lines, s.Pieces.Count, s.Chars)).ToList(),
             cut.Text, cut.Shortfall != null, FailureOf(source));
-        return new ResolvedContent(data, new[] { "search", "map" }, null, LeftOut(null, cut));
+        return new ResolvedContent(data, new[] { "search", "map" }, null, LeftOut(null, cut), source.Id);
     }
 
     /// <summary>The piece at <paramref name="position"/> under the heading the key names, or null when there is none.</summary>
@@ -98,7 +99,7 @@ internal sealed class ContentResolver
         var cut = CitedText.Of(piece).Cut(cap, id);
         var data = new GetPieceResponse(id, Corpus.Keys.PieceKey(source.Id, piece.HeadingPath, piece.Position), piece.HeadingPath,
             Given(piece.Lines, cut), DocumentFacts.Of(source), piece.TableHeader, cut.Text, cut.Shortfall != null, paths.Count > 1 ? paths : null);
-        return new ResolvedContent(data, new[] { "search", "get" }, null, LeftOut(ambiguity, cut));
+        return new ResolvedContent(data, new[] { "search", "get" }, null, LeftOut(ambiguity, cut), source.Id);
     }
 
     private ResolvedContent OneSection(SourceRow source, IReadOnlyList<DocumentSection> sections, string heading, SourceKey parsed, int cap)
@@ -118,7 +119,7 @@ internal sealed class ContentResolver
         var data = new GetSectionResponse(id, Corpus.Keys.SectionKey(source.Id, section.Path), section.Path, Given(lines, cut),
             DocumentFacts.Of(source), section.Pieces[0].Position, section.Pieces.Count, cut.Text, cut.Shortfall != null,
             ambiguity == null ? null : HeadingMatcher.PathsOf(matches));
-        return new ResolvedContent(data, new[] { "search", "get" }, null, LeftOut(ambiguity, cut));
+        return new ResolvedContent(data, new[] { "search", "get" }, null, LeftOut(ambiguity, cut), source.Id);
     }
 
     /// <summary>The lines an answer gives of the <paramref name="lines"/> its key names: all of them, or, of a text that was cut, those it reaches.</summary>

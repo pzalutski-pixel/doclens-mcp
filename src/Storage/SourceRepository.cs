@@ -37,13 +37,13 @@ internal sealed class SourceRepository : Repository
         Store.Scalar<int>($"SELECT count(*) FROM sources WHERE warnings IS NOT NULL AND {In(scope, "id")}", ("$scope", scope.Path));
 
     /// <summary>
-    /// How many sources of a type a format reads carry a warning from decoding or reading their text. A source no
-    /// format reads is not counted; it has a reason of its own.
+    /// The sources of a type a format reads that carry a warning from decoding or reading their text, by id. A source no
+    /// format reads is not one; it has a reason of its own.
     /// </summary>
-    public int CountWithFormatWarnings(IReadOnlyList<string> supported)
+    public List<string> IdsWithFormatWarnings(IReadOnlyList<string> supported)
     {
         var (clause, args) = InList("$t", supported);
-        return Store.Scalar<int>($"SELECT count(*) FROM sources WHERE warnings IS NOT NULL AND content_type IN ({clause})", args);
+        return Store.Query($"SELECT id FROM sources WHERE warnings IS NOT NULL AND content_type IN ({clause}) ORDER BY id", r => r.GetString(0), args);
     }
 
     public void TouchVerified(string id, string now) =>
@@ -107,11 +107,11 @@ internal sealed class SourceRepository : Repository
     public List<string> ParseFailedIds() =>
         Store.Query("SELECT id FROM sources WHERE failure IS NOT NULL AND failed_signal IS NOT NULL ORDER BY id", r => r.GetString(0));
 
-    /// <summary>How many sources were read as a content type this build has no format for.</summary>
-    public int CountWithContentTypeNotIn(IReadOnlyList<string> supported)
+    /// <summary>The sources of a content type this build has no format for, by id.</summary>
+    public List<string> IdsWithContentTypeNotIn(IReadOnlyList<string> supported)
     {
         var (clause, args) = InList("$t", supported);
-        return Store.Scalar<int>($"SELECT count(*) FROM sources WHERE content_type NOT IN ({clause})", args);
+        return Store.Query($"SELECT id FROM sources WHERE content_type NOT IN ({clause}) ORDER BY id", r => r.GetString(0), args);
     }
 
     /// <summary>Deletes a source that is gone; its pieces are deleted before it.</summary>

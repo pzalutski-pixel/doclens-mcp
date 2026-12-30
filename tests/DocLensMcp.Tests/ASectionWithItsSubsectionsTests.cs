@@ -57,6 +57,18 @@ public sealed class ASectionWithItsSubsectionsTests : IDisposable
         TestCorpus.Data(await tools.GetAsync("guide.md", null, CancellationToken.None))["text"]!.Value<string>().Should().Be(Written);
     }
 
+    /// <summary>An edit of a heading's level alone, which moves no text and no line, moves its section under another.</summary>
+    [Fact]
+    public async Task AnEditOfALevelAlone_ChangesWhatLiesUnderAHeading()
+    {
+        (await Get("# A\n\na\n\n### B\n\nb\n\n## C\n\nc\n", "guide.md#B")).Text.Should().Be("b");
+        using var tools = await _corpus.LoadedAsync();
+        _corpus.WriteSource("guide.md", "# A\n\na\n\n# B\n\nb\n\n## C\n\nc\n");
+
+        TestCorpus.Data(await tools.GetAsync("guide.md#B", null, CancellationToken.None))["text"]!.Value<string>().Should().Be("b\n\n## C\n\nc");
+        TestCorpus.Data(await tools.GetAsync("guide.md#A", null, CancellationToken.None))["text"]!.Value<string>().Should().Be("a");
+    }
+
     /// <summary>A heading that holds a slash is not under the one its first word repeats, though their paths read as if it were.</summary>
     [Fact]
     public async Task AHeadingWithASlashInIt_IsNotASubsectionOfTheOneBeforeIt()

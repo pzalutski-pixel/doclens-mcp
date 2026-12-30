@@ -49,7 +49,8 @@ internal static class LineReader
         // The lines are of the file as it is now, which may have been saved since the document was indexed.
         var facts = DocumentFacts.Of(source with { SignalTime = file.Made is { } saved ? Timestamps.Format(saved) : "" });
         var data = new GetLinesResponse(id, new LineRange(asked.First, cut.Through ?? last), lines.Count, facts, cut.Text, cut.Shortfall != null);
-        return new ResolvedContent(data, new[] { "search", "get" }, null, cut.Shortfall == null ? Array.Empty<string>() : new[] { cut.Shortfall });
+        return new ResolvedContent(data, new[] { "search", "get" }, null, cut.Shortfall == null ? Array.Empty<string>() : new[] { cut.Shortfall },
+            source.Id);
     }
 
     private static ResolvedContent Failed(string code, string message) =>

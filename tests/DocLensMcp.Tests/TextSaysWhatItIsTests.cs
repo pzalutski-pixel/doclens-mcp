@@ -20,9 +20,10 @@ public sealed class TextSaysWhatItIsTests : IDisposable
 
     private const string Text = "# Title\n\nHello world café\n";
 
-    private const string Unsupported = "corpus-wide: 1 source has an unsupported content type and holds no sections";
+    private const string Unsupported = "corpus-wide: 1 source has an unsupported content type and holds no sections: odd/blob.bin";
 
-    private const string OneFormatWarning = "corpus-wide: 1 source has format warnings: part of its text could not be decoded or parsed as written";
+    private const string OneFormatWarning =
+        "corpus-wide: 1 source has format warnings (part of its text could not be decoded or parsed as written): odd/latin.md";
 
     private void WriteBytes(string sourceId, byte[] bytes)
     {
@@ -135,7 +136,7 @@ public sealed class TextSaysWhatItIsTests : IDisposable
         WriteBytes("odd/both.md", [.. "---\ntitle: Both\n\n# Both\n\nCaf"u8, 0xE9, .. "\n"u8]);
         reasons = TestCorpus.Meta(await tools.MapAsync(CancellationToken.None))["reasons"]!.Values<string>();
         reasons.Should().Equal(Unsupported,
-            "corpus-wide: 2 sources have format warnings: part of their text could not be decoded or parsed as written");
+            "corpus-wide: 2 sources have format warnings (part of their text could not be decoded or parsed as written): odd/both.md, odd/latin.md");
         var map = TestCorpus.Data(await tools.MapAsync(CancellationToken.None));
         map["totals"]!["sourcesWithWarnings"]!.Value<int>().Should().Be(3, "three sources carry a warning of some kind");
         map["documents"]!.Single(d => d["source"]!.Value<string>() == "odd/both.md")["warnings"]!.Values<string>().Should().Equal(
