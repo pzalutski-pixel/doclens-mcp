@@ -205,9 +205,12 @@ public sealed class DamagedIndexTests : IDisposable
         }
         finally
         {
-            File.SetAttributes(_handbook.IndexFile(), FileAttributes.Normal);
+            // On Linux and macOS SQLite makes the log beside a file with the file's own rights, so they are given back alike.
+            foreach (var file in Directory.GetFiles(Path.GetDirectoryName(_handbook.IndexFile())!, Path.GetFileName(_handbook.IndexFile()) + "*"))
+                File.SetAttributes(file, FileAttributes.Normal);
         }
-        (await ops.CallToolAsync("load_corpus", new { corpusPath = _handbook.Root }))["success"]!.Value<bool>().Should().BeTrue();
+        var loaded = await ops.CallToolAsync("load_corpus", new { corpusPath = _handbook.Root });
+        loaded["success"]!.Value<bool>().Should().BeTrue($"its files may be written again; got {loaded}");
     }
 
     /// <summary>
