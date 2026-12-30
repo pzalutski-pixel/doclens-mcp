@@ -12,11 +12,12 @@ internal sealed record Neighbours(IReadOnlyList<Neighbour> Found, int PrefixesCo
 /// <summary>
 /// Words in ordinal order, such as the stems of a full-text index or the names of files, each with how many documents hold
 /// it, searched for the words within a few edits of another. An edit inserts, deletes or substitutes a character or swaps
-/// two neighbouring ones: the optimal string alignment distance, the restricted form of Damerau–Levenshtein. The search walks the sorted words as a trie. Each prefix's row of distances is computed once and
-/// shared by every word that starts with it, and a prefix whose row is past the distance everywhere is passed over with all
-/// its words by one binary search, since no extension of it can come back within reach. The work is the prefixes within
-/// reach of the word and their next letters, which the vocabulary's size bounds only loosely: no word is compared whole
-/// unless its every prefix stayed within reach.
+/// two neighbouring ones: the optimal string alignment distance, the restricted form of Damerau–Levenshtein. The search
+/// walks the sorted words as a trie. Each prefix's row of distances is computed once and shared by every word that starts
+/// with it, and a prefix whose row is past the distance everywhere is passed over with all its words by one binary search,
+/// since no extension of it can come back within reach. The work is the prefixes within reach of the word and their next
+/// letters, which the vocabulary's size bounds only loosely: no word is compared whole unless its every prefix stayed
+/// within reach.
 /// </summary>
 internal sealed class Vocabulary
 {
