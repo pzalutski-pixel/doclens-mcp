@@ -36,7 +36,7 @@ public sealed class VectorReasonsTests : IDisposable
     {
         using var tools = await LoadedAsync(_corpus.NewTools());
 
-        var missing = "bge-small-en-v1.5-f16.gguf is not downloaded yet; `doclens models` downloads it";
+        var missing = $"bge-small-en-v1.5-f16.gguf is not downloaded yet; {ModelStore.Fetch} downloads it";
         (await Vectors(tools)).ToString(Newtonsoft.Json.Formatting.None).Should().Be(TestCorpus.Compact(
             "{'profile':null,'identity':null,'embedded':0,'waiting':8,'problem':'" + missing + "'}"));
         (await SearchReasons(tools)).Should().Equal("search results are ranked, not exhaustive",

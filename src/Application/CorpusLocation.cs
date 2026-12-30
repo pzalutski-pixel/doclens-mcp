@@ -1,3 +1,4 @@
+using System.Globalization;
 using DocLensMcp.Contracts;
 using DocLensMcp.Ingestion;
 using DocLensMcp.Storage;
@@ -6,8 +7,9 @@ namespace DocLensMcp.Application;
 
 /// <summary>
 /// Where a corpus and its index live, resolved from a caller's arguments and the settings before anything
-/// is opened: the index in the corpus's own folder of the data directory. Every refusal is returned as an
-/// error a client reads, never thrown.
+/// is opened: the documents in <see cref="CorpusPath"/>, as the caller wrote it, and the index in the corpus's own folder of
+/// the data directory, named for the folder the path really leads to. Every refusal is returned as an error a client reads,
+/// never thrown.
 /// </summary>
 internal sealed record CorpusLocation(string CorpusPath, string CorpusId, string DataDir, bool IsLocal)
 {
@@ -15,10 +17,18 @@ internal sealed record CorpusLocation(string CorpusPath, string CorpusId, string
     public string Folder => DataDirectory.CorpusFolder(DataDir, CorpusId);
 
     /// <summary>
-    /// The corpus's index for <paramref name="build"/> with its pieces cut as <paramref name="cut"/> says, in its folder;
-    /// the cut is known once the load has its embedding plan.
+    /// What the corpus's index holds under <paramref name="config"/>, with its pieces cut as <paramref name="cut"/> says,
+    /// which is known once the load has its embedding plan.
     /// </summary>
-    public string IndexFile(string build, string cut) => DataDirectory.IndexFile(DataDir, CorpusId, build, cut);
+    public IndexIdentity Index(DocLensConfig config, string cut) =>
+        new(config.Build, cut, IsLocal ? RealPath.Of(CorpusPath) : CorpusPath, Listing(config));
+
+    /// <summary>Which files of the folder are documents under <paramref name="config"/>, whatever order its globs are written in.</summary>
+    private static string Listing(DocLensConfig config) => string.Create(CultureInfo.InvariantCulture,
+        $"include {GlobMatcher.SetOf(config.IncludeGlobs)}\nexclude {GlobMatcher.SetOf(config.ExcludeGlobs)}\nat most {config.MaxFileBytes} bytes");
+
+    /// <summary>A tag of <see cref="Listing"/>, which servers that list the same files share.</summary>
+    public static string ListingTag(DocLensConfig config) => DataDirectory.Tag(Listing(config));
 
     /// <summary>Resolves where the corpus <paramref name="corpusPath"/> names lives, and its folder in the data directory.</summary>
     public static (CorpusLocation? Location, DocLensError? Error) Resolve(string corpusPath, string? corpusId, string? configuredDataDir)
@@ -36,9 +46,10 @@ internal sealed record CorpusLocation(string CorpusPath, string CorpusId, string
             local = string.Equals(spec.Scheme, "file", StringComparison.Ordinal);
             // A URL's userinfo and secret query values do not identify the corpus, and are never stored or shown.
             full = local ? spec.Location : EndpointPolicy.WithoutCredentials(spec.Location);
-            id = string.IsNullOrWhiteSpace(corpusId)
-                ? (local ? DataDirectory.CorpusIdFor(full) : DataDirectory.CorpusIdForRemote(full))
-                : corpusId.Trim();
+            var name = string.IsNullOrWhiteSpace(corpusId) ? null : corpusId.Trim();
+            id = local ? DataDirectory.CorpusIdFor(full, name) : DataDirectory.CorpusIdForRemote(full, name);
+            if (name != null && RefusedName(name, id) is { } refused)
+                return (null, refused);
             dataDir = DataDirectory.Resolve(configuredDataDir);
         }
         catch (Exception ex) when (ex is UriFormatException or ArgumentException or NotSupportedException or PathTooLongException)
@@ -47,29 +58,8 @@ internal sealed record CorpusLocation(string CorpusPath, string CorpusId, string
             return (null, Problem(ErrorCodes.InvalidParameter, ex.Message, null));
         }
 
-        // A corpus id names a folder and files in the data directory, so it must be a file-name slug. Windows drops a
-        // folder name's last dot, so an id ending in one would share the folder of the id without it.
-        if (!string.IsNullOrWhiteSpace(corpusId) && !IsSlug(id))
-        {
-            return (null, Problem(ErrorCodes.InvalidParameter,
-                $"corpusId must be 1 to {MaxIdLength} letters, digits, '.', '_' or '-', beginning with a letter or digit, not ending "
-                + $"in '.' and holding no '..' (got '{QuotedText.Of(id)}')",
-                "Leave corpusId out and one is derived from the corpus path."));
-        }
-        // Nor a Windows device name, which opens the device whatever extension follows it. It is refused
-        // on every platform, so an id is accepted or refused alike wherever the server runs.
-        if (!string.IsNullOrWhiteSpace(corpusId) && IsReservedDeviceName(id))
-        {
-            return (null, Problem(ErrorCodes.InvalidParameter,
-                $"corpusId '{QuotedText.Of(id)}' is a name Windows reserves for a device: CON, PRN, AUX, NUL, COM1 to COM9 and LPT1 to LPT9, "
-                + "in any case, with or without an extension",
-                "Leave corpusId out and one is derived from the corpus path."));
-        }
-
         if (local && !Directory.Exists(full))
-        {
-            return (null, Problem(ErrorCodes.CorpusPathNotFound, $"Corpus directory not found: {full}", null));
-        }
+            return (null, NoDirectory(corpusPath.Trim(), full));
 
         // The index must live outside the corpus: inside it, the index file would be listed as a source,
         // indexed into itself, and rewritten by every query that reads it.
@@ -94,15 +84,63 @@ internal sealed record CorpusLocation(string CorpusPath, string CorpusId, string
         return (new CorpusLocation(full, id, dataDir, local), null);
     }
 
-    /// <summary>The longest corpus id load_corpus accepts; a longer one is not a name anybody chose.</summary>
-    public const int MaxIdLength = 100;
+    /// <summary>
+    /// The refusal of a path no directory is at, naming what is there or why a path as <paramref name="written"/> leads to
+    /// <paramref name="full"/>; the connector registry's sentence is the hint when neither explains it.
+    /// </summary>
+    private static DocLensError NoDirectory(string written, string full)
+    {
+        if (File.Exists(full))
+        {
+            return Problem(ErrorCodes.CorpusPathNotFound, $"The corpus path is a file, not a directory: {full}",
+                "Name the folder the file is in; DOCLENS_INCLUDE says which of its files are read.");
+        }
+        string? hint = null;
+        if (written.StartsWith('~'))
+        {
+            var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+            hint = "Only a shell reads '~' as the home folder, and none read this path: write the folder's full path"
+                + (written.Length == 1 || written[1] is '/' or '\\' ? $", {Slashes(home + written[1..])}." : ".");
+        }
+        else if (!Path.IsPathFullyQualified(written))
+        {
+            hint = $"'{QuotedText.Of(written)}' is relative, and was looked for in the folder the server was started in: write the folder's full path.";
+        }
+        return Problem(ErrorCodes.CorpusPathNotFound, $"Corpus directory not found: {full}", hint);
+    }
+
+    /// <summary>
+    /// The refusal of the corpusId <paramref name="name"/>, which makes the id <paramref name="id"/>, or null. It names a
+    /// folder in the data directory, so it must be a file-name slug, and it is no Windows device name, which opens the device
+    /// whatever extension follows it. Both are refused on every platform, so an id is accepted or refused alike wherever the
+    /// server runs.
+    /// </summary>
+    private static DocLensError? RefusedName(string name, string id)
+    {
+        const string Hint = "Leave corpusId out and one is derived from the corpus path.";
+        // Measured with its hash, so the id an answer gives is a corpusId too.
+        if (!IsSlug(name) || id.Length > MaxNameLength + DataDirectory.IdHashLength)
+        {
+            return Problem(ErrorCodes.InvalidParameter,
+                $"corpusId must be 1 to {MaxNameLength} letters, digits, '.', '_' or '-', beginning with a letter or digit, not ending "
+                + $"in '.' and holding no '..' (got '{QuotedText.Of(name)}')", Hint);
+        }
+        return IsReservedDeviceName(name)
+            ? Problem(ErrorCodes.InvalidParameter,
+                $"corpusId '{QuotedText.Of(name)}' is a name Windows reserves for a device: CON, PRN, AUX, NUL, COM1 to COM9 and LPT1 to LPT9, "
+                + "in any case, with or without an extension", Hint)
+            : null;
+    }
+
+    /// <summary>The longest name load_corpus accepts as a corpusId; a longer one is not a name anybody chose.</summary>
+    public const int MaxNameLength = 100;
 
     /// <summary>
     /// Whether an id is a file-name slug: ASCII letters, digits, '.', '_' and '-', a letter or digit first, no '.' last,
     /// and no '..'.
     /// </summary>
     private static bool IsSlug(string id) =>
-        id.Length is >= 1 and <= MaxIdLength && char.IsAsciiLetterOrDigit(id[0]) && id[^1] != '.'
+        id.Length > 0 && char.IsAsciiLetterOrDigit(id[0]) && id[^1] != '.'
         && id.All(c => char.IsAsciiLetterOrDigit(c) || c is '.' or '_' or '-') && !id.Contains("..", StringComparison.Ordinal);
 
     /// <summary>Whether a slug's name before its first dot is CON, PRN, AUX, NUL, COM1 to COM9 or LPT1 to LPT9, in any case.</summary>

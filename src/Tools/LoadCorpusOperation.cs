@@ -25,7 +25,11 @@ internal sealed class LoadCorpusOperation : ToolOperation
                 properties = new
                 {
                     corpusPath = new { type = "string", description = "A directory of documents (see DOCLENS_INCLUDE)" },
-                    corpusId = new { type = "string", description = "Optional stable id for the index file (default: derived from the path)" },
+                    corpusId = new
+                    {
+                        type = "string",
+                        description = "Optional name for the corpus's folder in the data directory; a hash of corpusPath is added (default: the directory's name)"
+                    },
                     force = new
                     {
                         type = "boolean",

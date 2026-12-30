@@ -1,3 +1,5 @@
+using Microsoft.Data.Sqlite;
+
 namespace DocLensMcp.Storage;
 
 /// <summary>
@@ -11,10 +13,11 @@ internal sealed class CorpusIndex : IDisposable
     /// <summary>The lock beside the file, held while the index is open, so no sweep deletes it.</summary>
     private readonly IndexLock _lock;
 
-    private CorpusIndex(CorpusStore store, IndexLock held)
+    private CorpusIndex(CorpusStore store, IndexLock held, string? rebuiltBecause = null)
     {
         _store = store;
         _lock = held;
+        RebuiltBecause = rebuiltBecause;
         Sources = new SourceRepository(store);
         Meta = new MetaRepository(store);
         Units = new UnitRepository(store, Meta);
@@ -23,35 +26,71 @@ internal sealed class CorpusIndex : IDisposable
     }
 
     /// <summary>
-    /// Opens the index at <paramref name="filePath"/> for <paramref name="build"/> of doclens, rebuilding one this build
-    /// cannot answer from or whose pieces were cut otherwise than <paramref name="cut"/> says. It takes the lock beside it
-    /// first, so a sweep starting meanwhile finds it in use, waiting on <paramref name="time"/> for a sweep that holds the
-    /// lock alone.
+    /// Opens the index at <paramref name="filePath"/>, which holds what <paramref name="identity"/> says, and builds it again
+    /// when the file is damaged, now or as <paramref name="known"/> says it was found to be, or is no such index. It takes
+    /// the lock beside it first, so a sweep starting meanwhile finds it in use, waiting on <paramref name="time"/> for a
+    /// server that holds a lock alone. A file that cannot be emptied, as when a server that still reads it keeps it, is left as
+    /// it is and refused with <see cref="UnusableFileException"/>.
     /// </summary>
-    public static CorpusIndex Open(string filePath, string build, string cut, TimeProvider time, CancellationToken cancellationToken)
+    public static CorpusIndex Open(string filePath, string identity, IndexDamage? known, TimeProvider time, CancellationToken cancellationToken)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(filePath)!);
         var held = IndexLock.Keep(filePath, time, cancellationToken);
-        CorpusStore? store = null;
         try
         {
-            store = CorpusStore.Open(filePath, build);
-            store.EnsureCut(cut);
-            return new(store, held);
+            try
+            {
+                return new(CorpusStore.Open(filePath, identity, known), held);
+            }
+            catch (UnusableFileException)
+            {
+                return Anew(filePath, identity, known, held, time, cancellationToken);
+            }
         }
         catch
         {
-            store?.Dispose();
             held.Dispose();
             throw;
+        }
+    }
+
+    /// <summary>
+    /// The index of a file that could not be used, built again by one server at a time: a server that waited for another
+    /// finds the file whole.
+    /// </summary>
+    private static CorpusIndex Anew(string filePath, string identity, IndexDamage? known, IndexLock held, TimeProvider time,
+        CancellationToken cancellationToken)
+    {
+        var alone = IndexLock.KeepAnew(filePath, time, cancellationToken);
+        try
+        {
+            return new(CorpusStore.Open(filePath, identity, known), held);
+        }
+        catch (UnusableFileException why)
+        {
+            try
+            {
+                return new(CorpusStore.Open(filePath, identity, anew: true), held, why.Message);
+            }
+            catch (SqliteException ex)
+            {
+                throw new UnusableFileException(why.Message, ex);
+            }
+        }
+        finally
+        {
+            alone.ReleaseAndDelete();
         }
     }
 
     /// <summary>The index file.</summary>
     public string FilePath => _store.FilePath;
 
-    /// <summary>Why the file was discarded and built again when it was opened, or null.</summary>
-    public string? RebuiltBecause => _store.RebuiltBecause;
+    /// <summary>Why the file was emptied and built again when it was opened, or null.</summary>
+    public string? RebuiltBecause { get; }
+
+    /// <summary>The damage a statement met since the index was opened, or null.</summary>
+    public IndexDamage? Damage => _store.Damage;
 
     /// <summary>
     /// A unit of work over this index. The driver's transaction stays behind

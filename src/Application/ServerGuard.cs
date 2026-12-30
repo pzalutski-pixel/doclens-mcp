@@ -5,9 +5,10 @@ namespace DocLensMcp.Application;
 /// <summary>
 /// Keeps one server of a corpus for each process that starts servers, which is one MCP client session, and ends a server
 /// whose client is gone. A server that opens a corpus writes its record in the corpus's folder (<see cref="ServerRecords"/>)
-/// and reads the others there. A record of a process that has ended is removed. Another server of the corpus started by the
-/// same process (the same id and the same start) is one that client no longer uses, so of the two the older stops: this server
-/// leaves it a stop request, or, when this server is the older, stops itself. A server still running
+/// and reads the others there. A record of a process that has ended is removed. Another server started by the same process
+/// (the same id and the same start) that lists the same files of the folder is one that client no longer uses, so of the two
+/// the older stops: this server leaves it a stop request, or, when this server is the older, stops itself. One set to list
+/// other files answers from other documents, so the client uses both, and both stay. A server still running
 /// <see cref="StopPatience"/> after it was asked is ended, and only once the system confirms it is a doclens process started by
 /// that same process; a server another process started stays. While it serves, a server looks every
 /// <see cref="WatchInterval"/> for a stop request left for it and for whether the process that started it still runs, and on
@@ -66,10 +67,11 @@ internal sealed class ServerGuard : IDisposable
 
     /// <summary>
     /// Records this server in <paramref name="folder"/>, the folder of the corpus it has just opened, in place of the record
-    /// it kept for the corpus it had open before, and settles which server of the corpus each client keeps. A folder that
-    /// cannot be written leaves the server without a record, saying so; the corpus stays open.
+    /// it kept for the corpus it had open before, and settles which server of the corpus each client keeps, among those that
+    /// list the same files (<paramref name="listing"/>). A folder that cannot be written leaves the server without a record,
+    /// saying so; the corpus stays open.
     /// </summary>
-    public void Claim(string folder)
+    public void Claim(string folder, string listing)
     {
         var self = _processes.Self;
         string? before;
@@ -81,7 +83,7 @@ internal sealed class ServerGuard : IDisposable
                 Forget(before, self);
             if (ServerRecords.ReadStop(folder, self.Pid) is { } stale && stale.Server != self)
                 ServerRecords.DeleteStop(folder, self.Pid);
-            ServerRecords.WriteRecord(folder, new ServerRecord(self, _processes.Parent ?? default, _build));
+            ServerRecords.WriteRecord(folder, new ServerRecord(self, _processes.Parent ?? default, _build, listing));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -93,7 +95,7 @@ internal sealed class ServerGuard : IDisposable
         {
             try
             {
-                Meet(folder, pid, self);
+                Meet(folder, pid, self, listing);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
@@ -147,8 +149,11 @@ internal sealed class ServerGuard : IDisposable
         Release();
     }
 
-    /// <summary>What this server does about the record of <paramref name="pid"/> in its corpus's folder.</summary>
-    private void Meet(string folder, int pid, ProcessStamp self)
+    /// <summary>
+    /// What this server, which lists the files <paramref name="listing"/> says, does about the record of
+    /// <paramref name="pid"/> in its corpus's folder.
+    /// </summary>
+    private void Meet(string folder, int pid, ProcessStamp self, string listing)
     {
         if (ServerRecords.ReadRecord(folder, pid) is not { } other)
             return;
@@ -158,7 +163,7 @@ internal sealed class ServerGuard : IDisposable
             _log.Info($"server: the record of doclens {pid}, which has ended, is removed");
             return;
         }
-        if (!_oneServerPerClient || _processes.Parent is not { } parent || other.Parent != parent)
+        if (!_oneServerPerClient || _processes.Parent is not { } parent || other.Parent != parent || other.Listing != listing)
             return;
         if (Older(self, other.Server))
         {

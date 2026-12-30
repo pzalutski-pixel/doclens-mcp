@@ -32,6 +32,10 @@ internal static class SourceSpecParser
             return new SourceSpec(url.Scheme, trimmed, corpusPath);
         }
 
+        // A path parses as an absolute URI of this scheme too, so the scheme is read from the text itself.
+        if (trimmed.StartsWith("file:", StringComparison.OrdinalIgnoreCase))
+            throw new ArgumentException($"A corpus path must be a directory written as a path, not a 'file' URL: {LogText.Redact(corpusPath)}.");
+
         if (Uri.TryCreate(trimmed, UriKind.Absolute, out var uri) && uri.Scheme is not "file")
         {
             if (uri.Scheme is "http" or "https")

@@ -3,7 +3,7 @@ using Newtonsoft.Json.Linq;
 
 namespace DocLensMcp.Tests;
 
-// What load_corpus accepts from an agent. A corpusId names a file in the data directory, so it is
+// What load_corpus accepts from an agent. A corpusId names a folder in the data directory, so it is
 // a file-name slug and nothing else (never a path that climbs out of the data directory or into the
 // corpus, never a name the platform refuses), and the index file it names always lies in the data
 // directory. A UNC or device path reaches another machine or a device, which an agent does not
@@ -73,7 +73,7 @@ public sealed class LoadArgumentTests : IDisposable
         Directory.GetFiles(_handbook.Root, "planted*", SearchOption.AllDirectories).Should().BeEmpty();
     }
 
-    /// <summary>A slug of up to 100 characters names the index file, which lies in the corpus's folder of the data directory.</summary>
+    /// <summary>A slug of up to 100 characters names the corpus's folder in the data directory, where the index lies.</summary>
     [Theory]
     [InlineData("my-index")]
     [InlineData("Team_Docs.v2")]
@@ -84,9 +84,10 @@ public sealed class LoadArgumentTests : IDisposable
 
         var load = TestCorpus.Data(await tools.LoadCorpusAsync(_handbook.Root, corpusId, CancellationToken.None));
 
-        load["corpusId"]!.Value<string>().Should().Be(corpusId);
+        var id = load["corpusId"]!.Value<string>()!;
+        id.Should().MatchRegex($"^{corpusId.Replace(".", "\\.", StringComparison.Ordinal)}-[0-9a-f]{{8}}$");
         Path.GetDirectoryName(load["indexFile"]!.Value<string>()!.Replace('/', Path.DirectorySeparatorChar))
-            .Should().Be(DataDirectory.CorpusFolder(_handbook.DataDir, corpusId));
+            .Should().Be(DataDirectory.CorpusFolder(_handbook.DataDir, id));
     }
 
     [Fact]
@@ -94,8 +95,11 @@ public sealed class LoadArgumentTests : IDisposable
     {
         using var tools = new TestTools(_handbook.Config, () => TestCorpus.FixedNow);
 
-        TestCorpus.Data(await tools.LoadCorpusAsync(_handbook.Root, "a" + new string('b', 99), CancellationToken.None))
-            ["corpusId"]!.Value<string>().Should().HaveLength(100);
+        var id = TestCorpus.Data(await tools.LoadCorpusAsync(_handbook.Root, "a" + new string('b', 99), CancellationToken.None))
+            ["corpusId"]!.Value<string>()!;
+        id.Should().HaveLength(109, "the hash of the corpus's folder follows the name");
+        TestCorpus.Data(await tools.LoadCorpusAsync(_handbook.Root, id, CancellationToken.None))["corpusId"]!.Value<string>()
+            .Should().Be(id, "the id an answer gives is a corpusId too");
     }
 
     /// <summary>
@@ -188,7 +192,7 @@ public sealed class LoadArgumentTests : IDisposable
         using var tools = new TestTools(_handbook.Config, () => TestCorpus.FixedNow);
 
         TestCorpus.Data(await tools.LoadCorpusAsync(_handbook.Root, corpusId, CancellationToken.None))["corpusId"]!.Value<string>()
-            .Should().Be(corpusId);
+            .Should().StartWith(corpusId + "-");
     }
 
     /// <summary>The setting is the user's: on Windows, DOCLENS_CORPUS_PATH may name the corpus by its device path, and it loads.</summary>

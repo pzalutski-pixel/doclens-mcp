@@ -65,7 +65,8 @@ public sealed class BuildStampTests : IDisposable
         {
             TestCorpus.Data(await before.LoadCorpusAsync(_handbook.Root, null, CancellationToken.None));
             Sections(before, "guide/readme.md").Should().Equal(new[] { "" }, "the older parser read no heading in it");
-            before.Store.SetMeta("build", "0.9.0/an-older-build");
+            var identity = before.Store.GetMeta("identity")!;
+            before.Store.SetMeta("identity", identity.Replace(BuildIdentity.Current, "0.9.0/an-older-build", StringComparison.Ordinal));
         }
 
         var log = new FakeLog();
@@ -75,9 +76,9 @@ public sealed class BuildStampTests : IDisposable
         after.LastSyncReport!.SourcesReadUnchanged.Should().Be(0, "a rebuilt index has nothing to be unchanged against");
         Sections(after, "guide/readme.md").Should().Equal("Guide", "Guide / Install");
         Warnings(after, "latin.md").Should().Equal(Replaced);
-        log.Lines.Where(l => l.Contains("was discarded and is rebuilt", StringComparison.Ordinal)).Should().Equal(
-            $"Information: index: {IndexFile(_handbook)} was discarded and is rebuilt from the sources: "
-            + $"it was built by doclens 0.9.0/an-older-build and this is doclens {BuildIdentity.Current}");
+        log.Lines.Where(l => l.Contains("is built again", StringComparison.Ordinal)).Should().Equal(
+            $"Warning: index: {CorpusLocation.Slashes(_handbook.IndexFile())} cannot be used and is built again from the documents: "
+            + "it is stamped as another index than its name says");
 
         WriteDocuments(_fresh);
         using var fresh = new TestTools(_fresh.Config, () => TestCorpus.FixedNow);
@@ -92,14 +93,14 @@ public sealed class BuildStampTests : IDisposable
         using (var first = new TestTools(_handbook.Config, () => TestCorpus.FixedNow))
         {
             TestCorpus.Data(await first.LoadCorpusAsync(_handbook.Root, null, CancellationToken.None));
-            first.Store.GetMeta("build").Should().Be(BuildIdentity.Current);
+            first.Store.GetMeta("identity").Should().StartWith(BuildIdentity.Current + "\n");
         }
         var log = new FakeLog();
         using var again = new TestTools(_handbook.Config, () => TestCorpus.FixedNow, log: log);
         TestCorpus.Data(await again.LoadCorpusAsync(_handbook.Root, null, CancellationToken.None));
 
         again.LastSyncReport!.SourcesFetched.Should().Be(0, "nothing moved, so nothing is read");
-        log.Lines.Should().NotContain(l => l.Contains("was discarded", StringComparison.Ordinal));
+        log.Lines.Should().NotContain(l => l.Contains("is built again", StringComparison.Ordinal));
     }
 
     /// <summary>
@@ -125,8 +126,4 @@ public sealed class BuildStampTests : IDisposable
         Warnings(tools, "cafe.md").Should().Equal(Replaced);
         tools.LastSyncReport!.SourcesChanged.Should().Be(1, "its bytes changed, whatever its text reads as");
     }
-
-    private static string IndexFile(TestCorpus corpus) => CorpusLocation.Slashes(DataDirectory.IndexFile(
-        DataDirectory.Resolve(corpus.DataDir), DataDirectory.CorpusIdFor(Path.GetFullPath(corpus.Root)), BuildIdentity.Current,
-        PieceSizing.Approximate.Cut));
 }

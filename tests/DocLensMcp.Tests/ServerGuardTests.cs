@@ -33,11 +33,17 @@ public sealed class ServerGuardTests : IDisposable
     private static async Task LoadAsync(TestTools tools, string root) =>
         TestCorpus.Data(await tools.LoadCorpusAsync(root, null, CancellationToken.None));
 
-    /// <summary>A record of <paramref name="server"/>, started by <paramref name="parent"/>, in <paramref name="folder"/>.</summary>
-    private static void Plant(string folder, ProcessStamp server, ProcessStamp parent)
+    /// <summary>What a server lists whose settings say, as this test's do, which files are documents.</summary>
+    private static readonly string _sameFiles = CorpusLocation.ListingTag(new DocLensConfig());
+
+    /// <summary>
+    /// A record of <paramref name="server"/>, started by <paramref name="parent"/>, in <paramref name="folder"/>, set to list
+    /// the files this server lists unless <paramref name="listing"/> says otherwise.
+    /// </summary>
+    private static void Plant(string folder, ProcessStamp server, ProcessStamp parent, string? listing = null)
     {
         Directory.CreateDirectory(folder);
-        ServerRecords.WriteRecord(folder, new ServerRecord(server, parent, "0.9.0/aaaa"));
+        ServerRecords.WriteRecord(folder, new ServerRecord(server, parent, "0.9.0/aaaa", listing ?? _sameFiles));
     }
 
     /// <summary>
@@ -79,7 +85,7 @@ public sealed class ServerGuardTests : IDisposable
         await LoadAsync(tools, _corpus.Root);
 
         ServerRecords.ReadStop(Folder, _older.Pid).Should().Be(new StopRequest(_older, _self.Pid));
-        ServerRecords.ReadRecord(Folder, _self.Pid).Should().Be(new ServerRecord(_self, _client, _corpus.Config.Build));
+        ServerRecords.ReadRecord(Folder, _self.Pid).Should().Be(new ServerRecord(_self, _client, _corpus.Config.Build, _sameFiles));
         tools.ToolSet.Stopping.IsCancellationRequested.Should().BeFalse("this server is the newer one, which the client uses");
         _log.Lines.Should().Contain("Information: server: doclens 4001 (0.9.0/aaaa) serves this corpus for the same client and is asked to stop");
 
@@ -141,7 +147,7 @@ public sealed class ServerGuardTests : IDisposable
 
         await LoadAsync(tools, _corpus.Root);
 
-        ServerRecords.ReadRecord(Folder, _self.Pid).Should().Be(new ServerRecord(_self, _client, _corpus.Config.Build),
+        ServerRecords.ReadRecord(Folder, _self.Pid).Should().Be(new ServerRecord(_self, _client, _corpus.Config.Build, _sameFiles),
             "every server records itself");
         File.Exists(ServerRecords.RecordFile(Folder, ended.Pid)).Should().BeFalse("the record of a process that has ended goes either way");
         File.Exists(ServerRecords.StopFile(Folder, newer.Pid)).Should().BeFalse("the newer server is never asked to stop");
@@ -179,6 +185,29 @@ public sealed class ServerGuardTests : IDisposable
         File.Exists(ServerRecords.StopFile(Folder, other.Pid)).Should().BeFalse();
         _processes.Ends.Should().BeEmpty();
         ServerRecords.ReadRecord(Folder, other.Pid)!.Server.Should().Be(other);
+        tools.ToolSet.Stopping.IsCancellationRequested.Should().BeFalse();
+    }
+
+    /// <summary>
+    /// A client that starts one server with an exclude list and one without uses both: the older, set to list other files of
+    /// the folder than this server, is neither asked to stop nor ended, and nor does this server stop for a newer such one.
+    /// </summary>
+    [Fact]
+    public async Task ServersOfOneClientThatListOtherFiles_AllStay()
+    {
+        var newer = new ProcessStamp(4003, 4_000);
+        var others = CorpusLocation.ListingTag(_corpus.Config with { ExcludeGlobs = new[] { "**/private/**" } });
+        Plant(Folder, _older, _client, others);
+        Plant(Folder, newer, _client, others);
+        _processes.Start(_older, confirmed: true);
+        _processes.Start(newer, confirmed: true);
+        using var tools = Tools();
+
+        await LoadAsync(tools, _corpus.Root);
+        await StepAsync((int)(ServerGuard.StopPatience + ServerGuard.EndGrace).TotalSeconds + 5);
+
+        ServerRecords.Pids(Folder, ServerRecords.StopExtension).Should().BeEmpty();
+        _processes.Ends.Should().BeEmpty();
         tools.ToolSet.Stopping.IsCancellationRequested.Should().BeFalse();
     }
 

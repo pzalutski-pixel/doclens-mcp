@@ -2,13 +2,13 @@ namespace DocLensMcp.Storage;
 
 /// <summary>
 /// The corpus index schema at the current <see cref="Version"/>. An index is a cache of the sources, so it is never
-/// migrated: a file stamped with any other version, or missing a table <see cref="Statements"/> declares, is discarded
-/// and rebuilt. A schema change is an edit of the statements and a bumped <see cref="Version"/>, nothing else.
+/// migrated: a file stamped with any other version, or missing a table <see cref="Statements"/> declares, is emptied
+/// and built again. A schema change is an edit of the statements and a bumped <see cref="Version"/>, nothing else.
 /// </summary>
 internal static class CorpusSchema
 {
     /// <summary>The version this build writes; every index stamped otherwise is rebuilt, whichever build stamped it.</summary>
-    public const int Version = 29;
+    public const int Version = 30;
 
     /// <summary>
     /// Every table the schema text declares, in order, read from the schema itself, so the list an opened index is checked
@@ -30,9 +30,8 @@ internal static class CorpusSchema
     /// (null when it is none) and the header row of the table it goes on with (null when it goes on with none), under a
     /// number no other piece is ever given, so one read by an earlier statement never names another piece; the full-text
     /// index over each piece's text, its table header with it, its document's title and its heading path, each a column of
-    /// its own, every word folded to lower case without its diacritics and stemmed by Porter's rules; that index's
-    /// vocabulary, each stem with the number of pieces holding it; and the embedding leases, each a text one doclens
-    /// process is embedding for one model profile, and until when.
+    /// its own, every word folded to lower case without its diacritics and stemmed by Porter's rules; and that index's
+    /// vocabulary, each stem with the number of pieces holding it.
     /// </summary>
     public const string Statements = """
         CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT);
@@ -79,13 +78,6 @@ internal static class CorpusSchema
         CREATE VIRTUAL TABLE units_fts USING fts5(text, title, heading_path,
             tokenize = 'porter unicode61 remove_diacritics 2');
         CREATE VIRTUAL TABLE units_vocab USING fts5vocab(units_fts, row);
-        CREATE TABLE embedding_leases (
-            profile    TEXT NOT NULL,
-            key        TEXT NOT NULL,
-            holder     TEXT NOT NULL,
-            expires_at TEXT NOT NULL,
-            PRIMARY KEY (profile, key)
-        ) WITHOUT ROWID;
         """;
 
     /// <summary>

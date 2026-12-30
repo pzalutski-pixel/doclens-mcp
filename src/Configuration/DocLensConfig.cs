@@ -92,9 +92,9 @@ internal sealed record DocLensConfig
     public static int DefaultEmbedThreads => Math.Clamp(Environment.ProcessorCount / 2, 1, 8);
 
     /// <summary>
-    /// DOCLENS_ONE_SERVER_PER_CLIENT: on (the default), of two servers of a corpus started by the same process the
-    /// newer asks the older to stop; off, this server asks no other to stop and keeps running beside a newer one, for a
-    /// host that runs several sessions from one process.
+    /// DOCLENS_ONE_SERVER_PER_CLIENT: on (the default), of two servers of a corpus started by the same process and set to
+    /// list the same files the newer asks the older to stop; off, this server asks no other to stop and keeps running
+    /// beside a newer one, for a host that runs several sessions from one process.
     /// </summary>
     public bool OneServerPerClient { get; init; } = true;
 

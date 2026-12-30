@@ -16,16 +16,16 @@ internal sealed class OpenedCorpus : ICorpusContext
     /// Builds the whole corpus in one step. The pipeline reads and writes this corpus, so
     /// <paramref name="pipeline"/> builds it from this instance on the last line, once every repository is in place.
     /// </summary>
-    public OpenedCorpus(CorpusIndex index, CorpusVectors vectors, EmbeddingPlan plan, ISourceConnector connector, string corpusPath,
-        string corpusId, bool absolutePaths, bool local, Func<ICorpusContext, IngestionPipeline> pipeline)
+    public OpenedCorpus(CorpusIndex index, CorpusVectors vectors, EmbeddingPlan plan, ISourceConnector connector, CorpusLocation location,
+        bool absolutePaths, Func<ICorpusContext, IngestionPipeline> pipeline)
     {
         Index = index;
         Vectors = vectors;
         Plan = plan;
         Connector = connector;
-        CorpusPath = corpusPath;
-        CorpusId = corpusId;
-        Keys = new SourceKeyFormatter(absolutePaths, corpusPath, local);
+        CorpusPath = location.CorpusPath;
+        CorpusId = location.CorpusId;
+        Keys = new SourceKeyFormatter(absolutePaths, location.CorpusPath, location.IsLocal);
         _pipeline = pipeline(this);
     }
 

@@ -77,7 +77,7 @@ public sealed class ModelHealthTests : IDisposable
         embedding["location"]!.Value<string>().Should().Be(Path.Combine(_corpus.DataDir, "models", "bge-small-en-v1.5-f16.gguf").Replace('\\', '/'));
         embedding["bytes"]!.Value<long>().Should().Be(0);
         embedding["totalBytes"]!.Value<long>().Should().Be(67_308_128);
-        embedding["problem"]!.Value<string>().Should().Be("bge-small-en-v1.5-f16.gguf is not downloaded yet; `doclens models` downloads it");
+        embedding["problem"]!.Value<string>().Should().Be($"bge-small-en-v1.5-f16.gguf is not downloaded yet; {ModelStore.Fetch} downloads it");
         Directory.Exists(Path.Combine(_corpus.DataDir, "models")).Should().BeFalse("asking where a model stands creates nothing");
     }
 
@@ -170,7 +170,7 @@ public sealed class ModelHealthTests : IDisposable
 
             var embed = () => embedder.EmbedQueryAsync("how is it drawn", CancellationToken.None);
             (await embed.Should().ThrowAsync<ModelUnavailableException>()).Which.Message.Should()
-                .Be("bge-small-en-v1.5-f16.gguf is not downloaded yet; `doclens models` downloads it");
+                .Be($"bge-small-en-v1.5-f16.gguf is not downloaded yet; {ModelStore.Fetch} downloads it");
             var count = () => embedder.TokenCounterAsync(CancellationToken.None);
             await count.Should().ThrowAsync<ModelUnavailableException>();
 

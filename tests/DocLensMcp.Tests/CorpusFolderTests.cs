@@ -71,7 +71,7 @@ public sealed class CorpusFolderTests : IDisposable
             var corpus = TestCorpus.Data(await tools.GetHealthCheckAsync(CancellationToken.None))["corpus"]!;
             corpus["dataFolder"]!.Value<string>().Should().Be(CorpusLocation.Slashes(Folder));
             corpus["indexFile"]!.Value<string>().Should().Be(
-                CorpusLocation.Slashes(DataDirectory.IndexFile(DataDir, CorpusId, _handbook.Config.Build, PieceSizing.Approximate.Cut)));
+                CorpusLocation.Slashes(_handbook.IndexFile()));
         }
 
         Directory.EnumerateFileSystemEntries(DataDir).Select(Path.GetFileName).Should().Equal("corpora");
@@ -79,7 +79,7 @@ public sealed class CorpusFolderTests : IDisposable
         Directory.EnumerateFiles(Folder).Select(Path.GetFileName).Should()
             .Contain(new[]
             {
-                DataDirectory.IndexFileName(_handbook.Config.Build, PieceSizing.Approximate.Cut), DataDirectory.VectorCacheFileName(embedder.Identity)
+                Path.GetFileName(_handbook.IndexFile()), DataDirectory.VectorCacheFileName(embedder.Identity)
             })
             .And.OnlyContain(name => IsAnIndexOrCache(name!));
         Path.GetDirectoryName(DataDirectory.ModelsFolder(DataDir)).Should().Be(DataDir, "the models folder is shared, beside corpora");
@@ -100,11 +100,11 @@ public sealed class CorpusFolderTests : IDisposable
         using (var other = new TestTools(_handbook.Config with { Build = "1.0.0/bbbb" }, () => TestCorpus.FixedNow))
             TestCorpus.Data(await other.LoadCorpusAsync(otherRoot, null, CancellationToken.None));
         var otherFolder = DataDirectory.CorpusFolder(DataDir, otherId);
-        Aged(DataDirectory.IndexFile(DataDir, otherId, "1.0.0/bbbb", PieceSizing.Approximate.Cut), 30);
-        PlantIndex(otherFolder, "index.build-dddddddddddd.db");
+        Aged(Directory.GetFiles(otherFolder, "index.*.db").Single(), 30);
+        PlantIndex(otherFolder, "index.dddddddddddd.db");
         Plant(otherFolder, "vectors-aaaaaaaaaaaa-v0.db", "SQLite format 3");
         Plant(otherFolder, "readme.txt", "another corpus's");
-        PlantIndex(DataDir, "index.build-dddddddddddd.db");
+        PlantIndex(DataDir, "index.dddddddddddd.db");
         Plant(DataDir, "vectors-aaaaaaaaaaaa-v0.db", "SQLite format 3");
         Plant(DataDir, "notes.db", "the user's own");
         var before = Fingerprints(DataDir, Folder, SearchOption.AllDirectories);
@@ -119,5 +119,5 @@ public sealed class CorpusFolderTests : IDisposable
 
     /// <summary>Whether a name in a corpus's folder is one of its index files or vector caches, or a companion of one.</summary>
     private static bool IsAnIndexOrCache(string name) =>
-        name.StartsWith("index.build-", StringComparison.Ordinal) || name.StartsWith("vectors-", StringComparison.Ordinal);
+        name.StartsWith("index.", StringComparison.Ordinal) || name.StartsWith("vectors-", StringComparison.Ordinal);
 }

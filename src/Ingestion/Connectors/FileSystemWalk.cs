@@ -1,3 +1,5 @@
+using DocLensMcp.Storage;
+
 namespace DocLensMcp.Ingestion;
 
 /// <summary>
@@ -19,6 +21,10 @@ internal readonly record struct ListedFile(string Path, FileInfo Version);
 internal sealed class FileSystemWalk
 {
     private readonly string _root;
+
+    /// <summary>The root's real path, which decides whether a link leads out of the corpus, however the root itself is reached.</summary>
+    private string _realRoot = "";
+
     private readonly ConnectorSettings _settings;
     private readonly ILog _log;
     private readonly List<string> _warnings = new();
@@ -66,12 +72,11 @@ internal sealed class FileSystemWalk
             throw new DirectoryNotFoundException($"the corpus root {_root} does not exist");
         // The root counts as visited before the walk starts: a link inside it that points back at it
         // is a second way into a directory already being listed.
-        var root = new DirectoryInfo(_root);
-        var real = RealPath(root);
+        _realRoot = RealPath.Of(_root);
         var visited = new HashSet<string>(OperatingSystem.IsWindows()
             ? StringComparer.OrdinalIgnoreCase
-            : StringComparer.Ordinal) { real };
-        var found = Walk(root, real, visited, cancellationToken, isRoot: true);
+            : StringComparer.Ordinal) { _realRoot };
+        var found = Walk(new DirectoryInfo(_root), _realRoot, visited, cancellationToken, isRoot: true);
         LeftOut = (_unclaimed ?? new List<string>()).Where(id => !GlobMatcher.MatchesAny(_settings.ExcludeGlobs, id))
             .GroupBy(id => Path.GetExtension(id).ToLowerInvariant(), StringComparer.Ordinal)
             .Select(files => (Extension: files.Key, Files: files.Count()))
@@ -94,13 +99,12 @@ internal sealed class FileSystemWalk
     // Compared with a trailing separator, so a neighbouring directory whose name
     // merely begins with the root's ("corpus-evil" next to "corpus") is outside
     // it. Case matters on every file system but Windows's.
-    public bool IsInsideRoot(string fullPath)
-    {
-        var root = _root.TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
-        return fullPath.StartsWith(root, OperatingSystem.IsWindows()
+    public bool IsInsideRoot(string fullPath) => IsUnder(fullPath, _root);
+
+    private static bool IsUnder(string fullPath, string folder) =>
+        fullPath.StartsWith(folder.TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar, OperatingSystem.IsWindows()
             ? StringComparison.OrdinalIgnoreCase
             : StringComparison.Ordinal);
-    }
 
     /// <summary>
     /// One directory, reached by <paramref name="dir"/> and really at
@@ -192,7 +196,7 @@ internal sealed class FileSystemWalk
             if (entry.LinkTarget == null)
                 return (false, false, null);
             var target = entry.ResolveLinkTarget(returnFinalTarget: true);
-            return target == null ? (true, true, null) : (true, false, Path.TrimEndingDirectorySeparator(Path.GetFullPath(target.FullName)));
+            return target == null ? (true, true, null) : (true, false, RealPath.Of(target.FullName));
         }
         catch (IOException)
         {
@@ -215,10 +219,6 @@ internal sealed class FileSystemWalk
         _log.Warn($"filesystem: skipped {directory.FullName}; it resolves to {real}, which was already listed");
         return false;
     }
-
-    /// <summary>The corpus root's real path: the end of its link chain when it is a link, or the path itself, with no trailing separator.</summary>
-    private static string RealPath(DirectoryInfo directory) =>
-        Link(directory).Real ?? Path.TrimEndingDirectorySeparator(Path.GetFullPath(directory.FullName));
 
     /// <summary>Whether this file's source id is longer than a source id may be; the skip is recorded, never silent.</summary>
     private bool IsTooLong(string id, string file)
@@ -273,7 +273,7 @@ internal sealed class FileSystemWalk
             return true;
         }
 
-        if (link.Real != null && IsInsideRoot(link.Real))
+        if (link.Real != null && IsUnder(link.Real, _realRoot))
             return false;
 
         _warnings.Add($"{ToSourceId(entry.FullName)}: link target outside the corpus, skipped");

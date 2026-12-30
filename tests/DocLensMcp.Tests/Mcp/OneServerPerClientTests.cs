@@ -11,8 +11,7 @@ namespace DocLensMcp.Tests.Mcp;
 public sealed class OneServerPerClientTests
 {
     /// <summary>The folder of the corpus a server opens from <paramref name="corpus"/>'s root.</summary>
-    internal static string Folder(TestCorpus corpus) =>
-        DataDirectory.CorpusFolder(DataDirectory.Resolve(corpus.DataDir), DataDirectory.CorpusIdFor(Path.GetFullPath(corpus.Root)));
+    internal static string Folder(TestCorpus corpus) => corpus.Folder;
 
     internal static List<ServerRecord> Records(string folder) =>
         ServerRecords.Pids(folder, ServerRecords.RecordExtension).Select(pid => ServerRecords.ReadRecord(folder, pid)!).ToList();
@@ -103,8 +102,7 @@ public sealed class OneServerPerClientTests
 
             (await GoneWithinAsync(record.Server, ServerProcess.ExitPatience)).Should().BeTrue("a server looks for its parent every few seconds");
             Records(folder).Should().BeEmpty("the server removed its record on the way out");
-            using var alone = IndexLock.TakeAlone(DataDirectory.IndexFile(DataDirectory.Resolve(corpus.DataDir),
-                Path.GetFileName(folder), record.Build, PieceSizing.Approximate.Cut));
+            using var alone = IndexLock.TakeAlone(corpus.IndexFile(corpus.Config with { Build = record.Build }));
             alone.Should().NotBeNull("the server closed its index, and its lock with it");
         }
         finally

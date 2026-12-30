@@ -33,6 +33,45 @@ public sealed class SharedIndexTests
             await LoadTogetherAsync(corpus.Root, Path.Combine(corpus.DataDir, $"shared{round}"), expected);
     }
 
+    /// <summary>
+    /// Two servers one client starts on one folder, one set to leave a part of it out: while documents change, so both keep
+    /// syncing, the first never answers from the part it leaves out nor counts it, and the other always finds it all.
+    /// </summary>
+    [Fact]
+    public async Task ServersThatListOtherFiles_AnswerFromTheirOwn_WhileBothSync()
+    {
+        const int Each = 30;
+        using var corpus = TestCorpus.CopyExample("handbook");
+        for (var n = 0; n < Each; n++)
+        {
+            corpus.WriteSource($"public/p{n}.md", $"# Public {n}\n\nThe otter report {n} is public.\n");
+            corpus.WriteSource($"private/p{n}.md", $"# Private {n}\n\nThe otter report {n} is private.\n");
+        }
+        using var part = new ServerProcess(corpus.Root, corpus.DataDir, new Dictionary<string, string?> { ["DOCLENS_EXCLUDE"] = "private/**" });
+        using var whole = new ServerProcess(corpus.Root, corpus.DataDir);
+        var servers = new[] { (Server: part, Sources: 4 + Each, Private: false), (Server: whole, Sources: 4 + 2 * Each, Private: true) };
+        await Task.WhenAll(servers.Select(s => OneServerPerClientTests.InitializeAsync(s.Server)));
+
+        for (var round = 0; round < 15; round++)
+        {
+            corpus.WriteSource($"private/p{round}.md", $"# Private {round}\n\nThe otter report {round} is private, revision {round}.\n");
+            corpus.WriteSource($"public/p{round}.md", $"# Public {round}\n\nThe otter report {round} is public, revision {round}.\n");
+            await Task.WhenAll(servers.Select(async s =>
+            {
+                var found = (await s.Server.CallAsync("search", new JObject { ["query"] = "otter report private", ["limit"] = 50 }))["data"]!;
+                found["passages"]!.Concat(found["pointers"]!).Any(p => p["key"]!.Value<string>()!.StartsWith("private/", StringComparison.Ordinal))
+                    .Should().Be(s.Private);
+                (await s.Server.CallAsync("map", new JObject()))["data"]!["totals"]!["sources"]!.Value<int>().Should().Be(s.Sources);
+            }));
+        }
+
+        foreach (var (server, _, _) in servers)
+        {
+            await server.CloseAsync();
+            server.ExitCode.Should().Be(0);
+        }
+    }
+
     private static async Task LoadTogetherAsync(string corpus, string dataDir, JToken expected)
     {
         var servers = Enumerable.Range(0, 3).Select(_ => new ServerProcess(null, dataDir, ownParent: true)).ToList();

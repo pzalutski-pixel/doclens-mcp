@@ -14,6 +14,9 @@ internal sealed class ModelStore : IDisposable
     /// <summary>What a file is called while its bytes arrive.</summary>
     public const string PartialSuffix = ".part";
 
+    /// <summary>The command that fetches the models, as an installed doclens and as npx, which installs no command, run it.</summary>
+    public const string Fetch = "`doclens models` or `npx -y doclens-mcp models`";
+
     private readonly string? _localCopies;
     private readonly string _folder;
     private readonly ModelDownload _download;
@@ -60,7 +63,7 @@ internal sealed class ModelStore : IDisposable
         {
             return DownloadLock.IsHeld(path)
                 ? report with { State = ModelStates.Downloading, Bytes = partial.Length }
-                : report with { State = ModelStates.Partial, Bytes = partial.Length, Problem = "a download stopped part way; `doclens models` resumes it" };
+                : report with { State = ModelStates.Partial, Bytes = partial.Length, Problem = "a download stopped part way; " + Fetch + " resumes it" };
         }
         return _failures.TryGetValue(profile.Name, out var failure)
             ? report with { State = ModelStates.Failed, Problem = failure }
@@ -142,7 +145,7 @@ internal sealed class ModelStore : IDisposable
             return;
         var refused = _localCopies != null
             ? $"{path} does not match the SHA-256 of {profile.Name}; DOCLENS_MODEL_DIR's file was left as it is"
-            : $"{profile.FileName} does not match its SHA-256 and was deleted; `doclens models` downloads it again";
+            : $"{profile.FileName} does not match its SHA-256 and was deleted; {Fetch} downloads it again";
         await CheckAsync(profile, path, refused, cancellationToken);
         Remember(profile, path);
     }
@@ -182,7 +185,7 @@ internal sealed class ModelStore : IDisposable
     private string Missing(ModelProfile profile) =>
         _localCopies != null
             ? $"DOCLENS_MODEL_DIR holds no {profile.FileName}; doclens does not download while it is set"
-            : $"{profile.FileName} is not downloaded yet; `doclens models` downloads it";
+            : $"{profile.FileName} is not downloaded yet; {Fetch} downloads it";
 
     private static string WrongSize(ModelProfile profile, long length) =>
         $"the file is {length} bytes and the profile's is {profile.Bytes}";

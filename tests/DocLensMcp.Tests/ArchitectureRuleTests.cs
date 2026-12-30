@@ -270,9 +270,9 @@ public partial class ArchitectureRuleTests
     public void NoApplicationType_HasASettableProperty()
     {
         // The whole of Application's mutable state, as <Type>.<Property>: which
-        // corpus is open, why the startup auto-load left none open, and what
+        // corpus is open, why a load of the server's own left none open, and what
         // the last sync did. Each is written only by the type that declares it.
-        string[] slots = { "CorpusContextHolder.AutoLoadProblem", "CorpusContextHolder.Current", "SyncGate.LastSyncReport" };
+        string[] slots = { "CorpusContextHolder.Current", "CorpusContextHolder.Problem", "SyncGate.LastSyncReport" };
 
         var settable = new List<string>();
         var offenders = new List<string>();

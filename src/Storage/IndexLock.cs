@@ -3,13 +3,16 @@ namespace DocLensMcp.Storage;
 /// <summary>
 /// The lock file beside an open index, its name plus <see cref="Suffix"/>, which every server with the index open holds
 /// shared. The sweep deletes an index only when it can take the lock alone: on Windows the sharing mode refuses it, and on
-/// Linux and macOS .NET's advisory lock per open does.
+/// Linux and macOS .NET's advisory lock per open does. A second lock, its name plus <see cref="AnewSuffix"/>, is held alone by
+/// the one server building a damaged index again.
 /// </summary>
 internal sealed class IndexLock : IDisposable
 {
     public const string Suffix = ".lock";
 
-    /// <summary>How long opening an index waits for a sweep that holds its lock alone.</summary>
+    public const string AnewSuffix = ".anew";
+
+    /// <summary>How long opening an index waits for a server that holds one of its locks alone.</summary>
     public static readonly TimeSpan Patience = TimeSpan.FromSeconds(5);
 
     private readonly FileStream _held;
@@ -22,23 +25,33 @@ internal sealed class IndexLock : IDisposable
     }
 
     /// <summary>
-    /// Holds the lock beside <paramref name="indexFile"/>, shared with any other server. A sweep holding it alone is briefly
-    /// deciding whether to delete the index, so the open retries with growing delays on the given clock for
-    /// <see cref="Patience"/>, then names the lock; any other failure, such as a full disk, is raised at once.
+    /// Holds the lock beside <paramref name="indexFile"/>, shared with any other server, once no sweep holds it alone to
+    /// decide whether to delete the index.
     /// </summary>
-    public static IndexLock Keep(string indexFile, TimeProvider time, CancellationToken cancellationToken)
+    public static IndexLock Keep(string indexFile, TimeProvider time, CancellationToken cancellationToken) =>
+        Wait(indexFile + Suffix, FileShare.ReadWrite, time, cancellationToken);
+
+    /// <summary>Holds, alone, the lock on building <paramref name="indexFile"/> again, once no other server holds it.</summary>
+    public static IndexLock KeepAnew(string indexFile, TimeProvider time, CancellationToken cancellationToken) =>
+        Wait(indexFile + AnewSuffix, FileShare.None, time, cancellationToken);
+
+    /// <summary>
+    /// Opens a lock, retrying with growing delays on the given clock for <see cref="Patience"/> while another process holds
+    /// it, then naming it; any other failure, such as a full disk, is raised at once.
+    /// </summary>
+    private static IndexLock Wait(string path, FileShare share, TimeProvider time, CancellationToken cancellationToken)
     {
         var started = time.GetTimestamp();
         for (var delay = 1; ; delay = Math.Min(delay * 2, 100))
         {
             try
             {
-                return new(indexFile + Suffix, FileShare.ReadWrite);
+                return new(path, share);
             }
             catch (IOException ex) when (IsSharingViolation(ex))
             {
                 if (time.GetElapsedTime(started) >= Patience)
-                    throw new IndexLockHeldException(indexFile + Suffix, ex);
+                    throw new IndexLockHeldException(path, ex);
                 // A timer on the injected clock, so the wait follows that clock.
                 Task.Delay(TimeSpan.FromMilliseconds(delay), time, cancellationToken).GetAwaiter().GetResult();
             }
@@ -99,15 +112,15 @@ internal sealed class IndexLock : IDisposable
     }
 }
 
-/// <summary>Another doclens process's sweep held an index's lock alone for as long as an open waits; the load reports it, naming the lock.</summary>
+/// <summary>Another doclens process held a lock of an index for as long as an open waits; the load reports it, naming the lock.</summary>
 internal sealed class IndexLockHeldException : IOException
 {
     public IndexLockHeldException(string lockFile, Exception inner)
-        : base($"the lock {lockFile} is held by another doclens process sweeping the corpus's data folder", inner)
+        : base($"the lock {lockFile} is held by another doclens process, sweeping the corpus's data folder or building the index again", inner)
     {
         LockFile = lockFile;
     }
 
-    /// <summary>The lock file that could not be shared.</summary>
+    /// <summary>The lock file another process holds.</summary>
     public string LockFile { get; }
 }

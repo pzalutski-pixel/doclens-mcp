@@ -19,7 +19,8 @@ internal readonly record struct ToolCallOutcome(JsonObject? Result, object? RpcE
 /// for a call widened to a load's work; a timeout names the setting and says the next call resumes
 /// the sync, or, while the startup load runs, that the call waited for it. A call that synchronizes the
 /// open corpus first lets the tool set open it again for an embedding model that has arrived since,
-/// under the same budget. A tool's failure is in-band so the agent still gets a code and a hint; only a
+/// under the same budget, and a call that met damage in its index is answered again from the one
+/// built anew. A tool's failure is in-band so the agent still gets a code and a hint; only a
 /// malformed call is a protocol error.
 /// </summary>
 internal sealed class ToolCallDispatcher
@@ -58,7 +59,16 @@ internal sealed class ToolCallDispatcher
 
             if (_registry.SynchronizesTheOpenCorpus(name))
                 await _tools.CatchUpAsync(budget);
-            var result = await _registry.DispatchAsync(name, arguments, budget);
+            ToolResult result;
+            try
+            {
+                result = await _registry.DispatchAsync(name, arguments, budget);
+            }
+            catch (Exception) when (_tools.IndexDamaged)
+            {
+                await _tools.CatchUpAsync(budget);
+                result = await _registry.DispatchAsync(name, arguments, budget);
+            }
             return new ToolCallOutcome(Content(Written(result), !result.Success), null);
         }
         catch (InvalidToolArgumentException ex)
@@ -68,9 +78,10 @@ internal sealed class ToolCallDispatcher
         }
         catch (CorpusNotLoadedException)
         {
-            return ToolError(ErrorCodes.CorpusNotLoaded,
-                "No corpus is loaded",
-                "Call load_corpus with the corpus directory, or set DOCLENS_CORPUS_PATH.");
+            return _tools.NotLoaded is { } problem
+                ? ToolError(ErrorCodes.CorpusNotLoaded, $"No corpus is loaded: {problem.Message}", problem.Hint)
+                : ToolError(ErrorCodes.CorpusNotLoaded, "No corpus is loaded",
+                    "Call load_corpus with the corpus directory, or set DOCLENS_CORPUS_PATH.");
         }
         catch (VerificationFailedException ex)
         {

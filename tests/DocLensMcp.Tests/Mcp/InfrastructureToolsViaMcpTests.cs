@@ -91,7 +91,7 @@ public class InfrastructureToolsViaMcpTests
         corpusPath.Should().NotContain("\\", "paths go out with forward slashes on every OS");
 
         var indexFile = data["indexFile"]!.Value<string>()!;
-        indexFile.Should().EndWith($"/corpora/{corpusId}/{DataDirectory.IndexFileName(BuildIdentity.Current, PieceSizing.Approximate.Cut)}");
+        indexFile.Should().MatchRegex($"/corpora/{corpusId}/index\\.[0-9a-f]{{12}}\\.db$");
         indexFile.Should().StartWith(wire.Corpus.DataDir.Replace('\\', '/') + "/",
             "the index lives in the corpus's folder of the data directory, never inside the corpus");
 
@@ -108,13 +108,12 @@ public class InfrastructureToolsViaMcpTests
     }
 
     [Fact]
-    public async Task LoadCorpus_WithAnExplicitCorpusId_NamesTheIndexFile()
+    public async Task LoadCorpus_WithAnExplicitCorpusId_NamesTheCorpussFolder()
     {
         using var wire = new Wire();
         var data = await wire.DataAsync("load_corpus", new { corpusPath = wire.Corpus.Root, corpusId = "my-index" });
-        data["corpusId"]!.Value<string>().Should().Be("my-index");
-        data["indexFile"]!.Value<string>().Should().EndWith(
-            $"/corpora/my-index/{DataDirectory.IndexFileName(BuildIdentity.Current, PieceSizing.Approximate.Cut)}");
+        data["corpusId"]!.Value<string>().Should().MatchRegex("^my-index-[0-9a-f]{8}$");
+        data["indexFile"]!.Value<string>().Should().MatchRegex($"/corpora/{data["corpusId"]!.Value<string>()}/index\\.[0-9a-f]{{12}}\\.db$");
     }
 
     [Fact]
@@ -244,6 +243,6 @@ public class InfrastructureToolsViaMcpTests
         counts["sourcesWithWarnings"]!.Value<int>().Should().Be(0);
 
         data["sync"]!["mode"]!.Value<string>().Should().Be("strict");
-        data["schemaVersion"]!.Value<int>().Should().Be(29);
+        data["schemaVersion"]!.Value<int>().Should().Be(30);
     }
 }

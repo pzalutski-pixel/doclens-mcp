@@ -52,7 +52,7 @@ public sealed class CompletenessPolicyTests : IAsyncLifetime
         var meta = _policy.Build(exactOperation: false, verifiedThisQuery: true);
         meta.Completeness.Should().Be(Completeness.BestEffort);
         meta.Reasons.Should().Equal("search results are ranked, not exhaustive",
-            "corpus-wide: 8 pieces have no vector, and none is made: bge-small-en-v1.5-f16.gguf is not downloaded yet; `doclens models` downloads it");
+            $"corpus-wide: 8 pieces have no vector, and none is made: bge-small-en-v1.5-f16.gguf is not downloaded yet; {ModelStore.Fetch} downloads it");
     }
 
     [Fact]

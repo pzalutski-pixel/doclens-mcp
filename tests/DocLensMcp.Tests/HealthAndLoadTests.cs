@@ -40,7 +40,7 @@ public sealed class HealthAndLoadTests : IDisposable
         data["sync"]!["mode"]!.Value<string>().Should().Be("strict");
         data["sync"]!["lastVerifiedAt"]!.Type.Should().Be(JTokenType.Null);
         data["sync"]!["lastReport"]!.Type.Should().Be(JTokenType.Null);
-        data["schemaVersion"]!.Value<int>().Should().Be(29);
+        data["schemaVersion"]!.Value<int>().Should().Be(30);
         data["timeoutSeconds"]!.Value<int>().Should().Be(30);
         data["loadTimeoutSeconds"]!.Value<int>().Should().Be(600, "a load has its own bound");
         data["maxResults"]!.Value<int>().Should().Be(50);
@@ -64,9 +64,7 @@ public sealed class HealthAndLoadTests : IDisposable
         corpus["loaded"]!.Value<bool>().Should().BeTrue();
         corpus["corpusId"]!.Value<string>().Should().MatchRegex("^corpus-[0-9a-f]{8}$");
         corpus["corpusPath"]!.Value<string>().Should().Be(_corpus.Root.Replace('\\', '/'));
-        corpus["indexFile"]!.Value<string>().Should().EndWith(
-            $".build-{DataDirectory.BuildTag(BuildIdentity.Current)}.cut-{ContentHash.Of(PieceSizing.Approximate.Cut)[..12]}.db",
-            "an index is named for the build that made it and the way its pieces are cut");
+        corpus["indexFile"]!.Value<string>().Should().Be(CorpusLocation.Slashes(_corpus.IndexFile()));
         corpus["connector"]!.Value<string>().Should().Be("filesystem");
         AssertFixtureCounts(corpus["counts"]!);
 
@@ -124,12 +122,8 @@ public sealed class HealthAndLoadTests : IDisposable
 
         data["corpusId"]!.Value<string>().Should().MatchRegex("^corpus-[0-9a-f]{8}$");
         data["corpusPath"]!.Value<string>().Should().Be(_corpus.Root.Replace('\\', '/'));
-        data["indexFile"]!.Value<string>().Should().Be(
-            DataDirectory.IndexFile(_corpus.DataDir, data["corpusId"]!.Value<string>()!, BuildIdentity.Current, PieceSizing.Approximate.Cut)
-                .Replace('\\', '/'));
-        data["indexFile"]!.Value<string>().Should().EndWith(
-            $"/corpora/{data["corpusId"]!.Value<string>()}/index.build-{DataDirectory.BuildTag(BuildIdentity.Current)}.cut-"
-            + $"{ContentHash.Of(PieceSizing.Approximate.Cut)[..12]}.db");
+        data["indexFile"]!.Value<string>().Should().Be(CorpusLocation.Slashes(_corpus.IndexFile()));
+        data["indexFile"]!.Value<string>().Should().MatchRegex($"/corpora/{data["corpusId"]!.Value<string>()}/index\\.[0-9a-f]{{12}}\\.db$");
         data["connector"]!.Value<string>().Should().Be("filesystem");
 
         data["sync"]!["sourcesAdded"]!.Value<int>().Should().Be(4);
@@ -140,17 +134,18 @@ public sealed class HealthAndLoadTests : IDisposable
         TestCorpus.ToJObject(envelope)["suggestedNextTools"]!.Values<string>().Should().Equal("map", "health_check");
     }
 
+    /// <summary>A corpusId names the corpus's folder in the data directory, before the hash of the corpus's own folder.</summary>
     [Fact]
-    public async Task ExplicitCorpusId_NamesTheIndexFileInTheDataDirectory()
+    public async Task ExplicitCorpusId_NamesTheCorpussFolderInTheDataDirectory()
     {
         using var service = _corpus.NewTools();
         var data = TestCorpus.Data(await service.LoadCorpusAsync(_corpus.Root, "my-index", CancellationToken.None));
 
-        data["corpusId"]!.Value<string>().Should().Be("my-index");
-        var name = DataDirectory.IndexFileName(BuildIdentity.Current, PieceSizing.Approximate.Cut);
-        data["indexFile"]!.Value<string>().Should().EndWith($"/corpora/my-index/{name}");
-        File.Exists(Path.Combine(DataDirectory.CorpusFolder(_corpus.DataDir, "my-index"), name)).Should()
-            .BeTrue("the index is a real file in the corpus's folder of the data directory");
+        var id = data["corpusId"]!.Value<string>()!;
+        id.Should().Be("my-index" + DataDirectory.CorpusIdFor(_corpus.Root)[^9..]);
+        var file = Path.Combine(DataDirectory.CorpusFolder(_corpus.DataDir, id), Path.GetFileName(_corpus.IndexFile()));
+        data["indexFile"]!.Value<string>().Should().Be(CorpusLocation.Slashes(file));
+        File.Exists(file).Should().BeTrue("the index is a real file in the corpus's folder of the data directory");
         data["indexFile"]!.Value<string>().Should().NotStartWith(_corpus.Root.Replace('\\', '/'),
             "the index never lives inside the corpus it indexes");
     }

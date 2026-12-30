@@ -122,25 +122,6 @@ public class DataDirectoryTests
         id.Length.Should().Be(15, "'corpus' + '-' + 8 hex");
     }
 
-    [Fact]
-    public void CorpusIdFor_CaseFoldingFollowsTheFileSystem()
-    {
-        if (OperatingSystem.IsWindows())
-        {
-            // SHA-256("c:/x/docs") begins fd1e92c9; the slug is always lower-cased.
-            DataDirectory.CorpusIdFor(@"C:\X\Docs").Should().Be("docs-fd1e92c9");
-            DataDirectory.CorpusIdFor(@"c:\x\docs").Should().Be("docs-fd1e92c9",
-                "Windows treats the two casings as the same directory");
-        }
-        else
-        {
-            DataDirectory.CorpusIdFor("/X/Docs").Should().NotBe(DataDirectory.CorpusIdFor("/x/docs"),
-                "POSIX paths are case sensitive, so these are two different corpora");
-            DataDirectory.CorpusIdFor("/X/Docs").Should().MatchRegex("^docs-[0-9a-f]{8}$",
-                "the slug is lower-cased even where the path is not folded");
-        }
-    }
-
     /// <summary>
     /// Containment depends on where a directory is, not how it is spelled, so the check reads through
     /// links. The data directory usually does not exist on a first run, so the nearest existing
@@ -179,27 +160,17 @@ public class DataDirectoryTests
     }
 
     /// <summary>
-    /// An index file is named by the build's tag and .db, so each build keeps its own index, and lies
-    /// in the corpus's own folder under corpora, named by the corpus id, beside its vector caches.
+    /// A corpus's vector caches and its indexes lie in its own folder under corpora, named by the corpus id, so the names
+    /// inside do not repeat it; the model files lie outside every corpus's folder.
     /// </summary>
     [Fact]
-    public void IndexFile_IsTheBuildsTagAndDb_InTheCorpussOwnFolder()
+    public void ACorpussFiles_LieInItsOwnFolder()
     {
         var dir = Path.Combine(Root, "data", "doclens");
-        var tag = DataDirectory.BuildTag("1.0.0/abc");
         var folder = Path.Combine(dir, "corpora", "docs-fd1e92c9");
 
-        tag.Should().MatchRegex("^[0-9a-f]{12}$");
-        DataDirectory.BuildTag("1.0.0/abd").Should().NotBe(tag, "another build is another file");
         DataDirectory.CorpusFolder(dir, "docs-fd1e92c9").Should().Be(folder);
-        var cut = ContentHash.Of("approximate tokens of four characters, at most 400 a piece")[..12];
-        DataDirectory.IndexFile(dir, "docs-fd1e92c9", "1.0.0/abc", PieceSizing.Approximate.Cut)
-            .Should().Be(Path.Combine(folder, $"index.build-{tag}.cut-{cut}.db"), "the folder names the corpus, so the names inside do not repeat its id");
-        DataDirectory.IndexFile(dir, "docs-fd1e92c9", "1.0.0/abc", "the tokens of a model, at most 400 a piece within a window of 512")
-            .Should().NotBe(DataDirectory.IndexFile(dir, "docs-fd1e92c9", "1.0.0/abc", PieceSizing.Approximate.Cut),
-                "pieces cut another way are another file");
-        DataDirectory.VectorCacheFile(dir, "docs-fd1e92c9", "0123456789abcdef").Should().Be(Path.Combine(folder, "vectors-0123456789ab-v1.db"));
-        Path.GetExtension(DataDirectory.IndexFile(dir, "scheduler-0123abcd", "1.0.0/abc", PieceSizing.Approximate.Cut)).Should().Be(".db");
+        DataDirectory.VectorCacheFile(dir, "docs-fd1e92c9", "0123456789abcdef").Should().Be(Path.Combine(folder, "vectors-0123456789ab-v2.db"));
         DataDirectory.ModelsFolder(dir).Should().Be(Path.Combine(dir, "models"), "the model files are shared, outside every corpus's folder");
     }
 }

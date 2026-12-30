@@ -12,7 +12,10 @@ internal sealed class CorpusContextHolder : ICorpusContextProvider
 {
     public OpenedCorpus? Current { get; private set; }
 
-    public string? AutoLoadProblem { get; private set; }
+    /// <summary>Why a load the server made by itself left no corpus open, and what to do; null when none failed.</summary>
+    public DocLensError? Problem { get; private set; }
+
+    public string? AutoLoadProblem => Problem?.Message;
 
     public ICorpusContext Require() => Current ?? throw new CorpusNotLoadedException();
 
@@ -25,6 +28,6 @@ internal sealed class CorpusContextHolder : ICorpusContextProvider
     /// <summary>Puts back the corpus a failed load was replacing, or nothing when none was open.</summary>
     public void Restore(OpenedCorpus? previous) => Current = previous;
 
-    /// <summary>Records why the startup auto-load left no corpus open.</summary>
-    public void Failed(string problem) => AutoLoadProblem = problem;
+    /// <summary>Records why a load the server made by itself left no corpus open.</summary>
+    public void Failed(DocLensError problem) => Problem = problem;
 }

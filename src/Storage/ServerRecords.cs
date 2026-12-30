@@ -12,9 +12,10 @@ internal readonly record struct ProcessStamp(int Pid, long Started);
 
 /// <summary>
 /// What a running server writes about itself in the folder of the corpus it has open: itself, the process that started it
-/// (a pid of 0 when the system did not say), and its build.
+/// (a pid of 0 when the system did not say), its build, and a tag of the settings that say which files of the folder are its
+/// documents.
 /// </summary>
-internal sealed record ServerRecord(ProcessStamp Server, ProcessStamp Parent, string Build);
+internal sealed record ServerRecord(ProcessStamp Server, ProcessStamp Parent, string Build, string Listing);
 
 /// <summary>A request that the server <see cref="Server"/> stop, left beside its record by the server of pid <see cref="By"/>.</summary>
 internal sealed record StopRequest(ProcessStamp Server, int By);
@@ -38,8 +39,8 @@ internal static class ServerRecords
     /// <summary>The most bytes a record or a stop request is read to; both are far smaller.</summary>
     public const int MaxBytes = 4096;
 
-    /// <summary>The longest build a record is read with; a build identity is a version and a module id.</summary>
-    public const int MaxBuildLength = 200;
+    /// <summary>The longest build or tag a record is read with; a build identity is a version and a module id.</summary>
+    public const int MaxTextLength = 200;
 
     public static string RecordFile(string folder, int pid) => Path.Combine(folder, Name(pid, RecordExtension));
 
@@ -82,6 +83,7 @@ internal static class ServerRecords
             writer.WriteNumber("parentPid", record.Parent.Pid);
             writer.WriteNumber("parentStarted", record.Parent.Started);
             writer.WriteString("build", record.Build);
+            writer.WriteString("listing", record.Listing);
         });
 
     /// <summary>The record of <paramref name="pid"/>, or null when there is none or it cannot be read as one of that pid.</summary>
@@ -89,10 +91,9 @@ internal static class ServerRecords
     {
         if (Read(RecordFile(folder, pid)) is not { } json || Stamp(json, "pid", "started") is not { } server || server.Pid != pid
             || Stamp(json, "parentPid", "parentStarted") is not { } parent
-            || !json.TryGetProperty("build", out var build) || build.ValueKind != JsonValueKind.String)
+            || Text(json, "build") is not { } build || Text(json, "listing") is not { } listing)
             return null;
-        var text = build.GetString() ?? "";
-        return new ServerRecord(server, parent, text.Length <= MaxBuildLength ? text : text[..MaxBuildLength]);
+        return new ServerRecord(server, parent, build, listing);
     }
 
     /// <summary>Leaves a stop request beside the record of the server it names.</summary>
@@ -176,6 +177,12 @@ internal static class ServerRecords
             return null;
         }
     }
+
+    /// <summary>A text member, cut to <see cref="MaxTextLength"/>, or null when there is none.</summary>
+    private static string? Text(JsonElement json, string name) =>
+        json.TryGetProperty(name, out var member) && member.ValueKind == JsonValueKind.String && member.GetString() is { } text
+            ? text[..Math.Min(text.Length, MaxTextLength)]
+            : null;
 
     private static ProcessStamp? Stamp(JsonElement json, string pid, string started) =>
         json.TryGetProperty(pid, out var id) && id.TryGetInt32(out var number)

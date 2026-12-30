@@ -3,7 +3,10 @@ using DocLensMcp.Storage;
 
 namespace DocLensMcp.Application;
 
-/// <summary>One batch the worker took: each text's key and what it is embedded from, and what held the others up.</summary>
+/// <summary>
+/// One batch the worker took: each text's key and what it is embedded from, how many others had a vector kept already, and
+/// how many another server embeds.
+/// </summary>
 internal sealed record EmbeddingBatch(IReadOnlyList<(string Key, string Text)> Texts, int FoundKept, int LeasedElsewhere);
 
 /// <summary>
@@ -110,41 +113,31 @@ internal sealed class CorpusVectors : IDisposable
 
     /// <summary>
     /// Takes up to <paramref name="size"/> waiting texts for <paramref name="holder"/> to embed, leasing each until
-    /// <paramref name="until"/> in one immediate transaction of <paramref name="corpus"/>, and passing over those in
-    /// <paramref name="skipped"/> and those another holder's live lease covers. A text another process has embedded meanwhile
-    /// is read from the cache instead. A text whose key is in <paramref name="most"/> goes into a batch of at most that many.
+    /// <paramref name="until"/> (<see cref="VectorCache.Claim"/>), and passing over those in <paramref name="skipped"/> and
+    /// those another server embeds. A text another server has embedded meanwhile takes its vector instead. A text whose key is
+    /// in <paramref name="most"/> goes into a batch of at most that many.
     /// </summary>
     public EmbeddingBatch Choose(ICorpusContext corpus, int size, IReadOnlySet<string> skipped,
         IReadOnlyDictionary<string, int> most, string holder, DateTimeOffset until)
     {
-        var now = Timestamps.Format(_time.GetUtcNow());
-        using var tx = corpus.BeginImmediate();
-        corpus.Embeddings.DeleteExpiredLeases(now);
-        var elsewhere = corpus.Embeddings.LeasedByOthers(Profile!, holder, now);
-        var candidates = _waiting.Where(k => !skipped.Contains(k) && !elsewhere.Contains(k)).Take(size).ToList();
-        var found = Take(candidates);
+        var wanted = _waiting.Where(k => !skipped.Contains(k)).Select(k => (k, most.GetValueOrDefault(k, size))).ToList();
+        var claimed = _cache!.Claim(wanted, holder, Timestamps.Format(_time.GetUtcNow()), Timestamps.Format(until));
+        var found = Hold(claimed.Found);
         var texts = new List<(string Key, string Text)>();
-        var limit = size;
-        foreach (var key in candidates.Where(k => !found.Contains(k)))
+        foreach (var key in claimed.Leased)
         {
-            limit = Math.Min(limit, most.GetValueOrDefault(key, size));
-            if (texts.Count >= limit)
-                break;
-            if (corpus.Embeddings.Input(key) is not { } input)
-                continue;
-            corpus.Embeddings.Lease(Profile!, key, holder, Timestamps.Format(until));
-            texts.Add((key, EmbeddedText.Of(input.Title, input.HeadingPath, input.TableHeader, input.Text)));
+            // A piece another server of the index removed since the last look has no text; the next look drops its key.
+            if (corpus.Embeddings.Input(key) is { } input)
+                texts.Add((key, EmbeddedText.Of(input.Title, input.HeadingPath, input.TableHeader, input.Text)));
         }
-        tx.Commit();
-        return new EmbeddingBatch(texts, found.Count, _waiting.Count(elsewhere.Contains));
+        return new EmbeddingBatch(texts, found.Count, claimed.Elsewhere);
     }
 
     /// <summary>
     /// Keeps what the model made for <paramref name="batch"/> in the cache and the index, and gives its leases back. A
     /// text the model gave nothing usable for waits no longer; one no piece holds any more is kept in the cache alone.
     /// </summary>
-    public void Store(ICorpusContext corpus, EmbeddingBatch batch, IReadOnlyList<float[]?> made,
-        string holder)
+    public void Store(EmbeddingBatch batch, IReadOnlyList<float[]?> made, string holder)
     {
         var kept = new List<(string Key, float[] Vector)>();
         for (var i = 0; i < batch.Texts.Count; i++)
@@ -159,35 +152,31 @@ internal sealed class CorpusVectors : IDisposable
             }
         }
         _cache!.Keep(kept, Timestamps.Format(_time.GetUtcNow()));
-        Release(corpus, batch, holder);
+        Release(batch, holder);
     }
 
     /// <summary>Gives back the leases on <paramref name="batch"/>, whose texts stay waiting.</summary>
-    public void Release(ICorpusContext corpus, EmbeddingBatch batch, string holder)
-    {
-        using var tx = corpus.BeginImmediate();
-        foreach (var (key, _) in batch.Texts)
-            corpus.Embeddings.Release(Profile!, key, holder);
-        tx.Commit();
-    }
+    public void Release(EmbeddingBatch batch, string holder) => _cache!.Release(batch.Texts.Select(t => t.Key).ToList(), holder);
 
     public void Dispose() => _cache?.Dispose();
 
     /// <summary>The vectors the cache keeps for <paramref name="keys"/>, each held in the index; returns the keys found.</summary>
-    private HashSet<string> Take(IReadOnlyCollection<string> keys)
+    private HashSet<string> Take(IReadOnlyCollection<string> keys) =>
+        Hold(keys.Count == 0 ? new Dictionary<string, float[]>() : _cache!.Use(keys, Timestamps.Format(_time.GetUtcNow())));
+
+    /// <summary>Holds vectors read from the cache, whose texts then wait no longer; returns the keys of those held.</summary>
+    private HashSet<string> Hold(IReadOnlyDictionary<string, float[]> kept)
     {
-        var found = new HashSet<string>(StringComparer.Ordinal);
-        if (keys.Count == 0)
-            return found;
-        foreach (var (key, vector) in _cache!.Use(keys, Timestamps.Format(_time.GetUtcNow())))
+        var held = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var (key, vector) in kept)
         {
             if ((_dimensions ??= vector.Length) != vector.Length)
                 continue;
             Hold(key, vector);
             _waiting.Remove(key);
-            found.Add(key);
+            held.Add(key);
         }
-        return found;
+        return held;
     }
 
     private void Hold(string key, float[] vector)

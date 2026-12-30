@@ -188,9 +188,9 @@ internal sealed class EmbeddingWorker
                 {
                     token.ThrowIfCancellationRequested();
                     if (made != null)
-                        corpus.Vectors.Store(corpus, batch, made, _holder);
+                        corpus.Vectors.Store(batch, made, _holder);
                     else
-                        corpus.Vectors.Release(corpus, batch, _holder);
+                        corpus.Vectors.Release(batch, _holder);
                 }
                 if (failed == null)
                 {

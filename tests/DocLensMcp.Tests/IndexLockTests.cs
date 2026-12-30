@@ -16,8 +16,7 @@ public sealed class IndexLockTests : IDisposable
 
     private const string Build = "1.0.0/aaaa";
 
-    private string IndexFile => DataDirectory.IndexFile(DataDirectory.Resolve(_handbook.DataDir),
-        DataDirectory.CorpusIdFor(Path.GetFullPath(_handbook.Root)), Build, PieceSizing.Approximate.Cut);
+    private string IndexFile => _handbook.IndexFile(_handbook.Config with { Build = Build });
 
     /// <summary>
     /// A clock on which time passes only by the short timers made on it: one
