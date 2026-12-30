@@ -22,7 +22,7 @@ public class SearchViaMcpTests : McpTestBase
 
         inner["meta"]!["completeness"]!.Value<string>().Should().Be("best_effort");
         inner["meta"]!["reasons"]!.Values<string>().Should().Equal("search results are ranked, not exhaustive",
-            "corpus-wide: 8 pieces have no vector, and none is made: bge-small-en-v1.5-f16.gguf is not downloaded yet; `doclens models` downloads it");
+            "corpus-wide: 8 pieces have no vector, and none is made: bge-small-en-v1.5-f16.gguf is not downloaded yet; `doclens models` or `npx -y doclens-mcp models` downloads it");
         inner["meta"]!["totalCount"]!.Value<int>().Should().Be(1);
         inner["meta"]!["size"]!["tokens"]!.Value<int>().Should().Be((inner.ToString(Newtonsoft.Json.Formatting.None).Length + 3) / 4,
             "the answer states its own size, one token per four of its characters");

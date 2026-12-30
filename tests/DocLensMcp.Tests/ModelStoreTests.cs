@@ -240,7 +240,7 @@ public sealed class ModelStoreTests : IDisposable
             .Be("tiny.gguf: huggingface.co sent nothing for 60 seconds; downloading again resumes it");
         var report = store.Report(profile);
         (report.State, report.Bytes).Should().Be((ModelStates.Partial, 1000L));
-        report.Problem.Should().Be("a download stopped part way; `doclens models` resumes it");
+        report.Problem.Should().Be("a download stopped part way; `doclens models` or `npx -y doclens-mcp models` resumes it");
     }
 
     /// <summary>A download another process holds is refused rather than shared, and health_check shows it running.</summary>
@@ -304,7 +304,7 @@ public sealed class ModelStoreTests : IDisposable
         var profile = Profile(_file);
 
         store.Report(profile).Should().Be(new ModelReport("local", "tiny", profile.Identity, 384, ModelStates.Missing,
-            Target.Replace('\\', '/'), 0, _file.Length, "tiny.gguf is not downloaded yet; `doclens models` downloads it"));
+            Target.Replace('\\', '/'), 0, _file.Length, "tiny.gguf is not downloaded yet; `doclens models` or `npx -y doclens-mcp models` downloads it"));
         Directory.Exists(Folder).Should().BeFalse();
     }
 
@@ -331,7 +331,7 @@ public sealed class ModelStoreTests : IDisposable
         var open = () => store.OpenAsync(Profile(_file), CancellationToken.None);
 
         (await open.Should().ThrowAsync<ModelUnavailableException>()).Which.Message.Should()
-            .Be("tiny.gguf is not downloaded yet; `doclens models` downloads it");
+            .Be("tiny.gguf is not downloaded yet; `doclens models` or `npx -y doclens-mcp models` downloads it");
         server.Requests.Should().BeEmpty();
     }
 }

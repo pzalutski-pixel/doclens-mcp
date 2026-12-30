@@ -47,7 +47,7 @@ public sealed class SearchTests : IDisposable
         var meta = TestCorpus.Meta(await Search(service, "heartbeats"));
         meta["completeness"]!.Value<string>().Should().Be("best_effort");
         meta["reasons"]!.Values<string>().Should().Equal("search results are ranked, not exhaustive",
-            "corpus-wide: 8 pieces have no vector, and none is made: bge-small-en-v1.5-f16.gguf is not downloaded yet; `doclens models` downloads it");
+            "corpus-wide: 8 pieces have no vector, and none is made: bge-small-en-v1.5-f16.gguf is not downloaded yet; `doclens models` or `npx -y doclens-mcp models` downloads it");
         meta["totalCount"]!.Value<int>().Should().Be(1);
         meta["returned"]!.Value<int>().Should().Be(1);
         TestCorpus.ToJObject(await Search(service, "heartbeats"))["suggestedNextTools"]!.Values<string>()

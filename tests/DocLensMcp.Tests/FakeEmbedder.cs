@@ -11,7 +11,7 @@ internal sealed class FakeEmbedder : IEmbedder
     public const int Dimensions = 8;
 
     /// <summary>What the report says while the model's file is not on disk, as the store says it of a file not downloaded.</summary>
-    public const string NotDownloaded = "fake-embedder.gguf is not downloaded yet; `doclens models` downloads it";
+    public const string NotDownloaded = "fake-embedder.gguf is not downloaded yet; `doclens models` or `npx -y doclens-mcp models` downloads it";
 
     private readonly object _gate = new();
     private readonly List<string> _texts = new();
