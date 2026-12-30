@@ -58,6 +58,7 @@ internal sealed class HtmlFormat : IDocumentFormat
         var path = "";
         var bodyStart = 0;
         var headingStart = -1;
+        var heading = "";
         string? title = null;
         var hasHeadings = false;
 
@@ -89,7 +90,7 @@ internal sealed class HtmlFormat : IDocumentFormat
             if (body.Length == 0 && path.Length == 0)
                 return;   // an empty preamble is not a section
             var start = Math.Min(bodyStart + leading, sb.Length);
-            sections.Add(new Section(path, body, start, start + body.Length) { HeadingStart = headingStart });
+            sections.Add(new Section(path, body, start, start + body.Length) { HeadingStart = headingStart, Heading = heading });
         }
 
         var placer = new HtmlPartPlacer(walked.Parts);
@@ -129,6 +130,7 @@ internal sealed class HtmlFormat : IDocumentFormat
                     path = Section.PathOf(stack.Select(s => s.Title).ToList(), warnings);
                     bodyStart = at + content.Length;
                     headingStart = at;
+                    heading = Section.HeadingLine(block.Level, content);
                     break;
 
                 case HtmlBlockKind.Code:

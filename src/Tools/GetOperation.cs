@@ -19,7 +19,7 @@ internal sealed class GetOperation : ToolOperation
         new
         {
             name = "get",
-            description = "Resolve a key to its content: a source id for the whole document, 'source#Heading / Path' for one section or 'source#Heading / Path@2' for its second piece, as map and search name them, or 'source:120-140' for those lines of the file as written. tableHeader is the header row of the table a piece starts in.",
+            description = "Resolve a key to its content: a source id for the whole document, 'source#Heading / Path' for a section and its subsections or 'source#Heading / Path@2' for its second piece, as map and search name them, or 'source:120-140' for those lines of the file as written. tableHeader is the header row of the table a piece starts in.",
             inputSchema = new
             {
                 type = "object",
@@ -40,16 +40,12 @@ internal sealed class GetOperation : ToolOperation
 
         if (string.IsNullOrWhiteSpace(key))
             return Invalid("key must not be empty");
-        var cap = Math.Clamp(maxChars ?? ContentResolver.DefaultMaxChars, 200, 200_000);
+        var cap = Math.Clamp(maxChars ?? ContentResolver.DefaultMaxChars, CitedText.Least, CitedText.Most);
 
         var resolved = await _content.ResolveAsync(key, cap, budget.Token);
         if (resolved.Error != null)
             return ToolResult.FromError(resolved.Error);
-        // A key that names several sections answers the first, and lines longer than the cap are cut; each says so.
-        var meta = resolved.Shortfall == null
-            ? Completeness.Build(exactOperation: true, verified)
-            : Completeness.ForExactRetrieval(verified, resolved.Shortfall);
         // A resolution carries either an error or data; the error was returned above.
-        return Answer(resolved.Data!, meta, resolved.NextTools);
+        return Answer(resolved.Data!, Completeness.ForExactRetrieval(verified, resolved.LeftOut, resolved.Source), resolved.NextTools);
     }
 }

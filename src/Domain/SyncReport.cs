@@ -26,7 +26,10 @@ internal sealed record SyncReport(
     // What the listing refused to enumerate, one line each, and how many entries the exclude globs
     // removed. They are recorded here because a listing is a value the sync is handed, not connector state.
     IReadOnlyList<string>? ListingWarnings = null,
-    int ExcludedEntries = 0)
+    int ExcludedEntries = 0,
+    // How many files of document types no format reads lie beside the documents, by extension, as an answer
+    // about the whole corpus states it; null when there are none, or no document.
+    string? UnreadTypes = null)
 {
     /// <summary>What this synchronization could not do or did not find; never null.</summary>
     public IReadOnlyList<string> Reasons { get; init; } = Reasons ?? Array.Empty<string>();

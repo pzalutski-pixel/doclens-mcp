@@ -241,6 +241,32 @@ public sealed class McpServerTests : IDisposable
         ErrorOf(response, -32602)["message"]!.Value<string>().Should().Be("Parameter 'arguments' for tool 'map' must be an object");
     }
 
+    /// <summary>
+    /// An argument a tool does not have would change nothing about its answer, so the call is refused, naming it and the
+    /// arguments the tool has; one of another case is another argument.
+    /// </summary>
+    [Theory]
+    [InlineData("search", "{'query':'x','folder':'docs'}", "Unknown parameter 'folder' for tool 'search', which takes query, path, limit, cursor")]
+    [InlineData("get", "{'Key':'a.md'}", "Unknown parameter 'Key' for tool 'get', which takes key, maxChars")]
+    [InlineData("map", "{'':1}", "Unknown parameter '' for tool 'map', which takes path, detail, cursor")]
+    [InlineData("health_check", "{'verbose':true}", "Unknown parameter 'verbose' for tool 'health_check', which takes none")]
+    public async Task ToolsCall_WithAnArgumentTheToolDoesNotHave_IsInvalidParams(string tool, string arguments, string message)
+    {
+        var response = await SendAsync(NoCorpusServer(),
+            $$$"""{"jsonrpc":"2.0","id":10,"method":"tools/call","params":{"name":"{{{tool}}}","arguments":{{{TestCorpus.Compact(arguments)}}}}}""");
+        ErrorOf(response, -32602)["message"]!.Value<string>().Should().Be(message);
+    }
+
+    /// <summary>An argument that is null is an absent one, so it is refused by no name: some clients send every argument they know of.</summary>
+    [Fact]
+    public async Task ToolsCall_WithANullArgumentTheToolDoesNotHave_IsServed()
+    {
+        var response = await SendAsync(NoCorpusServer(),
+            """{"jsonrpc":"2.0","id":11,"method":"tools/call","params":{"name":"health_check","arguments":{"verbose":null}}}""");
+        response!["error"].Should().BeNull();
+        response["result"]!["isError"].Should().BeNull();
+    }
+
     [Fact]
     public async Task ToolsCall_WithAnUnknownTool_IsInvalidParams()
     {

@@ -73,13 +73,14 @@ internal sealed class SearchOperation : ToolOperation
                 "Pass the query and the path of the page it came from.");
         }
 
-        // The page is sized to the answer it is written in, so the reasons the answer carries are asked for first.
-        var reasons = Completeness.Build(exactOperation: false, verified).Reasons;
+        // The page is sized to the answer it is written in, so it asks for the reasons an answer from its documents carries.
+        IReadOnlyList<string> Reasons(IReadOnlyCollection<string> documents) =>
+            Completeness.Build(exactOperation: false, verified, documents: documents).Reasons;
         // A next page is refused only when the corpus's text, and with it the ranking, changed since the cursor was issued.
-        if (await _search.RunAsync(query, words, scope, pageSize, from, reasons, budget.Token) is not { } outcome)
+        if (await _search.RunAsync(query, words, scope, pageSize, from, Reasons, budget.Token) is not { } outcome)
             return Invalid(Cursor.Stale(cursor!), Cursor.StaleHint);
         var meta = Completeness.Build(exactOperation: false, verified, outcome.Total, outcome.Returned, outcome.NextCursor,
-            outcome.Problems);
+            outcome.Problems, documents: outcome.Documents);
         return Answer(outcome.Response, meta, "get", "map");
     }
 }

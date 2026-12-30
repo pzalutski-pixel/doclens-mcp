@@ -8,7 +8,7 @@ namespace DocLensMcp.Storage;
 internal static class CorpusSchema
 {
     /// <summary>The version this build writes; every index stamped otherwise is rebuilt, whichever build stamped it.</summary>
-    public const int Version = 30;
+    public const int Version = 31;
 
     /// <summary>
     /// Every table the schema text declares, in order, read from the schema itself, so the list an opened index is checked
@@ -24,14 +24,15 @@ internal static class CorpusSchema
     /// <summary>
     /// The whole schema: the sources a corpus lists, each with when its file was last saved, how many lines it has and the
     /// status and date it states about itself, why one could not be read and the signal a document failed to parse at; the
-    /// pieces (units) each document is cut into, each with its key's heading path and position, the section it was cut
-    /// from, the whitespace before it in that section, the lines of the file it and its section occupy, the hash of the
-    /// text it is embedded from (empty for a piece with no text), the label of the numbered list item it is a piece of
-    /// (null when it is none) and the header row of the table it goes on with (null when it goes on with none), under a
-    /// number no other piece is ever given, so one read by an earlier statement never names another piece; the full-text
-    /// index over each piece's text, its table header with it, its document's title and its heading path, each a column of
-    /// its own, every word folded to lower case without its diacritics and stemmed by Porter's rules; and that index's
-    /// vocabulary, each stem with the number of pieces holding it.
+    /// pieces (units) each document is cut into, each with its key's heading path and position, the section it was cut from,
+    /// the whitespace before it in that section, the lines of the file it and its section occupy, which of them each line of
+    /// its text came from (null when each is the one after the last), its section's own heading (empty when it has none), the
+    /// hash of the text it is embedded from (empty for a piece with no text), the label of the numbered list item it is a piece
+    /// of (null when it is none) and the header row of the table it goes on with (null when it goes on with none), under a
+    /// number no other piece is ever given, so one read by an earlier statement never names another piece; the full-text index
+    /// over each piece's text, its table header with it, its document's title and its heading path, each a column of its own,
+    /// every word folded to lower case without its diacritics and stemmed by Porter's rules; and that index's vocabulary, each
+    /// stem with the number of pieces holding it.
     /// </summary>
     public const string Statements = """
         CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT);
@@ -67,6 +68,8 @@ internal static class CorpusSchema
             char_end      INTEGER NOT NULL DEFAULT 0,
             first_line    INTEGER,
             last_line     INTEGER,
+            line_map      TEXT,
+            heading       TEXT NOT NULL DEFAULT '',
             section_first INTEGER,
             section_last  INTEGER,
             embed_key     TEXT NOT NULL DEFAULT '',

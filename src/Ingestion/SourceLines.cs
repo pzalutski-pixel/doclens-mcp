@@ -1,3 +1,6 @@
+using System.Globalization;
+using static System.FormattableString;
+
 namespace DocLensMcp.Ingestion;
 
 /// <summary>
@@ -62,5 +65,45 @@ internal sealed class SourceLines
             last = Math.Max(last, _last[line]);
         }
         return last == None ? null : new LineRange(first, last);
+    }
+
+    /// <summary>
+    /// The lines of the file each line of the text from <paramref name="start"/> to <paramref name="end"/> holds text from,
+    /// written for the index to keep beside the range <see cref="Of"/> gives the span, which <see cref="Read"/> reads back:
+    /// <c>12</c>, <c>12-14</c>, <c>0</c> for a line that holds none and <c>?</c> for one that cannot be traced. Null when the
+    /// range says it all: each line of the span is the line of the file after the last, from the range's first on.
+    /// </summary>
+    public string? MapOf(int start, int end)
+    {
+        if (end <= start)
+            return null;
+        var from = _lines.LineOf(start);
+        var lines = Enumerable.Range(from, _lines.LineOf(end - 1) - from + 1)
+            .Select(line => (First: _first[line], Last: _last[line])).ToList();
+        if (Of(start, end) is { } range && !lines.Where((l, i) => l.First != None && l != (range.First + i, range.First + i)).Any())
+            return null;
+        return string.Join(' ', lines.Select(l => l.First == Untraced ? "?"
+            : l.First == l.Last ? Invariant($"{l.First}")
+            : Invariant($"{l.First}-{l.Last}")));
+    }
+
+    /// <summary>
+    /// The lines of the file each of the <paramref name="count"/> lines of a span's text holds text from, first and last, or
+    /// <see cref="None"/> or <see cref="Untraced"/> twice, from the span's range and its map as <see cref="MapOf"/> wrote it.
+    /// </summary>
+    public static IReadOnlyList<(int First, int Last)> Read(LineRange? range, string? map, int count)
+    {
+        if (map == null)
+        {
+            return Enumerable.Range(range?.First ?? 0, count).Select(line => range == null ? (Untraced, Untraced)
+                : line <= range.Last ? (line, line) : (None, None)).ToList();
+        }
+        return map.Split(' ').Select(line =>
+        {
+            if (line == "?")
+                return (Untraced, Untraced);
+            var ends = line.Split('-').Select(n => int.Parse(n, CultureInfo.InvariantCulture)).ToList();
+            return (ends[0], ends[^1]);
+        }).ToList();
     }
 }

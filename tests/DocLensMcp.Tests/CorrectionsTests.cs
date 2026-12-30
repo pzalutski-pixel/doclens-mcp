@@ -18,8 +18,19 @@ public sealed class CorrectionsTests
         Corrections.For("chnks", vocabulary).Should().Equal("chunk");
         // "adteroid" has eight letters: "asteroid" is one edit away, "steroid" two, "asterisk" more.
         Corrections.For("adteroid", vocabulary).Should().Equal("asteroid", "steroid");
-        Corrections.MaxEdits("chnks").Should().Be(1);
-        Corrections.MaxEdits("should").Should().Be(2);
+    }
+
+    /// <summary>
+    /// What is compared is the stem, so its length says how far a correction may be, not the word's: "going" stems as "go",
+    /// which is one edit from "g", "o" and "gt" and too short to be a misspelling of any; "running" stems as "run".
+    /// </summary>
+    [Fact]
+    public void AWordWhoseStemIsShorter_IsCorrectedAsFarAsItsStemAllows()
+    {
+        var vocabulary = Stems(("g", 9), ("o", 9), ("gt", 9), ("goe", 9), ("rune", 1), ("ran", 2), ("rn", 1), ("bin", 9));
+
+        Corrections.For("going", vocabulary).Should().BeEmpty();
+        Corrections.For("running", vocabulary).Should().Equal(new[] { "ran", "rn", "rune" }, "each is one edit from \"run\", and \"bin\" is two");
     }
 
     [Fact]
@@ -47,7 +58,7 @@ public sealed class CorrectionsTests
     public void ACorrection_IsWrittenAsAWordTheIndexStemsToIt()
     {
         // "univers" stemmed again would be "univ": the query asks for "universe", which the index holds as "univers".
-        Corrections.For("unvers", Stems(("univers", 3))).Should().Equal("universe");
+        Corrections.For("unverse", Stems(("univers", 3))).Should().Equal("universe");
     }
 
     [Fact]

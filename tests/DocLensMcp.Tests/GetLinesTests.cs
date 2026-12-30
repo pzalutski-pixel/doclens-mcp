@@ -123,9 +123,10 @@ public sealed class GetLinesTests : IDisposable
         data["truncated"]!.Value<bool>().Should().BeTrue();
         meta["completeness"]!.Value<string>().Should().Be("best_effort");
         meta["reasons"]![0]!.Value<string>().Should().Be(
-            "lines 1-100 of docs/lines.md are longer than maxChars 200; the text stops after line 6; get docs/lines.md:7-100 reads on");
+            "the text is cut at maxChars 200: it stops after line 6; get docs/lines.md:7-100 reads on");
     }
 
+    /// <summary>One line longer than maxChars is given up to it, with no line after it to read on from.</summary>
     [Fact]
     public async Task OneLineLongerThanTheCap_IsItsStart_WithAReason()
     {
@@ -138,8 +139,7 @@ public sealed class GetLinesTests : IDisposable
         (data["lines"]!["first"]!.Value<int>(), data["lines"]!["last"]!.Value<int>()).Should().Be((3, 3));
         data["truncated"]!.Value<bool>().Should().BeTrue();
         TestCorpus.Meta(envelope)["reasons"]![0]!.Value<string>().Should().Be(
-            "lines 3-3 of docs/lines.md are longer than maxChars 200; the text stops inside line 3, after 200 of its characters; "
-            + "a larger maxChars reads more of it");
+            "the text is cut at maxChars 200: it stops inside line 3, leaving out 300 characters; a larger maxChars gives more");
     }
 
     /// <summary>A piece key still answers the piece and a section key the section, beside the line form.</summary>

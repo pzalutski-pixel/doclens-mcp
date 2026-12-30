@@ -10,7 +10,9 @@ namespace DocLensMcp.Application;
 /// hide what it asks for: a source that could not be read or parsed, or that took longer to read than two calls in a
 /// row had, one no format reads, text that
 /// could not be decoded, or a setting that may have left a document out; a ranked answer also says how
-/// many pieces are still waiting for vectors, and why when no vector can be made. A reason that comes
+/// many pieces are still waiting for vectors, and why when no vector can be made, and one about the whole corpus
+/// says how many documents of types no format reads lie beside the ones it holds. What was wrong with reading some
+/// documents counts against an answer whose text comes from them, and against one about the corpus. A reason that comes
 /// from the state of the corpus rather than from the answer's own operation begins with <see cref="CorpusWide"/>.
 /// </summary>
 internal sealed class CompletenessPolicy
@@ -37,15 +39,15 @@ internal sealed class CompletenessPolicy
     /// <summary>The loaded corpus, read on every call because load_corpus can replace it.</summary>
     private ICorpusContext Corpus => _corpus.Require();
 
-    /// <summary>The contract of a tool that answers about the corpus as a whole, such as map or load_corpus.</summary>
-    public ResponseMetadata ForCorpus(bool verified) => Build(exactOperation: true, verified);
+    /// <summary>The contract of a tool that answers about the corpus as a whole, such as load_corpus.</summary>
+    public ResponseMetadata ForCorpus(bool verified) => Build(exactOperation: true, verified, wholeCorpus: true);
 
     /// <summary>
     /// health_check's contract: it states every configuration warning, not only those that shape the
     /// corpus, and it is never complete because it never verifies.
     /// </summary>
     public ResponseMetadata ForHealthCheck() =>
-        Assemble(Stated(_config.ConfigWarnings), exactOperation: true, verifiedThisQuery: false);
+        Assemble(Stated(_config.ConfigWarnings), exactOperation: true, verifiedThisQuery: false, wholeCorpus: true);
 
     /// <summary>
     /// The contract when no corpus is loaded, such as health_check before load_corpus. When the
@@ -66,24 +68,27 @@ internal sealed class CompletenessPolicy
     }
 
     /// <summary>
-    /// The contract of a tool whose retrieval is exact but whose answer is qualified anyway, such as get
-    /// answering the first of several sections a key names. The caller's reason leads, the corpus's
-    /// follow, and it is never complete.
+    /// The contract of get, whose answer comes from the document <paramref name="source"/> and is exact, but may still leave
+    /// out part of what its key names: <paramref name="leftOut"/>, one reason each, leads, the corpus's reasons follow, and
+    /// with any of them it is not complete.
     /// </summary>
-    public ResponseMetadata ForExactRetrieval(bool verifiedThisQuery, string reason)
+    public ResponseMetadata ForExactRetrieval(bool verifiedThisQuery, IReadOnlyList<string> leftOut, string source)
     {
-        var built = Build(exactOperation: true, verifiedThisQuery);
-        return built with { Completeness = Completeness.BestEffort, Reasons = built.Reasons.Prepend(reason).ToArray() };
+        var built = Build(exactOperation: true, verifiedThisQuery, documents: new[] { source });
+        return leftOut.Count == 0 ? built
+            : built with { Completeness = Completeness.BestEffort, Reasons = leftOut.Concat(built.Reasons).ToArray() };
     }
 
     /// <summary>
     /// The contract of an answer, with the totals of a paged one and, for a ranked one, what limited its ranking as the
-    /// ranking found it, stated after the reason every ranked answer gives.
+    /// ranking found it, stated after the reason every ranked answer gives; <paramref name="wholeCorpus"/> for one that says
+    /// what the corpus holds, and <paramref name="documents"/>, by id, for one whose text comes from those alone.
     /// </summary>
     public ResponseMetadata Build(bool exactOperation, bool verifiedThisQuery, int? totalCount = null, int? returned = null,
-        string? nextCursor = null, IReadOnlyList<string>? rankingProblems = null) =>
-        Assemble(Stated(_config.CorpusConfigWarnings), exactOperation, verifiedThisQuery, totalCount, returned, nextCursor,
-            rankingProblems);
+        string? nextCursor = null, IReadOnlyList<string>? rankingProblems = null, bool wholeCorpus = false,
+        IReadOnlyCollection<string>? documents = null) =>
+        Assemble(Stated(_config.CorpusConfigWarnings), exactOperation, verifiedThisQuery, wholeCorpus, totalCount, returned, nextCursor,
+            rankingProblems, documents);
 
     /// <summary>
     /// Configuration warnings as reasons. A warning about a setting that decides which files are
@@ -96,8 +101,9 @@ internal sealed class CompletenessPolicy
         return warnings.Select(w => shaping.Contains(w) ? CorpusWide + w : w);
     }
 
-    private ResponseMetadata Assemble(IEnumerable<string> configWarnings, bool exactOperation, bool verifiedThisQuery,
-        int? totalCount = null, int? returned = null, string? nextCursor = null, IReadOnlyList<string>? rankingProblems = null)
+    private ResponseMetadata Assemble(IEnumerable<string> configWarnings, bool exactOperation, bool verifiedThisQuery, bool wholeCorpus,
+        int? totalCount = null, int? returned = null, string? nextCursor = null, IReadOnlyList<string>? rankingProblems = null,
+        IReadOnlyCollection<string>? documents = null)
     {
         var reasons = new List<string>();
 
@@ -127,6 +133,8 @@ internal sealed class CompletenessPolicy
         {
             reasons.AddRange(report.ListingWarnings.Select(w => CorpusWide + w));
             reasons.AddRange(report.Reasons.Select(r => CorpusWide + r));
+            if (wholeCorpus && report.UnreadTypes is { } types)
+                reasons.Add(CorpusWide + types);
         }
 
         // An unreadable source still answers with its last good read, which may be stale, so it is named.
@@ -144,21 +152,17 @@ internal sealed class CompletenessPolicy
         if (outOfTime.Count > 0)
             reasons.Add(CorpusWide + OutOfTimeSources(outOfTime));
 
-        // A source of a content type with no format holds no sections, so every answer may miss what it
-        // says, until a format exists for it or the include globs stop matching it.
-        var unreadable = Corpus.Sources.CountWithContentTypeNotIn(_formats.ContentTypes);
-        if (unreadable > 0)
-            reasons.Add(CorpusWide + (unreadable == 1
-            ? "1 source has an unsupported content type and holds no sections"
-            : $"{unreadable} sources have unsupported content types and hold no sections"));
-
-        // Text that could not be decoded or parsed (a bad byte, a NUL, an unclosed comment, malformed
-        // front matter) may hide what was asked about; each source counts once.
-        var misread = Corpus.Sources.CountWithFormatWarnings(_formats.ContentTypes);
-        if (misread > 0)
-            reasons.Add(CorpusWide + (misread == 1
-            ? "1 source has format warnings: part of its text could not be decoded or parsed as written"
-            : $"{misread} sources have format warnings: part of their text could not be decoded or parsed as written"));
+        // A source of a content type with no format holds no sections, until a format exists for it or the include globs
+        // stop matching it. Text that could not be decoded or parsed (a bad byte, a NUL, an unclosed comment, malformed front
+        // matter) is missing from what is read of its source; each source counts once.
+        reasons.AddRange(new[]
+        {
+            Misread(Corpus.Sources.IdsWithContentTypeNotIn(_formats.ContentTypes), documents,
+                "1 source has an unsupported content type and holds no sections", "sources have unsupported content types and hold no sections"),
+            Misread(Corpus.Sources.IdsWithFormatWarnings(_formats.ContentTypes), documents,
+                "1 source has format warnings (part of its text could not be decoded or parsed as written)",
+                "sources have format warnings (part of their text could not be decoded or parsed as written)")
+        }.OfType<string>());
 
         // A ranked answer is ranked over the vectors there are, so the pieces still without one are counted.
         if (!exactOperation && VectorsWaiting() is { } waiting)
@@ -207,6 +211,18 @@ internal sealed class CompletenessPolicy
     private string OutOfTimeSources(IReadOnlyList<string> ids) => ids.Count == 1
         ? $"1 source took longer to read than two calls in a row had; it is read again when it changes, when doclens is upgraded, or with load_corpus force: {Named(ids)}"
         : $"{ids.Count} sources took longer to read than two calls in a row had; each is read again when it changes, when doclens is upgraded, or with load_corpus force: {Named(ids)}";
+
+    /// <summary>
+    /// What is wrong with the sources <paramref name="ids"/>, naming the first five: with those of them the answer's
+    /// <paramref name="documents"/> are, or with all, as a corpus-wide reason, when it comes from the whole corpus. Null
+    /// when it is wrong with none.
+    /// </summary>
+    private string? Misread(IReadOnlyList<string> ids, IReadOnlyCollection<string>? documents, string one, string many)
+    {
+        var told = documents == null ? ids : ids.Where(documents.Contains).ToList();
+        return told.Count == 0 ? null
+            : $"{(documents == null ? CorpusWide : "")}{(told.Count == 1 ? one : $"{told.Count} {many}")}: {Named(told)}";
+    }
 
     private string Named(IReadOnlyList<string> ids)
     {

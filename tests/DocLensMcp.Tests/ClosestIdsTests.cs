@@ -20,7 +20,7 @@ public sealed class ClosestIdsTests : IDisposable
         foreach (var file in new[]
                  {
                      "docs/design/map.md", "docs/design/search.md", "guides/map.md", "guides/maps.md", "guides/map.txt", "runbooks/staging.md",
-                     "adr/0001-storage.md", "a.md", "b.md"
+                     "adr/0001-storage.md", "a.md", "b.md", "issue #12.md"
                  })
         {
             _corpus.WriteSource(file, "# Note\n\nThe apple.\n");
@@ -71,6 +71,8 @@ public sealed class ClosestIdsTests : IDisposable
     [InlineData(@"doc\runbook", "runbooks")]
     [InlineData("guides/staging.md", "runbooks/staging.md")]
     [InlineData("docs/design/../search", "docs/design/search.md")]
+    [InlineData("runbooks/stagin.md#Note / Map", "runbooks/staging.md")]
+    [InlineData("issue #21.md", "issue #12.md")]
     [InlineData("nowhere", "")]
     public async Task APathTheCorpusDoesNotHold_IsAnsweredWithTheClosestFoldersAndDocuments(string path, string closest)
     {

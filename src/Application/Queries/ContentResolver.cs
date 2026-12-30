@@ -5,15 +5,18 @@ using DocLensMcp.Storage;
 namespace DocLensMcp.Application.Queries;
 
 /// <summary>
-/// One resolved key: the answer body or an error, the tools to call next, and, when the answer is not
-/// all the key names, why: the key names several sections and the answer is the first, or the lines it
-/// names are longer than the cap.
+/// One resolved key: the answer body or an error, the tools to call next, and what the answer leaves out of what the key
+/// names, one reason each: the other sections when the key names several, and the rest of a text longer than the cap; with
+/// the id of the document it comes from, empty for an error.
 /// </summary>
-internal sealed record ResolvedContent(object? Data, string[] NextTools, DocLensError? Error, string? Shortfall = null);
+internal sealed record ResolvedContent(object? Data, string[] NextTools, DocLensError? Error, IReadOnlyList<string> LeftOut, string Source)
+{
+    public static ResolvedContent Failed(DocLensError error) => new(null, Array.Empty<string>(), error, Array.Empty<string>(), "");
+}
 
 /// <summary>
 /// Resolves a key to its content: a source id to the whole document; a source id with #heading path
-/// to that section, its pieces joined as the document joins them; a heading path with @position to
+/// to that section and the sections under its heading, as the document has them; a heading path with @position to
 /// that piece; and a source id with :first-last to those lines of its file as written. The source id is the first that
 /// names a document of the key's readings, so a path may hold a # as a heading may: a line key that names
 /// no document is read whole as a source id, since a file's name may itself end in a colon and a number,
@@ -38,127 +41,108 @@ internal sealed class ContentResolver
 
     public async Task<ResolvedContent> ResolveAsync(string key, int cap, CancellationToken cancellationToken)
     {
-        SourceKey parsed;
-        SourceRow? source;
-        try
+        const string Ids = "Source ids are forward-slash paths relative to the corpus root, as listed by map.";
+        if (KeyedSource.Find(key, Corpus) is not var (parsed, source))
         {
-            (parsed, source) = Read(key);
+            try
+            {
+                var missing = SourceKey.Parse(key).SourceId;
+                return Failed(ErrorCodes.SourceNotFound, $"No source '{QuotedText.Of(missing)}' in the corpus", Ids,
+                    ClosestIds.To(missing, Corpus.Sources.Ids(), Corpus.Keys));
+            }
+            catch (ArgumentException ex)
+            {
+                // An id the corpus could not hold is a bad argument, not a missing source.
+                return Failed(ErrorCodes.InvalidParameter, ex.Message, Ids);
+            }
         }
-        catch (ArgumentException ex)
-        {
-            // An id the corpus could not hold is a bad argument, not a missing source.
-            return Failed(ErrorCodes.InvalidParameter, ex.Message,
-                "Source ids are forward-slash paths relative to the corpus root, as listed by map.");
-        }
-        if (source == null)
-            return Failed(ErrorCodes.SourceNotFound, $"No source '{QuotedText.Of(parsed.SourceId)}' in the corpus",
-                "Source ids are forward-slash paths relative to the corpus root, as listed by map.",
-                ClosestIds.To(parsed.SourceId, Corpus.Sources.Ids(), Corpus.Keys));
         if (parsed.Lines is { } lines)
             return await LineReader.ReadAsync(_corpus.Current ?? throw new CorpusNotLoadedException(), source, lines, cap, cancellationToken);
 
-        var units = Corpus.Units.InSource(source.Id);
+        var sections = DocumentSection.Of(Corpus.Units.InSource(source.Id));
         if (parsed.HeadingPath == null)
-            return WholeDocument(source, units, cap);
+            return WholeDocument(source, sections, cap);
         if (parsed.Position is { } position)
         {
-            if (OnePiece(source, units, parsed.HeadingPath, position, cap) is { } piece)
+            if (OnePiece(source, sections, parsed.HeadingPath, position, cap) is { } piece)
                 return piece;
-            if (HeadingMatcher.Match(units, parsed.Fragment!).Count > 0)
-                return OneSection(source, units, parsed.Fragment!, parsed, cap);
-            if (HeadingMatcher.Match(units, parsed.HeadingPath).Count > 0)
-                return NotFound($"No piece @{position} under the heading '{QuotedText.Of(parsed.HeadingPath)}' in {QuotedText.Of(parsed.SourceId)}", units);
+            if (HeadingMatcher.Match(sections, parsed.Fragment!).Count > 0)
+                return OneSection(source, sections, parsed.Fragment!, parsed, cap);
+            if (HeadingMatcher.Match(sections, parsed.HeadingPath).Count > 0)
+            {
+                return NotFound($"No piece @{position} under the heading '{QuotedText.Of(parsed.HeadingPath)}' in "
+                    + QuotedText.Of(parsed.SourceId), sections);
+            }
         }
-        return OneSection(source, units, parsed.HeadingPath, parsed, cap);
+        return OneSection(source, sections, parsed.HeadingPath, parsed, cap);
     }
 
-    /// <summary>
-    /// The first reading of <paramref name="key"/> whose source id names a document, with that document; or, when
-    /// none does, the key as <see cref="SourceKey.Parse"/> reads it, whose source id the missing source is reported by. A
-    /// source id written as a full path inside the corpus is read as its relative id.
-    /// </summary>
-    private (SourceKey Key, SourceRow? Source) Read(string key)
+    private ResolvedContent WholeDocument(SourceRow source, IReadOnlyList<DocumentSection> sections, int cap)
     {
-        var keys = Corpus.Keys;
-        foreach (var reading in SourceKey.Readings(key, keys.Relativize))
-        {
-            if (Corpus.Sources.Find(reading.SourceId) is { } source)
-                return (reading, source);
-        }
-        return (SourceKey.Parse(key), null);
-    }
-
-    /// <summary>A section's text: its pieces, each after the whitespace that separated it from the one before.</summary>
-    private static string Joined(IEnumerable<UnitRow> pieces) => string.Concat(pieces.Select(p => p.Joint + p.Text));
-
-    private ResolvedContent WholeDocument(SourceRow source, IReadOnlyList<UnitRow> units, int cap)
-    {
-        // Reassembled the way the normalized source reads: a heading with an empty
-        // body contributes its heading line alone, so blank-line runs never double up.
-        var sections = units.GroupBy(u => u.SectionOrdinal).Select(g => g.ToList()).ToList();
-        var whole = string.Join("\n\n", sections.Select(section =>
-        {
-            var path = section.First().HeadingPath;
-            var body = Joined(section);
-            return path.Length == 0 ? body
-                : body.Length == 0 ? HeadingMatcher.HeadingLine(path)
-                : $"{HeadingMatcher.HeadingLine(path)}\n\n{body}";
-        }));
-        var (text, truncated) = Capped(whole, cap);
-        var data = new GetDocumentResponse(
-            Corpus.Keys.SourceId(source.Id), source.Title, source.Version, DocumentFacts.Of(source),
+        var id = Corpus.Keys.SourceId(source.Id);
+        var cut = CitedText.Of(sections, headed: true).Cut(cap, id, source.Lines);
+        var data = new GetDocumentResponse(id, source.Title, source.Version, DocumentFacts.Of(source),
             SourceMetadataJson.Parse(source.Metadata),
-            sections.Select(s => new DocumentSectionView(s[0].HeadingPath, s[0].SectionLines, s.Count, Joined(s).Length)).ToList(),
-            text, truncated, FailureOf(source));
-        return new ResolvedContent(data, new[] { "search", "map" }, null);
+            sections.Select(s => new DocumentSectionView(s.Path, s.Lines, s.Pieces.Count, s.Chars)).ToList(),
+            cut.Text, cut.Shortfall != null, FailureOf(source));
+        return new ResolvedContent(data, new[] { "search", "map" }, null, LeftOut(null, cut), source.Id);
     }
 
     /// <summary>The piece at <paramref name="position"/> under the heading the key names, or null when there is none.</summary>
-    private ResolvedContent? OnePiece(SourceRow source, IReadOnlyList<UnitRow> units, string heading, int position, int cap)
+    private ResolvedContent? OnePiece(SourceRow source, IReadOnlyList<DocumentSection> sections, string heading, int position, int cap)
     {
-        var matches = HeadingMatcher.Match(units, heading);
-        var paths = matches.Select(m => m.HeadingPath).Distinct(StringComparer.Ordinal).ToList();
-        if (paths.Count == 0 || matches.FirstOrDefault(m => m.HeadingPath == paths[0] && m.Position == position) is not { } piece)
+        var matches = HeadingMatcher.Match(sections, heading);
+        var paths = matches.Select(s => s.Path).Distinct(StringComparer.Ordinal).ToList();
+        if (matches.Where(s => s.Path == paths[0]).SelectMany(s => s.Pieces).FirstOrDefault(p => p.Position == position) is not { } piece)
             return null;
         // A trailing segment several heading paths share names none of them alone: the first is shown, and the answer says so.
+        var id = Corpus.Keys.SourceId(source.Id);
         var ambiguity = paths.Count > 1
-            ? $"the heading '{QuotedText.Of(heading)}' names {paths.Count} heading paths of {Corpus.Keys.SourceId(source.Id)}; the piece under the first of them is shown"
+            ? $"the heading '{QuotedText.Of(heading)}' names {paths.Count} heading paths of {id}; the piece under the first of them is shown"
             : null;
-        var (text, truncated) = Capped(piece.Text, cap);
-        var data = new GetPieceResponse(
-            Corpus.Keys.SourceId(source.Id), Corpus.Keys.PieceKey(source.Id, piece.HeadingPath, piece.Position), piece.HeadingPath,
-            piece.Lines, DocumentFacts.Of(source), piece.TableHeader, text, truncated, paths.Count > 1 ? paths : null);
-        return new ResolvedContent(data, new[] { "search", "get" }, null, ambiguity);
+        var text = CitedText.Of(piece);
+        var cut = text.Cut(cap, id, text.End(source.Lines));
+        var data = new GetPieceResponse(id, Corpus.Keys.PieceKey(source.Id, piece.HeadingPath, piece.Position), piece.HeadingPath,
+            Given(piece.Lines, cut), DocumentFacts.Of(source), piece.TableHeader, cut.Text, cut.Shortfall != null, paths.Count > 1 ? paths : null);
+        return new ResolvedContent(data, new[] { "search", "get" }, null, LeftOut(ambiguity, cut), source.Id);
     }
 
-    private ResolvedContent OneSection(SourceRow source, IReadOnlyList<UnitRow> units, string heading, SourceKey parsed, int cap)
+    private ResolvedContent OneSection(SourceRow source, IReadOnlyList<DocumentSection> sections, string heading, SourceKey parsed, int cap)
     {
-        var matches = HeadingMatcher.Match(units, heading);
+        var matches = HeadingMatcher.Match(sections, heading);
         if (matches.Count == 0)
-            return NotFound($"No heading '{QuotedText.Of(heading)}' in {QuotedText.Of(parsed.SourceId)}", units);
-        // A path several sections share (two headed alike, or a trailing segment of two paths) names none of
-        // them alone: the first is shown, each path is listed once, and the answer says so.
-        var sections = matches.GroupBy(m => m.SectionOrdinal).Select(g => g.ToList()).ToList();
-        var section = sections[0];
-        var ambiguity = sections.Count > 1
-            ? $"the heading '{QuotedText.Of(heading)}' names {sections.Count} sections of {Corpus.Keys.SourceId(source.Id)}; the first of them is shown"
+            return NotFound($"No heading '{QuotedText.Of(heading)}' in {QuotedText.Of(parsed.SourceId)}", sections);
+        // A path several sections share (two headed alike, or a trailing segment of two paths) names none of them alone: the
+        // first is shown, and unless the others lie under it the answer lists each path once and says so.
+        var (id, section) = (Corpus.Keys.SourceId(source.Id), matches[0]);
+        var shown = section.WithSubsections(sections);
+        var ambiguity = matches.Except(shown).Any()
+            ? $"the heading '{QuotedText.Of(heading)}' names {matches.Count} sections of {id}; the first of them is shown"
             : null;
-        var (text, truncated) = Capped(Joined(section), cap);
-        var path = section[0].HeadingPath;
-        var data = new GetSectionResponse(
-            Corpus.Keys.SourceId(source.Id), Corpus.Keys.SectionKey(source.Id, path), path, section[0].SectionLines,
-            DocumentFacts.Of(source), section[0].Position, section.Count, text, truncated,
-            sections.Count > 1 ? matches.Select(m => m.HeadingPath).Distinct(StringComparer.Ordinal).ToArray() : null);
-        return new ResolvedContent(data, new[] { "search", "get" }, null, ambiguity);
+        var text = CitedText.Of(shown, headed: false);
+        var cut = text.Cut(cap, id, text.End(source.Lines));
+        var lines = section.Lines is { } own && shown[^1].Lines is { } end ? new LineRange(own.First, end.Last) : null;
+        var data = new GetSectionResponse(id, Corpus.Keys.SectionKey(source.Id, section.Path), section.Path, Given(lines, cut),
+            DocumentFacts.Of(source), section.Pieces[0].Position, section.Pieces.Count, cut.Text, cut.Shortfall != null,
+            ambiguity == null ? null : HeadingMatcher.PathsOf(matches));
+        return new ResolvedContent(data, new[] { "search", "get" }, null, LeftOut(ambiguity, cut), source.Id);
     }
 
-    private ResolvedContent NotFound(string message, IReadOnlyList<UnitRow> units) =>
-        new(null, Array.Empty<string>(), new DocLensError
-        {
-            Code = ErrorCodes.UnitNotFound,
-            Message = message,
-            Context = HeadingsContext.Of(HeadingMatcher.HeadingsOf(units), _maxResults)
-        });
+    /// <summary>
+    /// The lines an answer gives of the <paramref name="lines"/> its key names: all of them, or, of a text that was cut, those
+    /// it reaches.
+    /// </summary>
+    private static LineRange? Given(LineRange? lines, TextCut cut) =>
+        cut.Through is { } through && lines != null ? lines with { Last = through } : lines;
+
+    private static List<string> LeftOut(string? ambiguity, TextCut cut) => new[] { ambiguity, cut.Shortfall }.OfType<string>().ToList();
+
+    private ResolvedContent NotFound(string message, IReadOnlyList<DocumentSection> sections) => ResolvedContent.Failed(new DocLensError
+    {
+        Code = ErrorCodes.UnitNotFound,
+        Message = message,
+        Context = HeadingsContext.Of(HeadingMatcher.PathsOf(sections), _maxResults)
+    });
 
     /// <summary>Why the last sync could not read or parse the source, or null when it could.</summary>
     private static SourceFailureView? FailureOf(SourceRow source)
@@ -169,10 +153,6 @@ internal sealed class ContentResolver
         return new SourceFailureView(stage, exception, message);
     }
 
-    /// <summary>The text whole when it fits in <paramref name="cap"/> characters, or else its first ones, and whether it was cut.</summary>
-    private static (string Text, bool Truncated) Capped(string text, int cap) =>
-        text.Length <= cap ? (text, false) : (text[..cap], true);
-
     private static ResolvedContent Failed(string code, string message, string hint, ClosestContext? closest = null) =>
-        new(null, Array.Empty<string>(), new DocLensError { Code = code, Message = message, Hint = hint, Context = closest });
+        ResolvedContent.Failed(new DocLensError { Code = code, Message = message, Hint = hint, Context = closest });
 }

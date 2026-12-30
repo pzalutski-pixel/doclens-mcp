@@ -201,13 +201,14 @@ internal sealed class UnitRepository : Repository
 
     /// <summary>The columns a piece's place is written to, the parameters that write them, and the assignments that rewrite them.</summary>
     private const string PlaceColumns =
-        "ordinal, section, position, joint, char_start, char_end, first_line, last_line, section_first, section_last, label, table_header";
+        "ordinal, section, position, joint, char_start, char_end, first_line, last_line, line_map, heading, section_first, section_last, "
+        + "label, table_header";
 
-    private const string PlaceValues = "$ord, $sec, $pos, $joint, $cs, $ce, $fl, $ll, $sf, $sl, $label, $theader";
+    private const string PlaceValues = "$ord, $sec, $pos, $joint, $cs, $ce, $fl, $ll, $map, $heading, $sf, $sl, $label, $theader";
 
     private const string PlaceSet = "ordinal = $ord, section = $sec, position = $pos, joint = $joint, char_start = $cs, char_end = $ce, "
-        + "first_line = $fl, last_line = $ll, section_first = $sf, section_last = $sl, label = $label, "
-        + "table_header = $theader";
+        + "first_line = $fl, last_line = $ll, line_map = $map, heading = $heading, section_first = $sf, section_last = $sl, "
+        + "label = $label, table_header = $theader";
 
     /// <summary><paramref name="args"/> with the parameters of <paramref name="place"/> after them.</summary>
     private static (string Name, object? Value)[] Place(UnitPlace place, params (string Name, object? Value)[] args) =>
@@ -215,6 +216,7 @@ internal sealed class UnitRepository : Repository
         {
             ("$ord", place.Ordinal), ("$sec", place.SectionOrdinal), ("$pos", place.Position), ("$joint", place.Joint),
             ("$cs", place.CharStart), ("$ce", place.CharEnd), ("$fl", place.Lines?.First), ("$ll", place.Lines?.Last),
+            ("$map", place.LineMap), ("$heading", place.Heading),
             ("$sf", place.SectionLines?.First), ("$sl", place.SectionLines?.Last), ("$label", place.Label), ("$theader", place.TableHeader)
         }).ToArray();
 

@@ -14,14 +14,22 @@ internal static class JsonRpcParameters
     public static string? ToolName(JsonObject? paramsNode) =>
         paramsNode?["name"] is JsonValue value && value.TryGetValue<string>(out var name) ? name : null;
 
-    /// <summary>The arguments object, which must be an object when present.</summary>
-    public static ToolArguments Arguments(JsonObject? paramsNode, string toolName)
+    /// <summary>
+    /// The arguments object, which must be an object when present and may hold only the arguments the tool
+    /// <paramref name="takes"/>, null for a tool there is none of. One that is null is an absent one, whatever its name.
+    /// </summary>
+    public static ToolArguments Arguments(JsonObject? paramsNode, string toolName, IReadOnlyList<string>? takes)
     {
         JsonObject? arguments = null;
         if (paramsNode?["arguments"] is { } node)
         {
             arguments = node as JsonObject
                 ?? throw new InvalidToolArgumentException($"Parameter 'arguments' for tool '{QuotedText.Of(toolName)}' must be an object");
+            if (takes != null && arguments.FirstOrDefault(a => a.Value != null && !takes.Contains(a.Key)).Key is { } unknown)
+            {
+                throw new InvalidToolArgumentException($"Unknown parameter '{QuotedText.Of(unknown)}' for tool '{toolName}', which takes "
+                    + (takes.Count == 0 ? "none" : string.Join(", ", takes)));
+            }
         }
         return new ToolArguments(arguments, toolName);
     }

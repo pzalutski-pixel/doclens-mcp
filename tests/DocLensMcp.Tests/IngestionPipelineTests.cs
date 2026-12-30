@@ -336,7 +336,7 @@ public sealed class IngestionPipelineTests : IDisposable
         var meta = TestCorpus.Meta(await tools.MapAsync(CancellationToken.None));
         meta["completeness"]!.Value<string>().Should().Be("best_effort");
         meta["reasons"]!.Values<string>().Should().Contain(
-            "corpus-wide: 1 source has an unsupported content type and holds no sections");
+            "corpus-wide: 1 source has an unsupported content type and holds no sections: docs/diagram.svg");
     }
 
     /// <summary>
@@ -383,7 +383,7 @@ public sealed class IngestionPipelineTests : IDisposable
         map["totals"]!["sourcesWithWarnings"]!.Value<int>().Should().Be(1);
 
         TestCorpus.Meta(await service.MapAsync(CancellationToken.None))["reasons"]!.Values<string>()
-            .Should().Equal("corpus-wide: 1 source has format warnings: part of its text could not be decoded or parsed as written");
+            .Should().Equal("corpus-wide: 1 source has format warnings (part of its text could not be decoded or parsed as written): notes/page.html");
     }
 
     /// <summary>

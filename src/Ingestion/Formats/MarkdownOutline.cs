@@ -15,6 +15,7 @@ internal sealed class MarkdownOutline
     private int _bodyLine;
     private int _headingStart = -1;
     private string _path = "";
+    private string _heading = "";
     private int _refusals;
     private int _flushedTo;
 
@@ -64,6 +65,7 @@ internal sealed class MarkdownOutline
             _open.RemoveAt(_open.Count - 1);
         _open.Add((level, heading));
         _path = Section.PathOf(_open.Select(s => s.Title).ToList(), _warnings);
+        _heading = Section.HeadingLine(level, heading);
         _headingStart = _lines.Start(first);
         _bodyLine = last + 1;
         return true;
@@ -81,7 +83,7 @@ internal sealed class MarkdownOutline
             to--;
         if (from == to && _path.Length == 0)
             return; // an empty preamble is not a section
-        Sections.Add(new Section(_path, text[from..to], from, to) { HeadingStart = _headingStart });
+        Sections.Add(new Section(_path, text[from..to], from, to) { HeadingStart = _headingStart, Heading = _heading });
         _flushedTo = end;
     }
 

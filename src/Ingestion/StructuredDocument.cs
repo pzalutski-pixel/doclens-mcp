@@ -62,6 +62,15 @@ internal sealed record Section(string HeadingPath, string Text, int CharStart, i
     public int HeadingStart { get; init; } = -1;
 
     /// <summary>
+    /// The section's own heading as <see cref="HeadingLine"/> writes it, which says its level; empty for a section with no
+    /// heading.
+    /// </summary>
+    public string Heading { get; init; } = "";
+
+    /// <summary>A heading of <paramref name="level"/> as Markdown writes it on one line: <c>## Retries</c>.</summary>
+    public static string HeadingLine(int level, string title) => $"{new string('#', level)} {title.Replace('\n', ' ')}".TrimEnd();
+
+    /// <summary>
     /// The one section of a text with no headings: everything from <paramref name="from"/> to
     /// <paramref name="to"/>, blank lines at either end left out, or none when that is empty.
     /// </summary>

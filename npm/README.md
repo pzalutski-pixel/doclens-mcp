@@ -92,7 +92,7 @@ rendered from the published `tools/list` schemas.
 | `map` | Read | Overview of the corpus in about 4,000 tokens: every document with its headings if they fit, else every document, else its folders. |
 | `search` | Read | Search the corpus by words, spelling (misspellings corrected) and meaning: up to 8 passages, each piece whole and verbatim, then one-line pointers to more, which get reads by key. |
 | `load_corpus` | Write | Open or create the index for a corpus and synchronize it. |
-| `get` | Read | Resolve a key to its content: a source id for the whole document, 'source#Heading / Path' for one section or 'source#Heading / Path@2' for its second piece, as map and search name them, or 'source:120-140' for those lines of the file as written. |
+| `get` | Read | Resolve a key to its content: a source id for the whole document, 'source#Heading / Path' for a section and its subsections or 'source#Heading / Path@2' for its second piece, as map and search name them, or 'source:120-140' for those lines of the file as written. |
 | `health_check` | Read | Server and corpus status: counts, sync mode and last verification, the formats this build reads, the schema version, and the embedding model and reranker with the state of each file. |
 
 <!-- npm-tools:end -->

@@ -14,6 +14,8 @@ public sealed class CompletenessTests : IDisposable
     private static async Task<JToken> MapMeta(TestTools service) =>
         TestCorpus.Meta(await service.MapAsync(CancellationToken.None));
 
+    private static IEnumerable<string?> Reasons(ToolResult answer) => TestCorpus.Meta(answer)["reasons"]!.Values<string>();
+
     [Fact]
     public async Task AnUntouchedCorpus_IsCompleteWithNoReasons()
     {
@@ -30,8 +32,8 @@ public sealed class CompletenessTests : IDisposable
     }
 
     /// <summary>
-    /// Text a format could not read as written counts against every answer, since any answer may be
-    /// missing what it held, and the reason says it is corpus-wide and counts each source once.
+    /// Text a format could not read as written counts against an answer about the corpus, and the reason says it is
+    /// corpus-wide, counts each source once and names them.
     /// </summary>
     [Fact]
     public async Task TwoSourcesWithFormatWarnings_StayCorpusWide_AndPluralizeTheReason()
@@ -45,7 +47,41 @@ public sealed class CompletenessTests : IDisposable
         map["data"]!["totals"]!["sourcesWithWarnings"]!.Value<int>().Should().Be(2);
         map["meta"]!["completeness"]!.Value<string>().Should().Be("best_effort");
         map["meta"]!["reasons"]!.Values<string>().Should().Equal(
-            "corpus-wide: 2 sources have format warnings: part of their text could not be decoded or parsed as written");
+            "corpus-wide: 2 sources have format warnings (part of their text could not be decoded or parsed as written): docs/bad-one.md, docs/bad-two.md");
+    }
+
+    /// <summary>
+    /// What is wrong with a document's text counts against an answer whose text comes from it, by a piece, a section, its
+    /// lines or a passage, and against no other: an answer from a sound document is complete beside an unsound one.
+    /// </summary>
+    [Fact]
+    public async Task ADocumentWithAFormatWarning_IsToldOfWhereTheAnswerComesFromIt_AndNowhereElse()
+    {
+        using var service = await _corpus.LoadedAsync();
+        _corpus.WriteSource("docs/bad.md", "---\ntitle: Bad\n\n# Bad\n\nThe quokka's front matter never closes.\n");
+        const string Told = "1 source has format warnings (part of its text could not be decoded or parsed as written): docs/bad.md";
+
+        foreach (var key in new[] { "docs/bad.md", "docs/bad.md#Bad", "docs/bad.md#Bad@1", "docs/bad.md:4-6" })
+            Reasons(await service.GetAsync(key, null, CancellationToken.None)).Should().Equal(new[] { Told }, $"{key} is of that document");
+        Reasons(await service.SearchAsync("quokka", null, null, CancellationToken.None)).Should().Contain(Told);
+
+        Reasons(await service.GetAsync("docs/workers.md", null, CancellationToken.None)).Should().BeEmpty();
+        Reasons(await service.SearchAsync("heartbeats", null, null, CancellationToken.None)).Should().NotContain(r => r!.Contains("bad.md", StringComparison.Ordinal));
+    }
+
+    /// <summary>A page tells of a document whose piece it shows, though another page of the same search holds the rest.</summary>
+    [Fact]
+    public async Task APageOfASearch_TellsOfTheDocumentsItShows()
+    {
+        _corpus.WriteSource("docs/bad.md", "---\ntitle: Bad\n\n# Bad\n\nA quokka.\n");
+        _corpus.WriteSource("docs/good.md", "# Quokka\n\nThe quokka, a quokka and one more quokka.\n");
+        using var service = await _corpus.LoadedAsync();
+
+        var first = await service.SearchAsync("quokka", 1, null, CancellationToken.None);
+        TestCorpus.Data(first)["passages"]!.Single()["key"]!.Value<string>().Should().StartWith("docs/good.md");
+        Reasons(first).Should().NotContain(r => r!.Contains("bad.md", StringComparison.Ordinal));
+        Reasons(await service.SearchAsync("quokka", 1, TestCorpus.Meta(first)["nextCursor"]!.Value<string>(), CancellationToken.None))
+            .Should().Contain(r => r!.EndsWith(": docs/bad.md", StringComparison.Ordinal));
     }
 
     [Fact]

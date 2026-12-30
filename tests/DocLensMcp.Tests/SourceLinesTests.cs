@@ -147,6 +147,27 @@ public sealed class SourceLinesTests
             .Should().Equal(("One\ntwo\n\nFour.", null, null));
     }
 
+    /// <summary>
+    /// The index keeps, beside a piece's range, which line each line of its text came from, unless each is the one after the
+    /// last: a run of blank lines collapsed, a paragraph that spans lines, a line the format wrote itself (a fence, the bullet
+    /// of an empty item) and text that cannot be traced all come back as they were.
+    /// </summary>
+    [Theory]
+    [InlineData("One.\nTwo.\n\nThree.\n", null, "1 2 3 4")]
+    [InlineData("One.\n\n\n\nTwo.\nThree.\n", "1 0 5 6", "1 0 5 6")]
+    [InlineData("<p>One <b>two\nthree</b></p>\n<ul><li>Four</li>\n<li></li></ul>", "1 2 0 3 0 0", "1 2 0 3 0 0")]
+    [InlineData("<p>One.</p>\n\n\n<pre>two\nthree</pre>", null, "1 2 3 4 5 0")]
+    [InlineData("<p>One.</p>\n<p>Two&#10;three.</p>\n<p>Four.</p>", "1 0 ? ? 0 3", "1 0 -1 -1 0 3")]
+    public void WhichLineEachLineCameFrom_IsReadBackAsItWasWritten(string file, string? map, string lines)
+    {
+        var document = file[0] == '<' ? new HtmlFormat().Parse(file) : new MarkdownFormat().Parse(file);
+        var piece = Cut(document).Should().ContainSingle().Which;
+
+        piece.Place.LineMap.Should().Be(map);
+        SourceLines.Read(piece.Place.Lines, piece.Place.LineMap, piece.Text.Split('\n').Length).Select(l => l.First)
+            .Should().Equal(lines.Split(' ').Select(n => int.Parse(n, System.Globalization.CultureInfo.InvariantCulture)));
+    }
+
     [Fact]
     public void Html_APageNotParsed_IsItsOwnTextLineForLine()
     {

@@ -27,6 +27,12 @@ internal sealed class ToolRegistry
 
     public IReadOnlyList<ToolDefinition> Definitions { get; }
 
+    /// <summary>The names of the arguments the named tool takes, as its schema declares them; null for a tool there is none of.</summary>
+    public IReadOnlyList<string>? ArgumentsOf(string name) => !_byName.TryGetValue(name, out var operation) ? null
+        : JsonSerializer.SerializeToNode(operation.Definition.Schema, Json.WireOptions)?["inputSchema"]?["properties"] is JsonObject properties
+            ? properties.Select(p => p.Key).ToList()
+            : Array.Empty<string>();
+
     /// <summary>The <c>tools/list</c> result body, identical in both protocol eras.</summary>
     public JsonObject ToolsListResult() => new()
     {

@@ -1,4 +1,3 @@
-using System.Text;
 using DocLensMcp.Contracts;
 using DocLensMcp.Ingestion;
 using static System.FormattableString;
@@ -8,8 +7,7 @@ namespace DocLensMcp.Application.Queries;
 /// <summary>
 /// Lines of a document as its file holds them now: read through the corpus's connector and decoded by its format as a
 /// sync decodes it, and numbered as <see cref="FileLines"/> numbers them. The lines asked for come back as written, joined
-/// by line feeds, up to the file's last line and at most a cap of characters: whole lines while they fit, or the start of
-/// the first when it alone does not, with a reason that says where the text stops.
+/// by line feeds, up to the file's last line and at most a cap of characters, as <see cref="CitedText.Cut"/> cuts them.
 /// </summary>
 internal static class LineReader
 {
@@ -47,44 +45,14 @@ internal static class LineReader
         if (asked.First > lines.Count)
             return Failed(ErrorCodes.UnitNotFound, Invariant($"{id} has {lines.Count} lines; line {asked.First} is past its end"));
         var last = Math.Min(asked.Last, lines.Count);
-        var (text, through, inside) = Take(lines, asked.First, last, cap);
-        var truncated = inside || through < last;
+        var cut = CitedText.Of(lines, asked with { Last = last }).Cut(cap, id, last);
         // The lines are of the file as it is now, which may have been saved since the document was indexed.
         var facts = DocumentFacts.Of(source with { SignalTime = file.Made is { } saved ? Timestamps.Format(saved) : "" });
-        var data = new GetLinesResponse(id, new LineRange(asked.First, through), lines.Count, facts, text, truncated);
-        var reason = !truncated ? null
-            : Invariant($"lines {asked.First}-{last} of {id} are longer than maxChars {cap}; ")
-              + (inside
-                  ? Invariant($"the text stops inside line {through}, after {text.Length} of its characters; a larger maxChars reads more of it")
-                  : Invariant($"the text stops after line {through}; get {id}:{through + 1}-{last} reads on"));
-        return new ResolvedContent(data, new[] { "search", "get" }, null, reason);
-    }
-
-    /// <summary>
-    /// Lines <paramref name="first"/> to <paramref name="last"/> joined by line feeds, at most <paramref name="cap"/>
-    /// characters of them, the last line the text reaches, and whether it stops inside that line: whole lines while
-    /// they fit, or, when the first alone does not, its start, never splitting a surrogate pair.
-    /// </summary>
-    public static (string Text, int Through, bool Inside) Take(IReadOnlyList<string> lines, int first, int last, int cap)
-    {
-        var text = new StringBuilder();
-        var through = first - 1;
-        for (var line = first; line <= last; line++)
-        {
-            var separator = line > first ? 1 : 0;
-            if (text.Length + separator + lines[line - 1].Length > cap)
-                break;
-            if (separator > 0)
-                text.Append('\n');
-            text.Append(lines[line - 1]);
-            through = line;
-        }
-        if (through >= first)
-            return (text.ToString(), through, false);
-        var whole = lines[first - 1];
-        return (whole[..(char.IsHighSurrogate(whole[cap - 1]) ? cap - 1 : cap)], first, true);
+        var data = new GetLinesResponse(id, new LineRange(asked.First, cut.Through ?? last), lines.Count, facts, cut.Text, cut.Shortfall != null);
+        return new ResolvedContent(data, new[] { "search", "get" }, null,
+            cut.Shortfall == null ? Array.Empty<string>() : new[] { cut.Shortfall }, source.Id);
     }
 
     private static ResolvedContent Failed(string code, string message) =>
-        new(null, Array.Empty<string>(), new DocLensError { Code = code, Message = message, Hint = Hint });
+        ResolvedContent.Failed(new DocLensError { Code = code, Message = message, Hint = Hint });
 }

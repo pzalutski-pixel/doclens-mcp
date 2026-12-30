@@ -53,7 +53,7 @@ internal sealed class ToolCallDispatcher
         using var budget = new CallBudget(loads ? _loadTimeout : _timeout, _loadTimeout, _time);
         try
         {
-            var arguments = JsonRpcParameters.Arguments(paramsNode, name);
+            var arguments = JsonRpcParameters.Arguments(paramsNode, name, _registry.ArgumentsOf(name));
 
             budget.Token.ThrowIfCancellationRequested();
 

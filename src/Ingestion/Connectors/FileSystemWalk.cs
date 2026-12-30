@@ -29,8 +29,14 @@ internal sealed class FileSystemWalk
     private readonly ILog _log;
     private readonly List<string> _warnings = new();
 
-    /// <summary>The files no include glob claims, by id, while the walk has found no document; null once it has.</summary>
-    private List<string>? _unclaimed;
+    /// <summary>
+    /// The files no include glob claims, by id: every one until the walk finds a document, then those of a document type no
+    /// format reads.
+    /// </summary>
+    private readonly List<string> _unclaimed = new();
+
+    /// <summary>Whether the walk has found a document.</summary>
+    private bool _found;
 
     public FileSystemWalk(string root, ConnectorSettings settings)
     {
@@ -55,8 +61,8 @@ internal sealed class FileSystemWalk
 
     /// <summary>
     /// The files the last walk left out because no include glob claims them, counted by extension, in lower case with its dot
-    /// or empty for none, the most common first; none when the walk found a document. A file the exclude globs claim is not
-    /// counted, since the include globs alone do not decide it.
+    /// or empty for none, the most common first: all of them when it found no document, else those of a document type no
+    /// format reads. A file the exclude globs claim is not counted, since the include globs alone do not decide it.
     /// </summary>
     public IReadOnlyList<(string Extension, int Files)> LeftOut { get; private set; } = Array.Empty<(string, int)>();
 
@@ -66,7 +72,8 @@ internal sealed class FileSystemWalk
         _warnings.Clear();
         Incomplete = false;
         Excluded = 0;
-        _unclaimed = new List<string>();
+        _unclaimed.Clear();
+        _found = false;
         // The corpus is its root: a root that is gone verifies nothing, and the call fails saying so.
         if (!Directory.Exists(_root))
             throw new DirectoryNotFoundException($"the corpus root {_root} does not exist");
@@ -77,7 +84,7 @@ internal sealed class FileSystemWalk
             ? StringComparer.OrdinalIgnoreCase
             : StringComparer.Ordinal) { _realRoot };
         var found = Walk(new DirectoryInfo(_root), _realRoot, visited, cancellationToken, isRoot: true);
-        LeftOut = (_unclaimed ?? new List<string>()).Where(id => !GlobMatcher.MatchesAny(_settings.ExcludeGlobs, id))
+        LeftOut = _unclaimed.Where(id => (!_found || DocumentExtensions.IsUnread(id)) && !GlobMatcher.MatchesAny(_settings.ExcludeGlobs, id))
             .GroupBy(id => Path.GetExtension(id).ToLowerInvariant(), StringComparer.Ordinal)
             .Select(files => (Extension: files.Key, Files: files.Count()))
             .OrderByDescending(e => e.Files).ThenBy(e => e.Extension, StringComparer.Ordinal).ToList();
@@ -136,13 +143,14 @@ internal sealed class FileSystemWalk
         {
             cancellationToken.ThrowIfCancellationRequested();
             var file = entry.FullName;
-            // A file no include glob claims is not a document, and is told of only when nothing is. A file
-            // the include list claims and the exclude list takes back is a document the user chose to
-            // leave out, and those are counted.
+            // A file no include glob claims is not a document of the corpus, and is told of when it is one of a type no
+            // format reads, or when nothing is one. A file the include list claims and the exclude list takes back is a
+            // document the user chose to leave out, and those are counted.
             var id = ToSourceId(file);
             if (!GlobMatcher.MatchesAny(_settings.IncludeGlobs, id))
             {
-                _unclaimed?.Add(id);
+                if (!_found || DocumentExtensions.IsUnread(id))
+                    _unclaimed.Add(id);
                 continue;
             }
             if (GlobMatcher.MatchesAny(_settings.ExcludeGlobs, id))
@@ -159,7 +167,7 @@ internal sealed class FileSystemWalk
             if (IsTooLarge(file, version))
                 continue;
             entries.Add(new ListedFile(file, version));
-            _unclaimed = null;
+            _found = true;
         }
 
         foreach (var directory in listed.OfType<DirectoryInfo>())

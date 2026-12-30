@@ -53,8 +53,8 @@ internal sealed class PieceCutter
                 positions[section.HeadingPath] = position;
                 var joint = previous < 0 ? "" : text[previous..start];
                 pieces.Add(new Piece(section.HeadingPath, text[start..end],
-                    new UnitPlace(pieces.Count, ordinal, position, joint, start, end, document.Lines?.Of(start, end), sectionLines,
-                        ItemLabels.Of(text, blocks, start, end), tableHeader)));
+                    new UnitPlace(pieces.Count, ordinal, position, joint, start, end, document.Lines?.Of(start, end),
+                        document.Lines?.MapOf(start, end), section.Heading, sectionLines, ItemLabels.Of(text, blocks, start, end), tableHeader)));
                 previous = end;
             }
         }
