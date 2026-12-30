@@ -4,7 +4,7 @@ using FluentAssertions;
 namespace DocLensMcp.Tests;
 
 // A baseline holds each configuration's quality metrics per kind of search, for each way its pieces were cut and
-// embedded. A run holds up when no metric falls below the baseline of its own setup by more than 0.005, and is not
+// embedded. A run holds up when no metric falls below the baseline of its own setup by more than 0.005, or one search with a model, and is not
 // compared with another setup's; latency and memory are reported and never compared.
 public sealed class EvalBaselineTests
 {
@@ -55,6 +55,20 @@ public sealed class EvalBaselineTests
 
         _baseline.RegressionsIn(atTheEdge).Should().BeEmpty("0.005 below is within the tolerance");
         _baseline.RegressionsIn(pastTheEdge).Should().Equal("keyword overall recall@8: 0.4949, baseline 0.5000");
+    }
+
+    /// <summary>
+    /// With an embedding model a run on another processor may place one piece otherwise, so a metric over four searches may
+    /// fall by a quarter, one search's worth, and no further; without a model it may not.
+    /// </summary>
+    [Fact]
+    public void WithAModel_AMetricMayFallByOneSearch_AndNoFurther()
+    {
+        var baseline = EvalBaseline.Of(Report(Score(0.75), setup: _small));
+
+        baseline.RegressionsIn(Report(Score(0.5), setup: _small)).Should().BeEmpty();
+        baseline.RegressionsIn(Report(Score(0.49), setup: _small)).Should().Equal("keyword overall recall@8: 0.4900, baseline 0.7500");
+        EvalBaseline.Of(Report(Score(0.75))).RegressionsIn(Report(Score(0.5))).Should().Equal("keyword overall recall@8: 0.5000, baseline 0.7500");
     }
 
     [Fact]

@@ -37,7 +37,11 @@ internal sealed class SourceKeyFormatter
     public string SectionKey(string sourceId, string headingPath) =>
         new SourceKey(SourceId(sourceId), headingPath).Format();
 
-    /// <summary>Accepts an absolute path inside the corpus as well as the relative id; one this machine cannot form is inside no corpus.</summary>
+    /// <summary>
+    /// Accepts an absolute path inside the corpus as well as the relative id. A path outside it is given back as written, as is
+    /// one on another drive, where <c>/docs</c> stands when the server was started on another drive than the corpus's, and one
+    /// this machine cannot form.
+    /// </summary>
     public string Relativize(string id)
     {
         if (_corpusPath == null || !Path.IsPathRooted(id))
@@ -45,7 +49,7 @@ internal sealed class SourceKeyFormatter
         try
         {
             var rel = Path.GetRelativePath(_corpusPath, id).Replace('\\', '/');
-            return rel.StartsWith("..", StringComparison.Ordinal) ? id : rel;
+            return rel.StartsWith("..", StringComparison.Ordinal) || Path.IsPathRooted(rel) ? id : rel;
         }
         catch (Exception ex) when (ex is ArgumentException or PathTooLongException)
         {

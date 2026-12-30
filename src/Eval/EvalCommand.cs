@@ -166,12 +166,14 @@ internal sealed class EvalCommand
     /// <summary>One line, ended as every line the command writes is, with a line feed alone on every platform.</summary>
     private static Task Line(TextWriter writer, string text) => writer.WriteAsync(text + "\n");
 
+    /// <summary>How far a metric may fall, as the command says it.</summary>
+    private static readonly string _allowed = Invariant($"{EvalBaseline.Tolerance} (or one search, with a model)");
+
     private static string BaselineLines(string file, IReadOnlyList<string> compared, IReadOnlyList<string> regressions) =>
         compared.Count == 0
             ? $"\nbaseline {file}: no configuration run here is in it, so nothing was compared\n"
             : regressions.Count == 0
-                ? Invariant($"\nbaseline {file}: held for {string.Join(", ", compared)}, ")
-                    + Invariant($"every quality metric within {EvalBaseline.Tolerance} of it\n")
-                : Invariant($"\nbaseline {file}: {regressions.Count} below it by more than {EvalBaseline.Tolerance}\n")
+                ? $"\nbaseline {file}: held for {string.Join(", ", compared)}, every quality metric within {_allowed} of it\n"
+                : Invariant($"\nbaseline {file}: {regressions.Count} below it by more than {_allowed}\n")
                     + string.Concat(regressions.Select(r => $"  {r}\n"));
 }

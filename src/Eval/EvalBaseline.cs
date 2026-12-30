@@ -19,8 +19,16 @@ internal sealed record BaselineSetup(PieceSetup Setup, IReadOnlyDictionary<strin
 /// </summary>
 internal sealed record EvalBaseline(string Fixture, IReadOnlyList<BaselineSetup> Setups)
 {
-    /// <summary>How far a metric may fall below its baseline before the eval fails.</summary>
+    /// <summary>How far a metric may fall below its baseline before the eval fails, with no model.</summary>
     public const double Tolerance = 0.005;
+
+    /// <summary>
+    /// How far a metric over <paramref name="searches"/> may fall under <paramref name="setup"/>. Without a model a run is the
+    /// same on every machine. A model's vectors differ in their last digits from one processor to another, which can move a
+    /// piece past the edge of a page, so with one a metric may fall by as much as one search counts for.
+    /// </summary>
+    private static double Allowed(PieceSetup setup, int searches) =>
+        setup.Model == null ? Tolerance : Math.Max(Tolerance, 1.0 / searches);
 
     /// <summary>Room for the rounding a written baseline carries, far below anything a metric can move by.</summary>
     private const double Rounding = 1e-9;
@@ -145,8 +153,8 @@ internal sealed record EvalBaseline(string Fixture, IReadOnlyList<BaselineSetup>
         report.Configurations.Where(c => Held(c) != null).Select(c => c.Name).ToList();
 
     /// <summary>
-    /// Each quality metric of <paramref name="report"/> that fell below this baseline by more than
-    /// <see cref="Tolerance"/>, and each kind the baseline holds that the report does not, over the configurations
+    /// Each quality metric of <paramref name="report"/> that fell further below this baseline than is
+    /// <see cref="Allowed"/>, and each kind the baseline holds that the report does not, over the configurations
     /// both hold for one setup, one line each; empty when the report holds up. A configuration measured at another page
     /// size cannot be compared, which stops the eval.
     /// </summary>
@@ -171,7 +179,7 @@ internal sealed record EvalBaseline(string Fixture, IReadOnlyList<BaselineSetup>
                 foreach (var (metric, value) in score.Quality)
                 {
                     var floor = expected.Kinds[kind][metric];
-                    if (floor - value > Tolerance + Rounding)
+                    if (floor - value > Allowed(actual.Setup, score.Searches) + Rounding)
                         regressions.Add(Invariant($"{name} {kind} {metric}: {value:F4}, baseline {floor:F4}"));
                 }
             }

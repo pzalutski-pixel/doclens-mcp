@@ -125,7 +125,7 @@ public sealed class EvalCommandTests : IDisposable
 
         var held = await Eval(_fixture.FixtureDir, "--baseline", file);
         held.Exit.Should().Be(EvalCommand.Passed, held.Error);
-        Lines(held.Output)[^1].Should().Be($"baseline {file}: held for keyword, fuzzy, every quality metric within 0.005 of it");
+        Lines(held.Output)[^1].Should().Be($"baseline {file}: held for keyword, fuzzy, every quality metric within 0.005 (or one search, with a model) of it");
         var setup = TestCorpus.ParseJson(File.ReadAllText(file))["setups"]!.Should().ContainSingle().Subject;
         setup["cut"]!.Value<string>().Should().Be(PlainCut);
         setup["model"]!.Type.Should().Be(JTokenType.Null);

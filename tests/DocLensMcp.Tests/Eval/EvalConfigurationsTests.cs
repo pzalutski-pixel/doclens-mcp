@@ -93,7 +93,7 @@ public sealed class EvalConfigurationsTests : IDisposable
         exit.Should().Be(EvalCommand.Passed, error);
         output.Split('\n', StringSplitOptions.RemoveEmptyEntries)[^2..].Should().Equal(
             $"hybrid: skipped, {EvalCommandTests.NoEmbeddingModel}",
-            $"baseline {baseline}: held for fuzzy, every quality metric within 0.005 of it");
+            $"baseline {baseline}: held for fuzzy, every quality metric within 0.005 (or one search, with a model) of it");
     }
 
     [Theory]

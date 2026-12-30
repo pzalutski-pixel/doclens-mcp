@@ -259,6 +259,23 @@ public sealed class FileSystemConnectorTests : IDisposable
             claimed.Should().Contain(false, "the folder holds a file the glob leaves in");
     }
 
+    /// <summary>
+    /// A path that starts with a slash is read from the corpus on every drive: Windows takes it as a path on the drive the
+    /// server was started on, which may not be the corpus's.
+    /// </summary>
+    [Fact]
+    public void ASlashFirst_IsReadFromTheCorpus_WhateverDriveTheServerWasStartedOn()
+    {
+        if (!OperatingSystem.IsWindows())
+            return;
+        var other = Environment.CurrentDirectory[0] is 'Q' or 'q' ? "R" : "Q";
+        var keys = new SourceKeyFormatter(absolutePaths: false, $@"{other}:\corpus", local: true);
+
+        Scope.Of("/docs/a", keys.Relativize).Should().Be(new Scope("docs/a"));
+        Scope.Of("/", keys.Relativize).Should().Be(Scope.Corpus);
+        Scope.Of($@"{other}:\corpus\docs\a", keys.Relativize).Should().Be(new Scope("docs/a"));
+    }
+
     /// <summary>health_check says how many entries the exclude list took out of the corpus.</summary>
     [Fact]
     public async Task HealthCheck_ReportsHowManyEntriesTheExcludeListTookOut()

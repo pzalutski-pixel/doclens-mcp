@@ -341,7 +341,8 @@ doclens eval eval/fixtures/scheduler --baseline eval/baselines/scheduler.json
 doclens eval eval/fixtures/handbook --corpus examples/handbook --only keyword,fuzzy
 ```
 
-`--baseline <file>` fails the run when a quality metric falls more than 0.005 below the baseline, and
+`--baseline <file>` fails the run when a quality metric falls more than 0.005 below the baseline, or,
+with a model, whose vectors differ a little between processors, by more than one search counts for.
 `--write-baseline <file>` writes one. A baseline records how its pieces were cut and embedded, and a run
 is compared only with scores of its own setup; when the file has none, nothing is compared and the exit
 code is 3. `--configurations <file>` adds named configurations, each a set of `DOCLENS_*` settings, so
