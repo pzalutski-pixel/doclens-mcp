@@ -80,7 +80,10 @@ public sealed class DamagedIndexTests : IDisposable
 
     private string Rebuilt => $"Warning: index: {CorpusLocation.Slashes(_handbook.IndexFile())} cannot be used and is built again from the documents: ";
 
-    /// <summary>A load finds the index damaged: it answers as a healthy index does, one warning names the file, and the next load finds it whole.</summary>
+    /// <summary>
+    /// A load finds the index damaged: it answers as a healthy index does, one warning names the file, and the next load
+    /// finds it whole.
+    /// </summary>
     [Theory]
     [InlineData("its header")]
     [InlineData("its first tables")]
@@ -129,7 +132,10 @@ public sealed class DamagedIndexTests : IDisposable
         log.Lines.Where(l => l.StartsWith("Warning: ", StringComparison.Ordinal)).Should().ContainSingle().Which.Should().StartWith(Rebuilt);
     }
 
-    /// <summary>A server that builds a damaged index again does no harm to another that has it open: both answer as before, from the one file.</summary>
+    /// <summary>
+    /// A server that builds a damaged index again does no harm to another that has it open: both answer as before, from the
+    /// one file.
+    /// </summary>
     [Fact]
     public async Task ADamagedIndexAnotherServerHasOpen_IsBuiltAgain_AndTheOtherAnswersOn()
     {
@@ -204,7 +210,10 @@ public sealed class DamagedIndexTests : IDisposable
         (await ops.CallToolAsync("load_corpus", new { corpusPath = _handbook.Root }))["success"]!.Value<bool>().Should().BeTrue();
     }
 
-    /// <summary>A damaged vector cache is emptied and made again where it lies, beside a server that has it open: its texts are embedded again, and both servers keep every vector.</summary>
+    /// <summary>
+    /// A damaged vector cache is emptied and made again where it lies, beside a server that has it open: its texts are
+    /// embedded again, and both servers keep every vector.
+    /// </summary>
     [Fact]
     public async Task ADamagedVectorCache_IsMadeAgain_BesideAServerThatHasItOpen()
     {
@@ -229,7 +238,8 @@ public sealed class DamagedIndexTests : IDisposable
         TestCorpus.Data(await tools.LoadCorpusAsync(_handbook.Root, null, CancellationToken.None));
         await tools.Composed.Embeddings.SettledAsync(CancellationToken.None).WaitAsync(bound);
 
-        log.Lines.Should().ContainSingle(l => l.StartsWith("Warning: vectors: ", StringComparison.Ordinal) && l.Contains("it is made again", StringComparison.Ordinal));
+        log.Lines.Should().ContainSingle(l => l.StartsWith("Warning: ", StringComparison.Ordinal)).Which.Should()
+            .StartWith($"Warning: vectors: {CorpusLocation.Slashes(cache)} could not be used").And.Contain("it is made again");
         second.Texts.Should().HaveCount(embedder.Texts.Count);
         foreach (var server in new[] { first, tools })
         {

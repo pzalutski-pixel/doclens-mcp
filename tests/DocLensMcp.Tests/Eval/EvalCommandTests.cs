@@ -22,7 +22,7 @@ public sealed class EvalCommandTests : IDisposable
 
     /// <summary>Why a configuration that needs the default embedding model is skipped here.</summary>
     internal const string NoEmbeddingModel =
-        "its vector list needs the embedding model: bge-small-en-v1.5-f16.gguf is not downloaded yet; `doclens models` or `npx -y doclens-mcp models` downloads it";
+        $"its vector list needs the embedding model: bge-small-en-v1.5-f16.gguf is not downloaded yet; {ModelStore.Fetch} downloads it";
 
     /// <summary>How pieces are cut when no model is there to count tokens.</summary>
     private const string PlainCut = "approximate tokens of four characters, at most 400 a piece";

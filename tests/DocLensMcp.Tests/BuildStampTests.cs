@@ -65,7 +65,8 @@ public sealed class BuildStampTests : IDisposable
         {
             TestCorpus.Data(await before.LoadCorpusAsync(_handbook.Root, null, CancellationToken.None));
             Sections(before, "guide/readme.md").Should().Equal(new[] { "" }, "the older parser read no heading in it");
-            before.Store.SetMeta("identity", before.Store.GetMeta("identity")!.Replace(BuildIdentity.Current, "0.9.0/an-older-build", StringComparison.Ordinal));
+            var identity = before.Store.GetMeta("identity")!;
+            before.Store.SetMeta("identity", identity.Replace(BuildIdentity.Current, "0.9.0/an-older-build", StringComparison.Ordinal));
         }
 
         var log = new FakeLog();

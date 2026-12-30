@@ -149,7 +149,10 @@ internal sealed class ServerGuard : IDisposable
         Release();
     }
 
-    /// <summary>What this server, which lists the files <paramref name="listing"/> says, does about the record of <paramref name="pid"/> in its corpus's folder.</summary>
+    /// <summary>
+    /// What this server, which lists the files <paramref name="listing"/> says, does about the record of
+    /// <paramref name="pid"/> in its corpus's folder.
+    /// </summary>
     private void Meet(string folder, int pid, ProcessStamp self, string listing)
     {
         if (ServerRecords.ReadRecord(folder, pid) is not { } other)

@@ -4,7 +4,10 @@ using static DocLensMcp.Storage.VectorCacheStore;
 
 namespace DocLensMcp.Storage;
 
-/// <summary>What <see cref="VectorCache.Claim"/> found and leased: the vectors kept already, the texts now this holder's to embed, and how many are another's.</summary>
+/// <summary>
+/// What <see cref="VectorCache.Claim"/> found and leased: the vectors kept already, the texts now this holder's to embed, and
+/// how many are another's.
+/// </summary>
 internal sealed record Claimed(IReadOnlyDictionary<string, float[]> Found, IReadOnlyList<string> Leased, int Elsewhere);
 
 /// <summary>
@@ -109,7 +112,7 @@ internal sealed class VectorCache : IDisposable
     /// nothing, so the batch is then this server's to embed whoever else does.
     /// </summary>
     public Claimed Claim(IReadOnlyCollection<(string Key, int Most)> wanted, string holder, string now, string until) =>
-        _file.Use("could not lease texts; they are embedded without it", new Claimed(new Dictionary<string, float[]>(), Batch(wanted, _ => true), 0), connection =>
+        _file.Use("could not lease texts; they are embedded all the same", Unshared(wanted), connection =>
         {
             var found = new Dictionary<string, float[]>(StringComparer.Ordinal);
             var elsewhere = 0;
@@ -144,7 +147,14 @@ internal sealed class VectorCache : IDisposable
             return new Claimed(found, batch, elsewhere);
         });
 
-    /// <summary>The first texts of <paramref name="wanted"/> that are <paramref name="free"/>, as many as each of them allows a batch to hold.</summary>
+    /// <summary>The next batch of a server that shares nothing.</summary>
+    private static Claimed Unshared(IReadOnlyCollection<(string Key, int Most)> wanted) =>
+        new(new Dictionary<string, float[]>(), Batch(wanted, _ => true), 0);
+
+    /// <summary>
+    /// The first texts of <paramref name="wanted"/> that are <paramref name="free"/>, as many as each of them allows a batch
+    /// to hold.
+    /// </summary>
     private static List<string> Batch(IReadOnlyCollection<(string Key, int Most)> wanted, Func<string, bool> free)
     {
         var batch = new List<string>();

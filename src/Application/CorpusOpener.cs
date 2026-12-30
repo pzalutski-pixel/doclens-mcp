@@ -33,7 +33,10 @@ internal sealed class CorpusOpener
         _log = log;
     }
 
-    /// <summary>Where the corpus <paramref name="corpusPath"/> names lies, its folder in the data directory named by <paramref name="corpusId"/> when given.</summary>
+    /// <summary>
+    /// Where the corpus <paramref name="corpusPath"/> names lies, its folder in the data directory named by
+    /// <paramref name="corpusId"/> when given.
+    /// </summary>
     public (CorpusLocation? Location, DocLensError? Error) Locate(string corpusPath, string? corpusId)
     {
         if (string.IsNullOrWhiteSpace(corpusPath))
@@ -112,7 +115,7 @@ internal sealed class CorpusOpener
 
     private const string DataFolderHint =
         "Stop any other doclens server of this corpus and load it again. If that does not help, delete the file, or set DOCLENS_DATA_DIR to a "
-        + "folder doclens can write: the index is built again from the documents.";
+        + "folder doclens can write, whose path is short: the index is built again from the documents.";
 
     /// <summary>
     /// Before the corpus's index and vectors open: sweeps the corpus's folder and no other, logging one line for each

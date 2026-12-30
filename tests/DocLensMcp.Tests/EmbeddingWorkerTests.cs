@@ -272,7 +272,8 @@ public sealed class EmbeddingWorkerTests : IDisposable
         var embedders = Enumerable.Range(0, 3).Select(_ => new FakeEmbedder { Gate = new SemaphoreSlim(0) }).ToList();
         var configs = new[]
         {
-            _corpus.Config, _corpus.Config with { ExcludeGlobs = new[] { "docs/**" } }, _corpus.Config with { IncludeGlobs = new[] { "**/*.md" }, ExcludeGlobs = new[] { "notes/n1*" } }
+            _corpus.Config, _corpus.Config with { ExcludeGlobs = new[] { "docs/**" } },
+            _corpus.Config with { IncludeGlobs = new[] { "**/*.md" }, ExcludeGlobs = new[] { "notes/n1*" } }
         };
         var servers = new List<TestTools>();
         try
@@ -326,7 +327,8 @@ public sealed class EmbeddingWorkerTests : IDisposable
             keys = off.Corpus.Embeddings.TextKeys().Select(k => k.Key).Order(StringComparer.Ordinal).ToArray();
         }
         var embedder = new FakeEmbedder();
-        using (var cache = new VectorCache(Path.Combine(_corpus.Folder, DataDirectory.VectorCacheFileName(embedder.Identity)), embedder.Identity, _ => { }))
+        var file = Path.Combine(_corpus.Folder, DataDirectory.VectorCacheFileName(embedder.Identity));
+        using (var cache = new VectorCache(file, embedder.Identity, _ => { }))
         {
             var now = Timestamps.Format(TestCorpus.FixedNow.AddHours(-1));
             cache.Claim(new[] { (keys[0], 8) }, "another server", now, Timestamps.Format(TestCorpus.FixedNow.AddMinutes(-1)));

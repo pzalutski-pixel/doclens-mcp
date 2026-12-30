@@ -15,8 +15,9 @@ internal sealed record SweptFile(string Path, string What);
 ///
 /// Any index but the one this server opens (one of another build of doclens, of pieces cut another way, or of other settings
 /// for which files are documents) goes, with its log, shared memory and lock, once no write has touched it for
-/// <see cref="Unused"/> and the sweep can take its <see cref="IndexLock"/> alone. A vector cache of another format, or of a model profile other than the one configured, goes once unwritten for
-/// <see cref="Unused"/>; the configured profile's cache always stays. The caller logs what was deleted.
+/// <see cref="Unused"/> and the sweep can take its <see cref="IndexLock"/> alone. A vector cache of another format, or of a
+/// model profile other than the one configured, goes once unwritten for <see cref="Unused"/>; the configured profile's cache
+/// always stays. The caller logs what was deleted.
 /// </summary>
 internal static class CorpusFolderSweep
 {

@@ -67,7 +67,7 @@ public sealed class ModelArrivalTests : IDisposable
     [Fact]
     public async Task AModelThatArrivesAndFailsItsCheck_IsNotUsed_TheCheckIsTheReason_AndItIsCheckedOnce()
     {
-        const string Refused = "fake-embedder.gguf does not match its SHA-256 and was deleted; `doclens models` or `npx -y doclens-mcp models` downloads it again";
+        const string Refused = $"fake-embedder.gguf does not match its SHA-256 and was deleted; {ModelStore.Fetch} downloads it again";
         var embedder = new FakeEmbedder(counter: new WordTokenCounter(), loadFailure: new ModelUnavailableException(Refused)) { OnDisk = false };
         var (ops, tools) = await ServeAsync(embedder);
         using var _ = tools;

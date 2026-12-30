@@ -24,7 +24,10 @@ public sealed class IndexIdentityTests : IDisposable
         return TestCorpus.Data(await tools.LoadCorpusAsync(path ?? _handbook.Root, corpusId, CancellationToken.None));
     }
 
-    /// <summary>One set of globs in another order, with spaces, written twice or as the defaults are, is one index; the second server reads nothing again.</summary>
+    /// <summary>
+    /// One set of globs in another order, with spaces, written twice or as the defaults are, is one index; the second server
+    /// reads nothing again.
+    /// </summary>
     [Theory]
     [InlineData("DOCLENS_INCLUDE", "**/*.md,**/*.txt", " **/*.txt , **/*.md,**/*.txt")]
     [InlineData("DOCLENS_EXCLUDE", "memos/**,**/.*/**", "**/.*/**, memos/**")]

@@ -61,7 +61,7 @@ public sealed class EvalConfigurationsTests : IDisposable
             .Should().Equal(new[] { 0.9, 0.9, 0.9, 0.9 }, "keyword search alone, as the keyword configuration scores");
         Names(report, "skipped").Should().Equal("m3");
         report["skipped"]![0]!["why"]!.Value<string>().Should().Be(
-            "it reranks, and needs the reranker: bge-reranker-v2-m3-Q8_0.gguf is not downloaded yet; `doclens models` or `npx -y doclens-mcp models` downloads it");
+            $"it reranks, and needs the reranker: bge-reranker-v2-m3-Q8_0.gguf is not downloaded yet; {ModelStore.Fetch} downloads it");
     }
 
     /// <summary>

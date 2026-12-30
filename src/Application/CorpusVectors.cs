@@ -3,7 +3,10 @@ using DocLensMcp.Storage;
 
 namespace DocLensMcp.Application;
 
-/// <summary>One batch the worker took: each text's key and what it is embedded from, how many others had a vector kept already, and how many another server embeds.</summary>
+/// <summary>
+/// One batch the worker took: each text's key and what it is embedded from, how many others had a vector kept already, and
+/// how many another server embeds.
+/// </summary>
 internal sealed record EmbeddingBatch(IReadOnlyList<(string Key, string Text)> Texts, int FoundKept, int LeasedElsewhere);
 
 /// <summary>
