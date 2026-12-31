@@ -122,9 +122,7 @@ jobs:
             dotnet src/bin/Release/net10.0/doclens.dll eval "$fixture" --corpus "$corpus" --baseline "eval/baselines/$name.json"
           done
 
-      # One package per runtime identifier, each built and published for its
-      # RID by this pack (so it cannot take --no-build: the build above has no
-      # RID), and the DocLensMcp package that names them.
+      # One package, for every platform.
       - name: Pack the NuGet tool
         run: dotnet pack src/DocLensMcp.csproj --configuration Release --no-restore --output ./artifacts
 
@@ -169,9 +167,9 @@ jobs:
 
       # llama.cpp is native code the binary loads from the runtimes folder
       # beside it. The binary that ships fetches the default model itself and
-      # runs it once, and so does the linux-x64 tool installed from the
-      # packages above alone (--source replaces every feed).
-      - name: Load the default embedding model in the linux-x64 binary and tool
+      # runs it once, and so does the tool installed from the package above
+      # alone (--source replaces every feed).
+      - name: Load the default embedding model in the linux-x64 binary and the tool
         shell: bash
         env:
           DOCLENS_DATA_DIR: ${{ runner.temp }}/doclens-data
@@ -208,22 +206,20 @@ jobs:
           path: ./assets/*
           if-no-files-found: error
 
-      # Every package travels: the six RID packages and the one that names them.
-      # There is no .snupkg; each executable carries its PDB embedded.
-      - name: Upload the NuGet packages as a workflow artifact
+      # There is no .snupkg: the package holds doclens.pdb beside doclens.dll.
+      - name: Upload the NuGet package as a workflow artifact
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: nuget-package
           path: ./artifacts/*.nupkg
           if-no-files-found: error
 
-  # The osx-x64 and osx-arm64 archives and tool packages are published on
-  # Linux, where the SDK signs each macOS executable ad hoc with its own
-  # signer, and Apple Silicon runs no arm64 executable without a valid
-  # signature. This job takes the very files the job above made to a Mac:
-  # codesign verifies the executable in both macOS archives and both macOS
-  # tool packages, and the osx-arm64 binary and tool each load the default
-  # model. Nothing is uploaded or pushed until it passes.
+  # The osx-x64 and osx-arm64 archives are published on Linux, where the SDK
+  # signs each macOS executable ad hoc with its own signer, and Apple Silicon
+  # runs no arm64 executable without a valid signature. This job takes the very
+  # files the job above made to a Mac: codesign verifies the executable in both
+  # macOS archives, and the osx-arm64 binary and the .NET tool each load the
+  # default model. Nothing is uploaded or pushed until it passes.
   check-macos:
     needs: build-and-test
     runs-on: macos-latest
@@ -243,7 +239,7 @@ jobs:
           name: release-assets
           path: ./assets
 
-      - name: Download the NuGet packages
+      - name: Download the NuGet package
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: nuget-package
@@ -257,17 +253,13 @@ jobs:
           [ "$(uname -m)" = "arm64" ] || { echo "::error::this check runs on Apple Silicon, which refuses an unsigned arm64 executable; the runner is $(uname -m)"; exit 1; }
           (cd assets && shasum -a 256 -c checksums.txt)
           for OSX_RID in osx-x64 osx-arm64; do
-            mkdir -p "check/$OSX_RID/archive" "check/$OSX_RID/package"
-            tar -xzf "assets/doclens-$VERSION-$OSX_RID.tar.gz" -C "check/$OSX_RID/archive"
-            unzip -q "artifacts/DocLensMcp.$OSX_RID.$VERSION.nupkg" -d "check/$OSX_RID/package"
-            PACKAGED="$(find "check/$OSX_RID/package" -type f -name doclens)"
-            [ -f "$PACKAGED" ] || { echo "::error::DocLensMcp.$OSX_RID.$VERSION.nupkg holds no single doclens executable"; exit 1; }
-            for BIN in "check/$OSX_RID/archive/doclens" "$PACKAGED"; do
-              codesign --verify --verbose=2 "$BIN" || { echo "::error::$BIN carries no valid signature"; exit 1; }
-            done
+            mkdir -p "check/$OSX_RID"
+            tar -xzf "assets/doclens-$VERSION-$OSX_RID.tar.gz" -C "check/$OSX_RID"
+            BIN="check/$OSX_RID/doclens"
+            codesign --verify --verbose=2 "$BIN" || { echo "::error::$BIN carries no valid signature"; exit 1; }
           done
 
-      - name: Load the default embedding model in the osx-arm64 binary and tool
+      - name: Load the default embedding model in the osx-arm64 binary and the tool
         shell: bash
         env:
           DOCLENS_DATA_DIR: ${{ runner.temp }}/doclens-data
@@ -275,7 +267,7 @@ jobs:
           set -euo pipefail
           VERSION="${GITHUB_REF_NAME#v}"
           dotnet tool install DocLensMcp --version "$VERSION" --source ./artifacts --source https://api.nuget.org/v3/index.json --tool-path "$RUNNER_TEMP/tool"
-          for BIN in ./check/osx-arm64/archive/doclens "$RUNNER_TEMP/tool/doclens"; do
+          for BIN in ./check/osx-arm64/doclens "$RUNNER_TEMP/tool/doclens"; do
             "$BIN" models
             out="$("$BIN" models --check 2>&1)" || { echo "$out"; echo "::error::$BIN models --check failed"; exit 1; }
             echo "$out"
@@ -346,21 +338,13 @@ jobs:
 
       # `dotnet nuget push` reads the key only from its --api-key argument. It
       # comes from an environment variable, and the step runs without `set -x`,
-      # so the expanded command line is never echoed. The six RID packages go
-      # first and the DocLensMcp package that names them last, so no install can
-      # resolve a name before the package it names is pushed.
+      # so the expanded command line is never echoed.
       - name: Push to NuGet
         env:
           NUGET_API_KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
         run: |
           set -euo pipefail
           VERSION="${GITHUB_REF_NAME#v}"
-          for RID in win-x64 win-arm64 linux-x64 linux-arm64 osx-x64 osx-arm64; do
-            dotnet nuget push "./artifacts/DocLensMcp.$RID.$VERSION.nupkg" \
-              --api-key "$NUGET_API_KEY" \
-              --source https://api.nuget.org/v3/index.json \
-              --skip-duplicate
-          done
           dotnet nuget push "./artifacts/DocLensMcp.$VERSION.nupkg" \
             --api-key "$NUGET_API_KEY" \
             --source https://api.nuget.org/v3/index.json \

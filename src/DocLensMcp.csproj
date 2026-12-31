@@ -8,7 +8,7 @@
     <PackageId>DocLensMcp</PackageId>
 
     <!-- Package metadata -->
-    <Version>1.1.1</Version>
+    <Version>1.1.2</Version>
     <Authors>Peter Zalutski</Authors>
     <Copyright>Copyright (c) 2026 Peter Zalutski</Copyright>
     <Description>MCP server that lets AI agents find what a project's documents say on a question, however it is worded, and returns the passages as written, cited by file, heading and lines: keyword, fuzzy and local vector search over Markdown, plain text and HTML.</Description>
@@ -18,11 +18,9 @@
     <PackageTags>mcp;mcp-server;documentation;search;semantic-search;hybrid-search;embeddings;sqlite;fts5;markdown;ai;agents</PackageTags>
     <PackageReadmeFile>README.md</PackageReadmeFile>
 
-    <!-- .NET tool packaging. With RuntimeIdentifiers set, `dotnet pack` makes
-         one package per runtime identifier, DocLensMcp.<rid>, holding that RID's
-         publish (the binary and runtimes folder a release archive holds), and
-         the DocLensMcp package that names them, from which `dotnet tool install`
-         takes the one for its machine. -->
+    <!-- .NET tool packaging: one package, DocLensMcp, for every platform. It
+         holds doclens.dll, which runs on the .NET of the SDK that installs it,
+         and llama.cpp and SQLite for each platform in its runtimes folder. -->
     <PackAsTool>true</PackAsTool>
     <ToolCommandName>doclens</ToolCommandName>
 
@@ -31,8 +29,14 @@
          a locked-mode restore refuses a lock file whose RID list is not
          the project's (NU1004). Naming them makes the same lock file valid for
          the RID-less restore CI runs and for each RID-specific publish.
-         BuildAndPackagingTests locks this list against the workflows'. -->
-    <RuntimeIdentifiers>win-x64;win-arm64;linux-x64;linux-arm64;osx-x64;osx-arm64</RuntimeIdentifiers>
+         BuildAndPackagingTests locks this list against the workflows'.
+         A pack that sees the list makes a package per RID, so `dotnet pack`
+         does not see it; the restore it may start does, for the lock file. -->
+    <RuntimeIdentifiers Condition="'$(_IsPacking)' != 'true' or '$(MSBuildIsRestoring)' == 'true'">win-x64;win-arm64;linux-x64;linux-arm64;osx-x64;osx-arm64</RuntimeIdentifiers>
+
+    <!-- The build writes doclens.xml for its own analyzers (Directory.Build.props);
+         nothing references doclens as a library, so no one it ships to reads it. -->
+    <PublishDocumentationFile>false</PublishDocumentationFile>
 
     <!-- Source Link and deterministic builds for supply chain trust
          (Deterministic itself lives in Directory.Build.props). -->
@@ -47,15 +51,14 @@
     How doclens ships as a binary. Every one of these is a property of the
     product, not of a workflow, so `dotnet publish -r <rid>` needs no -p: flags
     and two workflows can never disagree about what they built. The condition is
-    the runtime identifier: `dotnet build` has none, so the test build is
-    untouched by anything here, and `dotnet pack` builds each RID's tool package
-    through these same settings, so a tool package holds a release binary.
+    the runtime identifier: `dotnet build` and `dotnet pack` have none, so the
+    test build and the .NET tool are untouched by anything here.
     BuildAndPackagingTests locks this list.
   -->
   <PropertyGroup Condition="'$(RuntimeIdentifier)' != ''">
-    <!-- One executable to run, with no runtime to install: the release archives,
-         the npm launcher and the tool packages all ship it, with llama.cpp in a
-         runtimes folder beside it (see the Content item below). -->
+    <!-- One executable to run, with no runtime to install: the release archives
+         ship it and the npm launcher downloads it, with llama.cpp in a runtimes
+         folder beside it (see the Content item below). -->
     <PublishSingleFile>true</PublishSingleFile>
     <SelfContained>true</SelfContained>
     <!-- SQLite's native library goes inside the executable, which extracts it
@@ -76,12 +79,9 @@
     <PublishTrimmed>false</PublishTrimmed>
     <!-- Embedded, not portable: the PDB travels inside the executable, so a
          stack trace from a user's machine carries line numbers with no symbol
-         file to fetch. The tool packages hold these executables and the
-         DocLensMcp package holds no code, so no package has a .snupkg. -->
+         file to fetch. The .NET tool does the same with doclens.pdb beside
+         doclens.dll in its package, so there is no .snupkg. -->
     <DebugType>embedded</DebugType>
-    <!-- The build writes doclens.xml for its own analyzers (Directory.Build.props);
-         nothing references doclens as a library, so no one it ships to reads it. -->
-    <PublishDocumentationFile>false</PublishDocumentationFile>
   </PropertyGroup>
 
   <ItemGroup>
@@ -111,8 +111,8 @@
     and Linux x64): the files of the RID being built, or of every RID when
     there is none. LLamaSharp loads them from the application's own directory, not from the
     folder a single-file executable extracts its natives to, so they stay out
-    of the bundle and ship beside the executable. They never go into a package
-    as content files: a tool package carries its RID's in its publish layout.
+    of the bundle and ship beside the executable. They never go into the package
+    as content files: the .NET tool carries them in its publish layout.
     $(PkgLLamaSharp_Backend_Cpu) is the package's folder, defined by
     GeneratePathProperty on its reference.
   -->

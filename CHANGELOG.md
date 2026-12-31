@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.2] - 2026-12-30
+
+### Changed
+
+- **The .NET tool is one NuGet package, `DocLensMcp`, for every platform.** Versions 1.1.0 and 1.1.1
+  were seven: one for each platform and one that named them. It runs on .NET 10, which comes with the
+  SDK that installs it.
+
+### Fixed
+
+- **On Windows the .NET tool's command is `doclens.exe`**, not a `.cmd` file, so a client starts it as
+  `doclens`, without `cmd /c`.
+
 ## [1.1.1] - 2026-12-30
 
 ### Fixed

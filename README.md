@@ -39,7 +39,7 @@ no model tokens and never says what the documents do not.
 
 | | Needed for |
 |---|---|
-| **Node.js 18+** for `npx`, the **.NET 10 SDK** to install the NuGet tool, or neither for a release binary | running the server |
+| **Node.js 18+** for `npx`, the **.NET 10 SDK** for the NuGet tool, or neither for a release binary | running the server |
 | A folder of Markdown, plain text or HTML files | the corpus |
 | 67 MB of disk for the default embedding model, fetched once by `doclens models` | search by meaning; without it, search runs by words alone and says so |
 
@@ -69,9 +69,8 @@ npx -y doclens-mcp models
 }
 ```
 
-**NuGet** (a .NET tool). `dotnet tool install` takes the package for your platform,
-`DocLensMcp.<runtime identifier>`, which holds the same self-contained binary as the release archive,
-so no .NET runtime is needed to run it.
+**NuGet** (a .NET tool). One package for Windows, Linux and macOS, which runs on the .NET that the SDK
+installs.
 
 ```bash
 dotnet tool install -g DocLensMcp
@@ -85,9 +84,6 @@ doclens models
   }
 }
 ```
-
-On Windows the installed command is a `doclens.cmd` shim, which a client that starts its command
-without a shell cannot run: use `"command": "cmd", "args": ["/c", "doclens"]` there.
 
 **Release binary.** Download the archive for your platform from
 [Releases](https://github.com/pzalutski-pixel/doclens-mcp/releases), check it against `checksums.txt`,

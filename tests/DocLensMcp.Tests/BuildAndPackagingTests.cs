@@ -43,13 +43,17 @@ public sealed class BuildAndPackagingTests
             .Single(g => (string?)g.Attribute("Condition") == "'$(RuntimeIdentifier)' != ''");
     }
 
+    /// <summary>The properties the project sets for every build, whatever its runtime identifier.</summary>
+    private static Dictionary<string, string> UnconditionedProperties() =>
+        XDocument.Load(Path.Combine(TestCorpus.RepoRoot, "src", "DocLensMcp.csproj")).Root!.Elements("PropertyGroup")
+            .Where(g => g.Attribute("Condition") == null)
+            .SelectMany(g => g.Elements())
+            .ToDictionary(e => e.Name.LocalName, e => e.Value.Trim(), StringComparer.Ordinal);
+
     /// <summary>
     /// The exact set of properties a runtime-identified publish turns on, and
     /// their exact values. A property added fails here, and so does a value
-    /// quietly flipped. PackAsTool is not among them: each RID's tool package is
-    /// packed through this group, and turning PackAsTool off here would make
-    /// each of those six parallel packs a plain DocLensMcp package, all written
-    /// to one file.
+    /// quietly flipped.
     /// </summary>
     [Fact]
     public void ThePublishPropertyGroup_IsConditionedOnTheRuntimeIdentifier_AndSaysExactlyThis()
@@ -65,46 +69,45 @@ public sealed class BuildAndPackagingTests
             ["EnableCompressionInSingleFile"] = "false",
             ["InvariantGlobalization"] = "false",
             ["PublishTrimmed"] = "false",
-            ["DebugType"] = "embedded",
-            ["PublishDocumentationFile"] = "false"
+            ["DebugType"] = "embedded"
         });
     }
 
     /// <summary>
-    /// The compiler still writes doclens.xml, since the build finds unnecessary usings only while it does; the publish
-    /// group above is what keeps the file out of the release archives and the tool packages, which are made from a publish.
+    /// The compiler still writes doclens.xml, since the build finds unnecessary usings only while it does; the project
+    /// keeps the file out of every publish, from which the release archives and the tool package are made.
     /// </summary>
     [Fact]
-    public void TheBuildWritesTheDocumentationFile_ForItsAnalyzers()
+    public void TheBuildWritesTheDocumentationFile_ForItsAnalyzers_AndNoPublishShipsIt()
     {
         var shared = XDocument.Load(Path.Combine(TestCorpus.RepoRoot, "Directory.Build.props"));
 
         shared.Descendants("GenerateDocumentationFile").Single().Value.Should().Be("true");
         File.Exists(Path.Combine(AppContext.BaseDirectory, "doclens.xml")).Should().BeTrue("the build these tests run on wrote it beside doclens.dll");
+        UnconditionedProperties()["PublishDocumentationFile"].Should().Be("false", "the archives and the package are both made from a publish");
     }
 
     /// <summary>
-    /// The tool is packed per runtime identifier. With RuntimeIdentifiers set and
-    /// PackAsTool on, <c>dotnet pack</c> builds a DocLensMcp.&lt;rid&gt; package for
-    /// each shipped RID through the publish group, and a DocLensMcp package that
-    /// names them. No package asks for a .snupkg: the RID builds embed their PDB
-    /// and the DocLensMcp package holds no code, so each symbol package would be
-    /// empty, which NuGet refuses (NU5017). The RID-less build keeps a portable
-    /// PDB for the tests and the eval.
+    /// The tool is one package for every platform. The SDK makes a package per
+    /// runtime identifier, and one that names them, when a pack sees
+    /// RuntimeIdentifiers or ToolPackageRuntimeIdentifiers, so the pack sees
+    /// neither; a restore still sees the six, which the lock file has a target
+    /// for each of. The pack has no runtime identifier, so none of the publish
+    /// group reaches it. No .snupkg is asked for: the package holds the RID-less
+    /// build's portable PDB beside doclens.dll.
     /// </summary>
     [Fact]
-    public void TheToolIsPackedPerRuntimeIdentifier_ThroughThePublishSettings_WithNoSymbolPackage()
+    public void TheToolIsOnePackageForEveryPlatform_WithNoSymbolPackage()
     {
         var project = XDocument.Load(Path.Combine(TestCorpus.RepoRoot, "src", "DocLensMcp.csproj"));
-        var unconditioned = project.Root!.Elements("PropertyGroup")
-            .Where(g => g.Attribute("Condition") == null)
-            .SelectMany(g => g.Elements())
-            .ToDictionary(e => e.Name.LocalName, e => e.Value.Trim(), StringComparer.Ordinal);
+        var unconditioned = UnconditionedProperties();
 
         unconditioned["PackAsTool"].Should().Be("true", "the .NET tool is packed, and every build of it is one");
         unconditioned["ToolCommandName"].Should().Be("doclens");
+        ((string?)project.Descendants("RuntimeIdentifiers").Should().ContainSingle().Which.Attribute("Condition"))
+            .Should().Be("'$(_IsPacking)' != 'true' or '$(MSBuildIsRestoring)' == 'true'", "a pack that sees the list makes seven packages");
         foreach (var property in new[] { "ToolPackageRuntimeIdentifiers", "CreateRidSpecificToolPackages", "IncludeSymbols", "SymbolPackageFormat" })
-            project.Descendants(property).Should().BeEmpty($"{property} is left to the SDK: one package per shipped RID, and no symbol package");
+            project.Descendants(property).Should().BeEmpty($"{property} would add packages to the one");
         unconditioned.Should().NotContainKey("DebugType", "the RID-less build keeps a portable PDB");
         unconditioned.Should().NotContainKey("PublishSingleFile");
         unconditioned.Should().NotContainKey("InvariantGlobalization",
@@ -310,8 +313,8 @@ public sealed class BuildAndPackagingTests
     /// The suite's Test step never loads llama.cpp: its tests use stand-in models. So every
     /// CI job that publishes a binary or installs the tool has it fetch the
     /// default model itself and run it once, and fails on "did not load"; the
-    /// release does the same for the linux-x64 binary and the linux-x64 tool it
-    /// ships, before anything is uploaded.
+    /// release does the same for the linux-x64 binary and the tool it ships,
+    /// before anything is uploaded.
     /// </summary>
     [Fact]
     public void EveryJobThatBuildsWhatShips_LoadsTheDefaultModelInIt_AndTheReleaseDoesBeforeUpload()
@@ -333,12 +336,12 @@ public sealed class BuildAndPackagingTests
         }
 
         var release = ReleaseLines();
-        var load = release.IndexOf("- name: Load the default embedding model in the linux-x64 binary and tool");
+        var load = release.IndexOf("- name: Load the default embedding model in the linux-x64 binary and the tool");
         load.Should().BeGreaterThan(release.IndexOf("- name: Run the published linux-x64 binary once"));
         load.Should().BeLessThan(release.IndexOf("- name: Create the GitHub release with its assets"),
             "a binary that cannot load a model must not reach a release page");
         release.Should().Contain("dotnet tool install DocLensMcp --version \"$VERSION\" --source ./artifacts --tool-path \"$RUNNER_TEMP/tool\"",
-            "the tool is installed from the packages this run made, and from no feed");
+            "the tool is installed from the package this run made, and from no feed");
         release.Should().Contain("for BIN in ./publish/linux-x64/doclens \"$RUNNER_TEMP/tool/doclens\"; do");
         release.Should().Contain("if echo \"$out\" | grep -q 'did not load'; then echo \"::error::$BIN did not load llama.cpp\"; exit 1; fi");
     }
@@ -368,37 +371,36 @@ public sealed class BuildAndPackagingTests
     }
 
     /// <summary>
-    /// The release packs the tool with a build of its own: each RID package is
-    /// built for its RID by the pack, and the solution build before it has no
-    /// RID, so <c>--no-build</c> would pack RID builds that never ran. The six
-    /// RID packages are pushed before the DocLensMcp package that names them, and
-    /// nothing looks for a .snupkg.
+    /// The release makes one NuGet package and pushes that one, by its name, so
+    /// a pack that made others would not publish them. CI fails such a pack
+    /// before a release can start, and one that lacks a platform's libraries.
+    /// Nothing looks for a .snupkg.
     /// </summary>
     [Fact]
-    public void TheReleaseWorkflow_PacksTheRidPackages_AndPushesThemBeforeThePackageThatNamesThem()
+    public void TheReleaseWorkflow_PacksAndPushesOnePackage_WhichCiHasFoundWhole()
     {
         var lines = ReleaseLines();
 
         lines.Should().Contain("run: dotnet pack src/DocLensMcp.csproj --configuration Release --no-restore --output ./artifacts");
         lines.Where(l => !l.StartsWith('#')).Should().NotContain(l => l.Contains("snupkg", StringComparison.Ordinal),
             "no step uploads or pushes a symbol package");
-        lines.Should().Contain("path: ./artifacts/*.nupkg", "every package travels to the push job");
+        lines.Should().Contain("path: ./artifacts/*.nupkg", "the package travels to the push job");
+        lines.Where(l => l.StartsWith("dotnet nuget push ", StringComparison.Ordinal))
+            .Should().Equal("dotnet nuget push \"./artifacts/DocLensMcp.$VERSION.nupkg\" \\");
 
-        var ridPush = lines.IndexOf("dotnet nuget push \"./artifacts/DocLensMcp.$RID.$VERSION.nupkg\" \\");
-        var namingPush = lines.IndexOf("dotnet nuget push \"./artifacts/DocLensMcp.$VERSION.nupkg\" \\");
-        ridPush.Should().BeGreaterThan(0);
-        lines[ridPush - 1].Should().Be("for RID in win-x64 win-arm64 linux-x64 linux-arm64 osx-x64 osx-arm64; do");
-        namingPush.Should().BeGreaterThan(ridPush, "the package that names the six is pushed after them");
+        var tool = CiJobs().Single(j => j.Name == "nuget-tool").Lines;
+        tool.Should().Contain(l => l.StartsWith("[ \"$made\" = \"DocLensMcp.$VERSION.nupkg\" ] || {", StringComparison.Ordinal), "one package and no other");
+        tool.Should().Contain("for LIBRARY in llama e_sqlite3; do", "each of the six platforms finds its own libraries in it");
     }
 
     /// <summary>
-    /// The macOS archives and tool packages are published on Linux, where the
-    /// SDK signs each macOS executable ad hoc with its own signer, and Apple
-    /// Silicon runs no arm64 executable without a valid signature. So the very
-    /// files the release job made go to a Mac, which builds nothing of its
-    /// own: codesign verifies the executable in both macOS archives and both
-    /// macOS tool packages, and the osx-arm64 binary and tool each load the
-    /// default model. The release page and the NuGet push wait for that job,
+    /// The macOS archives are published on Linux, where the SDK signs each
+    /// macOS executable ad hoc with its own signer, and Apple Silicon runs no
+    /// arm64 executable without a valid signature. So the very files the
+    /// release job made go to a Mac, which builds nothing of its own: codesign
+    /// verifies the executable in both macOS archives, and the osx-arm64
+    /// binary and the .NET tool each load the default model. The release page
+    /// and the NuGet push wait for that job,
     /// and the npm launcher, which downloads from the release page, waits for
     /// the upload. Every action the workflow uses is pinned to a commit.
     /// </summary>
@@ -414,23 +416,22 @@ public sealed class BuildAndPackagingTests
         mac.Should().Contain(l => l.StartsWith("[ \"$(uname -m)\" = \"arm64\" ] ||", StringComparison.Ordinal),
             "the binaries run on Apple Silicon, which refuses an arm64 executable without a valid signature");
         mac.Should().Contain("name: release-assets").And.Contain("name: nuget-package",
-            "the check takes the archives and packages the release job made");
+            "the check takes the archives and the package the release job made");
         mac.Should().NotContain(l => l.Contains("dotnet publish", StringComparison.Ordinal) || l.Contains("dotnet pack", StringComparison.Ordinal),
             "it checks what ships and builds nothing of its own");
         mac.Should().Contain("for OSX_RID in osx-x64 osx-arm64; do");
-        mac.Should().Contain("tar -xzf \"assets/doclens-$VERSION-$OSX_RID.tar.gz\" -C \"check/$OSX_RID/archive\"");
-        mac.Should().Contain("unzip -q \"artifacts/DocLensMcp.$OSX_RID.$VERSION.nupkg\" -d \"check/$OSX_RID/package\"");
-        mac.Should().Contain("for BIN in \"check/$OSX_RID/archive/doclens\" \"$PACKAGED\"; do");
+        mac.Should().Contain("tar -xzf \"assets/doclens-$VERSION-$OSX_RID.tar.gz\" -C \"check/$OSX_RID\"");
+        mac.Should().Contain("BIN=\"check/$OSX_RID/doclens\"");
         mac.Should().Contain("codesign --verify --verbose=2 \"$BIN\" || { echo \"::error::$BIN carries no valid signature\"; exit 1; }");
         const string source = "--source ./artifacts --source https://api.nuget.org/v3/index.json --tool-path \"$RUNNER_TEMP/tool\"";
         mac.Should().Contain($"dotnet tool install DocLensMcp --version \"$VERSION\" {source}",
             "nuget.org does not hold this version yet, so the tool is the release job's, and a Mac's SDK takes its app host from there");
         var tool = CiJobs().Single(j => j.Name == "nuget-tool").Lines;
-        tool.Should().Contain("os: [ubuntu-latest, windows-latest, macos-latest]", "what the release does on a Mac, CI has done before");
+        tool.Should().Contain("os: [ubuntu-latest, ubuntu-24.04-arm, windows-latest, macos-latest]", "what the release does on a Mac, CI has done before");
         tool.Should().Contain($"dotnet tool install DocLensMcp --version \"$VERSION\" {source}");
         tool.Should().Contain(l => l.StartsWith("VERSION=\"$(sed ", StringComparison.Ordinal) && l.EndsWith("-ci\"", StringComparison.Ordinal),
-            "a version nuget.org never holds, so the packages installed are the ones packed");
-        mac.Should().Contain("for BIN in ./check/osx-arm64/archive/doclens \"$RUNNER_TEMP/tool/doclens\"; do");
+            "a version nuget.org never holds, so the package installed is the one packed");
+        mac.Should().Contain("for BIN in ./check/osx-arm64/doclens \"$RUNNER_TEMP/tool/doclens\"; do");
         mac.Should().Contain(l => l.Contains(" models --check 2>&1)\" || {", StringComparison.Ordinal));
         mac.Should().Contain(l => l.StartsWith("if echo \"$out\" | grep -q 'did not load'; then", StringComparison.Ordinal));
         mac.Should().Contain(l => l.StartsWith("echo \"$out\" | grep -q '^bge-small-en-v1.5: 384 dimensions' ||", StringComparison.Ordinal));

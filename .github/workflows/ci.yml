@@ -185,15 +185,14 @@ jobs:
 
   nuget-tool:
     # The .NET tool installed the way a user installs it: `dotnet pack` makes
-    # one package per RID and the package that names them, and the tool
-    # installed from those has to load the model. On Windows the tool's command
-    # is a .cmd shim, so it is called by that name.
+    # one package for every platform, and the tool installed from it has to
+    # load the model.
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        os: [ubuntu-latest, ubuntu-24.04-arm, windows-latest, macos-latest]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
@@ -202,21 +201,26 @@ jobs:
       - name: Restore
         run: dotnet restore DocLensMcp.slnx --locked-mode
 
-      # Packed as a version nuget.org never holds, so the packages installed
-      # below are these. nuget.org refuses a package over 250 MB.
-      - name: Pack the tool packages
+      # Packed as a version nuget.org never holds, so the package installed
+      # below is this one. It has to be the only one, and to hold llama.cpp and
+      # SQLite for all six platforms. nuget.org refuses a package over 250 MB.
+      - name: Pack the tool
         shell: bash
         run: |
           set -euo pipefail
           VERSION="$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' src/DocLensMcp.csproj | head -n 1)-ci"
           dotnet pack src/DocLensMcp.csproj --configuration Release --no-restore -p:Version="$VERSION" --output ./artifacts
           ls -la artifacts
-          [ -f "artifacts/DocLensMcp.$VERSION.nupkg" ] || { echo "::error::dotnet pack made no DocLensMcp.$VERSION.nupkg"; exit 1; }
+          made="$(ls artifacts)"
+          [ "$made" = "DocLensMcp.$VERSION.nupkg" ] || { echo "::error::dotnet pack made '$made', expected DocLensMcp.$VERSION.nupkg alone"; exit 1; }
+          contents="$(unzip -Z1 "artifacts/$made")"
           for RID in win-x64 win-arm64 linux-x64 linux-arm64 osx-x64 osx-arm64; do
-            [ -f "artifacts/DocLensMcp.$RID.$VERSION.nupkg" ] || { echo "::error::dotnet pack made no DocLensMcp.$RID.$VERSION.nupkg"; exit 1; }
+            for LIBRARY in llama e_sqlite3; do
+              grep -Eq "^tools/[^/]+/any/runtimes/$RID/native/(.+/)?(lib)?$LIBRARY\." <<< "$contents" || { echo "::error::the package holds no $LIBRARY for $RID"; exit 1; }
+            done
           done
           if [ -n "$(find artifacts -name '*.nupkg' -size +250M)" ]; then
-            echo "::error::a package is over nuget.org's 250 MB limit"; exit 1
+            echo "::error::the package is over nuget.org's 250 MB limit"; exit 1
           fi
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
 
@@ -235,7 +239,7 @@ jobs:
         run: |
           set -euo pipefail
           dotnet tool install DocLensMcp --version "$VERSION" --source ./artifacts --source https://api.nuget.org/v3/index.json --tool-path "$RUNNER_TEMP/tool"
-          BIN="$RUNNER_TEMP/tool/doclens"; [ "${{ runner.os }}" = "Windows" ] && BIN="$BIN.cmd"
+          BIN="$RUNNER_TEMP/tool/doclens"; [ "${{ runner.os }}" = "Windows" ] && BIN="$BIN.exe"
           "$BIN" models
           out="$("$BIN" models --check 2>&1)" || { echo "$out"; echo "::error::doclens models --check failed"; exit 1; }
           echo "$out"
