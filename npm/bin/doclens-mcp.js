@@ -112,8 +112,16 @@ async function download(url, { timeoutMs = downloadTimeoutMs(), fetchImpl = fetc
   }
 }
 
+/**
+ * The tar to run. On Windows it is the system's own, by its full path: Git Bash puts GNU tar first on the PATH, which
+ * reads no zip and takes the C: of a path for a machine's name.
+ */
+function tarCommand(platform = process.platform) {
+  return platform === "win32" ? path.win32.join(process.env.SystemRoot || "C:\\Windows", "System32", "tar.exe") : "tar";
+}
+
 function tarAvailable(run = spawnSync) {
-  const probe = run("tar", ["--version"], { stdio: "ignore" });
+  const probe = run(tarCommand(), ["--version"], { stdio: "ignore" });
   return !probe.error && probe.status === 0;
 }
 
@@ -143,7 +151,7 @@ function extractCommand(archive, dir, platform = process.platform, hasTar = tarA
     };
   }
   return {
-    command: "tar",
+    command: tarCommand(platform),
     args: [archive.endsWith(".zip") ? "-xf" : "-xzf", archive, "-C", dir],
     options: { stdio }
   };

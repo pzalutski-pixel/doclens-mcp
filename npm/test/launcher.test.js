@@ -116,7 +116,7 @@ test("the extractor never writes to stdout and never reads stdin", () => {
 
 test("tar is used with an argument array wherever it exists, zip included", () => {
   const zip = launcher.extractCommand(ARCHIVE, DEST, "win32", true);
-  assert.equal(zip.command, "tar");
+  assert.match(zip.command, /^[A-Z]:\\.*\\System32\\tar\.exe$/i, "the system's own, whatever tar a shell such as Git Bash puts first on the PATH");
   assert.deepEqual(zip.args, ["-xf", ARCHIVE, "-C", DEST]);
 
   const tgz = launcher.extractCommand("/tmp/doclens-1.0.0-linux-x64.tar.gz", DEST, "linux", true);
