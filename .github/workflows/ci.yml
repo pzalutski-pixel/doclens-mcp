@@ -202,8 +202,8 @@ jobs:
         run: dotnet restore DocLensMcp.slnx --locked-mode
 
       # Packed as a version nuget.org never holds, so the package installed
-      # below is this one. It has to be the only one, and to hold llama.cpp and
-      # SQLite for all six platforms. nuget.org refuses a package over 250 MB.
+      # below is this one. It has to be the only one. nuget.org refuses a
+      # package over 250 MB.
       - name: Pack the tool
         shell: bash
         run: |
@@ -213,12 +213,6 @@ jobs:
           ls -la artifacts
           made="$(ls artifacts)"
           [ "$made" = "DocLensMcp.$VERSION.nupkg" ] || { echo "::error::dotnet pack made '$made', expected DocLensMcp.$VERSION.nupkg alone"; exit 1; }
-          contents="$(unzip -Z1 "artifacts/$made")"
-          for RID in win-x64 win-arm64 linux-x64 linux-arm64 osx-x64 osx-arm64; do
-            for LIBRARY in llama e_sqlite3; do
-              grep -Eq "^tools/[^/]+/any/runtimes/$RID/native/(.+/)?(lib)?$LIBRARY\." <<< "$contents" || { echo "::error::the package holds no $LIBRARY for $RID"; exit 1; }
-            done
-          done
           if [ -n "$(find artifacts -name '*.nupkg' -size +250M)" ]; then
             echo "::error::the package is over nuget.org's 250 MB limit"; exit 1
           fi
@@ -231,7 +225,9 @@ jobs:
           key: doclens-models-${{ hashFiles('src/Configuration/ModelProfile.cs') }}
 
       # On Apple Silicon and Windows on Arm `dotnet tool install` fetches the
-      # .NET app host for x64 too, from nuget.org, whatever the tool.
+      # .NET app host for x64 too, from nuget.org, whatever the tool. What it
+      # installs has to hold llama.cpp and SQLite for all six platforms, of
+      # which a runner can load only its own.
       - name: Install the tool and load the default embedding model in it
         shell: bash
         env:
@@ -239,6 +235,11 @@ jobs:
         run: |
           set -euo pipefail
           dotnet tool install DocLensMcp --version "$VERSION" --source ./artifacts --source https://api.nuget.org/v3/index.json --tool-path "$RUNNER_TEMP/tool"
+          for RID in win-x64 win-arm64 linux-x64 linux-arm64 osx-x64 osx-arm64; do
+            for LIBRARY in llama e_sqlite3; do
+              [ -n "$(find "$RUNNER_TEMP/tool/.store" -path "*/any/runtimes/$RID/native/*$LIBRARY.*")" ] || { echo "::error::the package holds no $LIBRARY for $RID"; exit 1; }
+            done
+          done
           BIN="$RUNNER_TEMP/tool/doclens"; [ "${{ runner.os }}" = "Windows" ] && BIN="$BIN.exe"
           "$BIN" models
           out="$("$BIN" models --check 2>&1)" || { echo "$out"; echo "::error::doclens models --check failed"; exit 1; }
