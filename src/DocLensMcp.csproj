@@ -8,7 +8,7 @@
     <PackageId>DocLensMcp</PackageId>
 
     <!-- Package metadata -->
-    <Version>1.1.0</Version>
+    <Version>1.1.1</Version>
     <Authors>Peter Zalutski</Authors>
     <Copyright>Copyright (c) 2026 Peter Zalutski</Copyright>
     <Description>MCP server that lets AI agents find what a project's documents say on a question, however it is worded, and returns the passages as written, cited by file, heading and lines: keyword, fuzzy and local vector search over Markdown, plain text and HTML.</Description>
